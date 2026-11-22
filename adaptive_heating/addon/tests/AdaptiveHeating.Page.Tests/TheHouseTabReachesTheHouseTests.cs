@@ -108,6 +108,30 @@ public sealed class TheHouseTabReachesTheHouseTests
 		Assert.Equal(["input_select.husmodus"], call.Target?.EntityIds);
 	}
 
+	[Fact]
+	public void The_reset_sensor_picker_offers_the_motion_sensors_and_the_people()
+	{
+		AHostedDocument document = AHostedDocument.Runnable();
+
+		AHouseUnderTest house = new(
+			CoreUnderTest.State("binary_sensor.gang_bevegelse", "off", """{ "device_class": "motion" }"""),
+			CoreUnderTest.State("binary_sensor.inngangsdor", "off", """{ "device_class": "door" }"""),
+			CoreUnderTest.State("person.anna", "home", "{ }"));
+		HaCatalog catalog = new(() => house, () => house, NullLoggerFactory.Instance);
+		using HousePageModel tab = new(
+			document.Host,
+			catalog,
+			new ModeService(() => house, catalog, document.Host, NullLogger<ModeService>.Instance),
+			NullLogger<HousePageModel>.Instance,
+			new InMemorySettingsStore(ACabin.WithOneRoom()));
+
+		tab.Start();
+
+		Assert.Equal(
+			["binary_sensor.gang_bevegelse", "person.anna"],
+			tab.PresenceEntities.Select(option => option.EntityId).Order(StringComparer.Ordinal));
+	}
+
 	private static async Task<double> HeldAfterAClampedEcho(int echoWindowSeconds)
 	{
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync(

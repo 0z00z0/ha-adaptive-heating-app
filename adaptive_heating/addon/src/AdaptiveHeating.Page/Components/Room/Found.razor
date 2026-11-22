@@ -1,0 +1,40 @@
+@* What discovery found in one category, each with its × out, and what was left out, greyed, with its way back. *@
+
+@if (Entities.Count == 0 && LeftOut.Count == 0)
+{
+	<p class="lede">None found</p>
+}
+else
+{
+	<ul class="gear">
+		@foreach (string entity in Entities)
+		{
+			string entityId = entity;
+			string name = Model.NameOf(entityId);
+			<li>
+				@name
+				<button type="button" class="x" title="@($"Leave {name} out")" aria-label="@($"Leave {name} out")" @onclick="() => Model.Exclude(entityId)">&times;</button>
+			</li>
+		}
+		@foreach (string entity in LeftOut)
+		{
+			string entityId = entity;
+			string name = Model.NameOf(entityId);
+			<li class="left-out">
+				<s>@name</s>
+				<button type="button" class="x" title="@($"Put {name} back")" aria-label="@($"Put {name} back")" @onclick="() => Model.Include(entityId)">+</button>
+			</li>
+		}
+	</ul>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomPageModel Model { get; set; } = default!;
+
+	[Parameter, EditorRequired]
+	public IReadOnlyList<string> Entities { get; set; } = [];
+
+	[Parameter]
+	public IReadOnlyList<string> LeftOut { get; set; } = [];
+}

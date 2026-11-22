@@ -673,7 +673,11 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	public Task SetWindowSensor(string? value) => Set(() => Area!.WindowSensor = string.IsNullOrWhiteSpace(value) ? null : value);
 
-	public Task SetPowerSensor(string? value) => Set(() => Area!.PowerSensor = string.IsNullOrWhiteSpace(value) ? null : value);
+	public Task SetPowerSensor(string? value) => Set(() =>
+	{
+		Area!.PowerSensor = string.IsNullOrWhiteSpace(value) ? null : value;
+		Area.NoPowerSensor = null;
+	});
 
 	/// <summary>What the heaters picker offers first.</summary>
 	public IReadOnlyList<EntityOption> HeaterChoices { get; private set; } = [];

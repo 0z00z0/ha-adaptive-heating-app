@@ -104,6 +104,33 @@ public sealed class TheFirstScanOfTheHouseTests
 		Assert.Equal(["person.anna", "person.bo"], written.Global.Persons);
 	}
 
+	[Fact]
+	public async Task A_first_scan_adopts_the_house_mode_dropdown_and_gives_each_option_its_kind()
+	{
+		ARecordedHouse house = AHouseOfThree();
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(
+			null,
+			CoreUnderTest.State(AHostedDocument.Forecast, "sunny", "{ }"),
+			CoreUnderTest.State("input_select.tilstedestatus", "Hjemme", """{ "options": ["Hjemme", "Borte"] }"""));
+
+		AHostedDocument document = AHostedDocument.Holding(
+			HeatingConfigDocument.Serialize(RunnableNoRooms()),
+			config => WhatTheDocumentNames.CheckedAgainst(open.Model, config) with { KnownAreaIds = house.AreaIds });
+
+		Assert.NotEmpty(Scanner(document).ScanIfNeeded(1, house, house.Resolver(), open.Core.House));
+
+		HouseModeConfig? adopted = document.Host.Store.Load().Global.HouseMode;
+
+		Assert.Equal("input_select.tilstedestatus", adopted?.Entity);
+		Assert.Equal(ModeKind.Away, adopted?.OptionFor("Borte")?.Kind);
+
+		// The defaults come from the same table the editor and the engine read.
+		Assert.Equal(
+			AdaptiveHeating.Core.HouseModeSettings.For(ModeKind.Away).MovementReset ? AdaptiveHeating.Core.MovementReset.AnySensor : AdaptiveHeating.Core.MovementReset.Never,
+			AdaptiveHeating.Core.HouseModeSettings.MovementResetOf(adopted!.OptionFor("Borte")!));
+	}
+
 	private static HeatingConfig RunnableNoRooms()
 	{
 		HeatingConfig config = HeatingConfig.CreateDefault();

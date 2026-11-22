@@ -98,7 +98,7 @@ public sealed class ActivityPageModel : IDisposable
 
 	/// <summary>What the (i) beside <see cref="FootLine"/> explains.</summary>
 	public string FootWhy => _entries.Count < _record.Capacity
-		? "The record survives a restart. Times come from the machine running adaptive heating, which is not always the one this page is read on."
+		? "The record survives a restart. Times come from the machine running Adaptive Heating, which is not always the one this page is read on."
 		: $"Only the most recent {_record.Capacity} reports are kept; older ones have been dropped.";
 
 	/// <summary>Draws everything the record is holding and moves the read mark to the newest report.</summary>

@@ -143,7 +143,8 @@ internal static class RoomsFromTheAreas
 				sensors.Spread,
 				sensors.WindowDelay,
 				area.Heaters is { Count: > 0 } ? room.Heaters : null,
-				area.TemperatureSensors is { Count: > 0 } ? room.TemperatureSensors : null,
+				// An empty list is a room with no sensor, and travels as one.
+				area.TemperatureSensors is not null ? room.TemperatureSensors : null,
 				room.WindowSensor,
 				room.PowerSensor,
 				// The neighbour's own thermostat, not its area id: the action's field takes one entity id.
@@ -151,6 +152,7 @@ internal static class RoomsFromTheAreas
 				document.Global.OutdoorSensor,
 				FrostTemperature(area.Effective(document.Defaults)))
 			{
+				LeftOut = area.ExcludeEntities ?? [],
 				Slow = new SlowRegulation(
 					slow,
 					slow ? slice?.Slow.InForce : null,

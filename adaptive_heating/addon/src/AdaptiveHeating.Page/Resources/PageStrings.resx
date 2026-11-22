@@ -133,7 +133,7 @@
   <data name="UnitPerDegree"><value>per °C</value></data>
 
 
-  <data name="AddOn"><value>Add-on</value></data>
+  <data name="AddOn"><value>App</value></data>
   <data name="Integration"><value>Integration</value></data>
   <data name="NotHeardFrom"><value>Not heard from</value></data>
   <data name="VersionsHelp"><value>A setting that is missing is usually a feature one half does not have yet.</value></data>

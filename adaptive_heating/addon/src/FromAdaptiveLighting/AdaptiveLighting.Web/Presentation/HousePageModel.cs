@@ -16,7 +16,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	private static readonly TimeSpan ConfirmationLife = TimeSpan.FromSeconds(3.5);
 
 	// SentenceView has no default for this: only the page knows whether a pick waits behind a save bar.
-	public const string TokenNote = "Applies when you save. Discard changes puts it back.";
+	public const string TokenNote = "Applies on save";
 
 	/// <summary>What the browser asks before leaving with an unsaved edit.</summary>
 	public const string LeaveQuestion = "Leave this page? Changes that are not saved will be lost.";
@@ -57,6 +57,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	private readonly ConfigLocation? _location;
 
 	private IReadOnlyList<AreaOption> _areas = [];
+	private IReadOnlyList<EntityOption> _motionSensors = [];
 
 	// Built with the floor groups, never per render: the registry throws until Home Assistant has connected.
 	private readonly Dictionary<AreaConfig, string> _roomNames = [];
@@ -135,7 +136,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 	/// <summary>How many problems the save bar reports, or <c>null</c> when it reports none.</summary>
 	public string? SaveBarProblems => Validation is { IsValid: false } validation
-		? $"{validation.Errors.Count} {(validation.Errors.Count == 1 ? "problem" : "problems")} to fix before saving."
+		? $"{validation.Errors.Count} {(validation.Errors.Count == 1 ? "problem" : "problems")} to fix"
 		: null;
 
 	/// <summary>Whether the validator has anything at all to show above the section rail.</summary>
@@ -310,7 +311,8 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 		Validation = _engine.Validate(_config);
 		AwaySentence = [HouseSentences.AwayDebounce(_config.Global)];
-		ModeLines = HouseSentences.Modes(_config.Global.HouseMode, _config.Periods);
+		// Masked, so a mode is described as the engine runs it. The order is kept, so a sentence's index still edits the stored row.
+		ModeLines = HouseSentences.Modes(AdaptiveHeating.Core.HouseModeSettings.Masked(_config.Global.HouseMode), _config.Periods);
 
 		// Recomputed here, not at each place that could move it: they all end in a Revalidate, and a comparison
 		// refreshed at only some of them outlives what it was calling for.
@@ -336,8 +338,9 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		ActivePeriodValue = _catalog.CurrentStateOf(_config.Global.PeriodSelect?.EntityId);
 		HomeAssistantIsAnswering = _catalog.IsHomeAssistantResponding(_config.Global);
 
-		// The presence-reset override picker: person entities.
-		PresenceEntities = _catalog.EntitiesInDomains("person");
+		// The presence-reset override picker: discovered motion sensors plus person entities.
+		_motionSensors = _catalog.EntitiesWithDeviceClass("binary_sensor", [.. _config.Global.EffectiveMotionDeviceClasses]);
+		PresenceEntities = [.. _motionSensors.Concat(_catalog.EntitiesInDomains("person"))];
 
 		LabelOptions = _catalog.LabelOptions();
 		SunEntities = _catalog.EntitiesInDomains("sun");
@@ -1208,7 +1211,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 			}
 
 			return master.Toggle.CanToggle
-				? $"Turn adaptive heating {(master.AdaptiveLightingOn ? "off" : "on")}"
+				? $"Turn Adaptive Heating {(master.AdaptiveLightingOn ? "off" : "on")}"
 				: "This entity can't be switched on or off.";
 		}
 	}

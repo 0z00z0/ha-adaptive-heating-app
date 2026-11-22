@@ -25,6 +25,8 @@
 						   IsReady="@Model.HomeAssistantIsAnswering"
 						   LiveOptions="@Model.LiveSelectOptions">
 		<Body Context="state">
+			<HouseModeStatusLine Now="@Model.Now" />
+
 			@if (Model.HelperDiff.Differs)
 			{
 				<p class="hint info-line">

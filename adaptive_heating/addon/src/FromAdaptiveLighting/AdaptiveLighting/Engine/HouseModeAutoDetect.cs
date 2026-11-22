@@ -3,8 +3,8 @@ using Adaptive.Settings;
 namespace Adaptive.Engine;
 
 /// <summary>Finds the Home Assistant dropdown that is obviously the house mode, and says what each option means.</summary>
-// Adoption writes kinds and nothing else: no scene, no reset trigger, no period switching to it, so an adopted
-// select is read and never written. Adopting the wrong dropdown holds a whole house Away, which is why the bar
+// Adoption writes kinds and nothing else: no scene, no reset trigger, no period switching to it. The first setup
+// then gives each kind its defaults from HouseModeSettings. Adopting the wrong dropdown holds a whole house Away, which is why the bar
 // is two distinct kinds, one of them Normal, and only one qualifying select in the house.
 internal static class HouseModeAutoDetect
 {

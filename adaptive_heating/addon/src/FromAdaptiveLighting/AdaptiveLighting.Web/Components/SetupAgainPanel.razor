@@ -45,10 +45,7 @@
 
 		@if (Skipped > 0)
 		{
-			<p class="hint">
-				@Skipped @(Skipped == 1 ? "room has" : "rooms have") no Home Assistant area and can't be rebuilt, so
-				@(Skipped == 1 ? "it isn't" : "they aren't") listed.
-			</p>
+			<p class="hint">@Skipped @(Skipped == 1 ? "room has" : "rooms have") no area</p>
 		}
 
 		@if (NewRoomsNote is { Length: > 0 } newRooms)

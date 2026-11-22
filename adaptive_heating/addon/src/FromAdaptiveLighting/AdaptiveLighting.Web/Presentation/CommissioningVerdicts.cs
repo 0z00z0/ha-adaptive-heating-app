@@ -96,15 +96,7 @@ public static class CommissioningVerdicts
 		"Such a room borrows a neighbour's reading where one is set, and otherwise is switched on or off by the mode. "
 		+ "Give it a sensor in Home Assistant, or pick a neighbour on its own page.";
 
-	/// <summary>What the commit button says, which is also the whole progress model.</summary>
-	public static string CommitLabel(int picked) => picked switch
-	{
-		0 => "Switch on the rooms you pick",
-		1 => "Switch on 1 room",
-		_ => $"Switch on {picked} rooms"
-	};
-
-	/// <summary>The line under the button about the rooms left off, saying where they went.</summary>
+	/// <summary>What the (i) beside the commit button says about the rooms left off, and where they went.</summary>
 	public static string? RestLine(int picked, int total)
 	{
 		int rest = total - picked;
@@ -112,8 +104,8 @@ public static class CommissioningVerdicts
 		return rest switch
 		{
 			<= 0 => null,
-			1 => "The other room stays off, under House",
-			_ => $"The other {rest} stay off, under House"
+			1 => "The other room stays off, under House.",
+			_ => $"The other {rest} stay off, under House."
 		};
 	}
 }

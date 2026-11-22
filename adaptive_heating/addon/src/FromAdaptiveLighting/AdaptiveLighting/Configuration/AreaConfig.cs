@@ -11,7 +11,8 @@ public class AreaConfig
 	public string? AreaId { get; set; }
 
 	// A hand-picked list is the slot's whole set: no label, no discovery and no exclusion re-filters it, and it
-	// reaches the integration too. Null lets discovery find them; an empty list would not.
+	// reaches the integration too. Null lets discovery find them. An empty heater list reads as null; an empty
+	// sensor list means the room has none.
 	public List<string>? Heaters { get; set; }
 
 	public List<string>? TemperatureSensors { get; set; }
@@ -19,6 +20,9 @@ public class AreaConfig
 	public string? WindowSensor { get; set; }
 
 	public string? PowerSensor { get; set; }
+
+	// True: no power sensor, even one discovery would find. Null is discovery.
+	public bool? NoPowerSensor { get; set; }
 
 	/// <summary>The room this one takes its reading from, by area id, where it has no sensor of its own.</summary>
 	public string? Neighbour { get; set; }

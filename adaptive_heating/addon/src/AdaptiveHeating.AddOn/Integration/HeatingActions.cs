@@ -62,6 +62,7 @@ internal static class HeatingActions
 	public const string PowerSensor = "power_sensor";
 	public const string Neighbour = "neighbour";
 	public const string OutdoorSensor = "outdoor_sensor";
+	public const string LeftOut = "left_out";
 
 	/// <summary>What a blind thermostat room's off-phase writes, and whether that limit holds at all.</summary>
 	public const string FrostTemperature = "frost_temperature";

@@ -133,7 +133,7 @@
 
 			<div class="sheet-actions">
 				<button type="button" class="@(_draft.KeepHouseMode is not false ? "primary" : null)" @onclick="() => SetMode(true)">Keep it</button>
-				<button type="button" class="@(_draft.KeepHouseMode is false ? "primary" : null)" @onclick="() => SetMode(false)">Detach &mdash; this house has no mode</button>
+				<button type="button" class="@(_draft.KeepHouseMode is false ? "primary" : null)" @onclick="() => SetMode(false)">Detach</button>
 			</div>
 
 		</div>
@@ -146,17 +146,6 @@
 						   Draft="_draft"
 						   NoSensor="@_noSensor"
 						   Changed="Recount" />
-
-	<div class="commit-copy">
-		<p class="commit-promise info-host">
-			<span class="info-line">
-				<strong>Nothing changes until this button</strong>
-				<InfoPopover Label="Switching on">
-					One save: the answers and the rooms picked &mdash; then those rooms go live.
-				</InfoPopover>
-			</span>
-		</p>
-	</div>
 
 	@if (_saveMessage is { Length: > 0 } saveMessage)
 	{
@@ -175,17 +164,17 @@
 		</div>
 	}
 
-	<div class="commit-bar">
-		<button type="button" class="bigbtn" disabled="@(_draft.PickedCount == 0 || _busy)" @onclick="Commit">
-			@CommissioningVerdicts.CommitLabel(_draft.PickedCount)
-		</button>
-	</div>
-
-	<div class="commit-after">
-		@if (CommissioningVerdicts.RestLine(_draft.PickedCount, _rows.Count) is { } rest)
-		{
-			<span class="smallprint">@rest</span>
-		}
+	<div class="commit-bar info-host">
+		<span class="info-line">
+			<button type="button" class="bigbtn" disabled="@(_draft.PickedCount == 0 || _busy)" @onclick="Commit">Activate</button>
+			<InfoPopover Label="Activate">
+				<span class="info-para">Saves the answers and switches on the rooms picked. Nothing changes before.</span>
+				@if (CommissioningVerdicts.RestLine(_draft.PickedCount, _rows.Count) is { } rest)
+				{
+					<span class="info-para">@rest</span>
+				}
+			</InfoPopover>
+		</span>
 	</div>
 </div>
 

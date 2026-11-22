@@ -101,6 +101,8 @@ internal sealed class Thermostats
 			[HeatingActions.PowerSensor] = room.PowerSensor,
 			[HeatingActions.Neighbour] = room.Neighbour,
 			[HeatingActions.OutdoorSensor] = room.OutdoorSensor,
+			// Never null: its presence tells the integration that an omitted slot is cleared, not kept.
+			[HeatingActions.LeftOut] = room.LeftOut,
 			// No frost limit sends the limit off and leaves the temperature as the integration holds it.
 			[HeatingActions.FrostTemperature] = room.FrostTemperature,
 			[HeatingActions.FrostLimit] = room.FrostTemperature is null ? HeatingActions.SwitchedOff : HeatingActions.SwitchedOn

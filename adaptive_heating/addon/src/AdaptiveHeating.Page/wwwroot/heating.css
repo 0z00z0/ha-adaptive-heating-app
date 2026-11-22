@@ -30,6 +30,27 @@
 /* A room's name on a lane, a report row and a tile's chip wraps where lighting cuts it with an ellipsis. */
 .tl-name { white-space: normal; }
 .tl-name span, .act-room, .tile .chip { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+/* Settings sub-menu: every item in full ink with a visible rule under it; the open one in accent, underlined in accent. */
+.subnav a { color: var(--ink); border-bottom-color: var(--line); }
+.subnav a:hover { border-bottom-color: var(--ink-3); }
+.subnav a.cur { color: var(--accent); border-bottom-color: var(--accent); font-weight: var(--w-bold); }
+/* lamplight.css positions every .info, so controls.css's 100% width resolved to the 29px icon: one word per line. */
+/* At 560px and under controls.css makes it a full-width sheet, which this must not undo. */
+@media (min-width: 561px) {
+	.info-panel { width: max-content; max-width: min(26rem, calc(100vw - 2rem)); }
+}
+/* Pinned to the open icon so an (i) near the right edge opens leftwards. One panel is open at a time, so one name. */
+@supports (anchor-name: --a) {
+	@media (min-width: 561px) {
+		.info-icon[aria-expanded="true"] { anchor-name: --info-open; }
+		.info-panel { position: fixed; position-anchor: --info-open; left: anchor(left); top: calc(anchor(bottom) + 0.35rem); position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; }
+	}
+	/* Lamplight's own (i): a 300px pop that ran 67px past a 760px window from a battery note. */
+	@media (min-width: 721px) {
+		.info-i[aria-expanded="true"] { anchor-name: --info-open; }
+		.info-pop { position: fixed; position-anchor: --info-open; left: calc(anchor(left) - 10px); top: calc(anchor(bottom) + 6px); position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; }
+	}
+}
 /* ==== end F. Layout differences from Lamplight ==== */
 
 /* ==== L. Columns a lighting-only control leaves out ==== */
@@ -130,12 +151,9 @@
 .gchip .chip-id { font-size: var(--t-xs); }
 .comm-caveat, .comm-escape { max-width: 72ch; margin: 10px 2px 0; font-size: var(--t-sm); color: var(--ink-3); }
 .comm-pickzone { position: relative; }
-.commit-copy { margin-top: 6px; padding: 10px 0 0; border-top: 1px solid var(--line-soft); }
-.commit-promise { margin: 0; font-size: var(--t-md); }
-.commit-bar { padding: 8px 0; }
+.commit-bar { margin-top: 6px; padding: 10px 0 8px; border-top: 1px solid var(--line-soft); }
 .bigbtn { display: inline-block; padding: 11px 22px; border: 1px solid var(--accent); border-radius: var(--r-big); background: var(--accent); color: var(--accent-ink); font: inherit; font-size: var(--t-md); font-weight: var(--w-bold); cursor: pointer; }
 .bigbtn:disabled { opacity: 0.5; cursor: default; }
-.commit-after .smallprint { display: block; font-size: var(--t-sm); color: var(--ink-3); }
 
 @media (max-width: 560px) {
 	.comm-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -156,6 +174,10 @@
 	.note-ready { display: none; }
 	.commit-bar { position: sticky; bottom: 0; z-index: 20; padding: 8px 0; border-top: 1px solid var(--line-soft); background: var(--bg); }
 	.bigbtn { display: block; width: 100%; text-align: center; }
+	.commit-bar .info-line { display: flex; flex-wrap: nowrap; }
+	.commit-bar .bigbtn { flex: 1; }
+	/* The sticky bar is its own layer at the tab bar's height, so its open (i) sheet went under the tab bar. */
+	.commit-bar:has(.info-panel) { z-index: 41; }
 }
 
 /* The first-run board's people chips. A name wraps: it is never cut. */
@@ -170,3 +192,17 @@
 .person-dot.home { background: var(--ok); border-color: var(--ok); }
 .person-dot.unknown { border-style: dashed; }
 /* ==== end A. Components only lighting's first design draws ==== */
+
+/* ==== H. House mode settings ==== */
+.reset-grace { line-height: 2; font-size: var(--t-sm); color: var(--ink); }
+.reset-grace-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.reset-grace-control { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; vertical-align: middle; }
+.reset-grace-preset,
+.reset-grace-done { font: inherit; padding: 0.15rem 0.55rem; border: 1px solid var(--line); border-radius: var(--radius-chip); background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.reset-grace-preset.on { border-color: var(--accent); color: var(--accent); font-weight: var(--w-semi); }
+/* ==== end H. House mode settings ==== */
+
+/* ==== Room sensors: one choice per category ==== */
+.row-ctl .slot-body { flex-basis: 100%; min-width: 0; }
+.gear li.left-out { color: var(--ink-3); background: none; border: 1px dashed var(--line); }
+/* ==== end Room sensors ==== */

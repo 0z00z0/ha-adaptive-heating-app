@@ -1,0 +1,41 @@
+@namespace Adaptive.UI
+@using System.Globalization
+@using AdaptiveLighting.Lamplight.Components.Kit
+@inject IServiceProvider Services
+
+@if (_status is { } status)
+{
+	<p class="hint info-line house-mode-status">
+		<strong>@status.Value</strong>
+		<span>&middot; @SetBy(status)</span>
+		@if (status.Since is { } since)
+		{
+			<span>&middot; since @since.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</span>
+		}
+		@if (status.NothingMovesIt)
+		{
+			<Info Label="Nothing moves it" Severity="InfoSeverity.Warn">
+				No rule moves the house out of @status.Value. Give this option a reset, or change the mode in Home Assistant.
+			</Info>
+		}
+	</p>
+}
+
+@code {
+	// A tick from the page, so the line re-reads the engine as the page does.
+	[Parameter]
+	public DateTimeOffset Now { get; set; }
+
+	private HouseModeStatus? _status;
+
+	protected override void OnParametersSet() =>
+		_status = (Services.GetService(typeof(IHouseModeStatus)) as IHouseModeStatus)?.Now();
+
+	private static string SetBy(HouseModeStatus status) => status.SetBy switch
+	{
+		HouseModeSetBy.Engine => "set by Adaptive Heating",
+		HouseModeSetBy.EngineAfterNoMovement => "set by Adaptive Heating after no movement",
+		HouseModeSetBy.HeldByEntity => $"held by {status.HeldBy}",
+		_ => "set in Home Assistant"
+	};
+}

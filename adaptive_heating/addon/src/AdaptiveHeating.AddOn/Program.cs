@@ -400,6 +400,8 @@ builder.Services.AddSingleton(services =>
 
 	return new TheHouseMode(
 		() => services.GetRequiredService<TheHouseAsItIs>().Context,
+		services.GetRequiredService<TheAreasOfTheHouse>(),
+		services.GetRequiredService<TheAreasOfTheHouse>(),
 		() => services.GetRequiredService<HeatingDocumentHost>().Current,
 		services.GetRequiredService<IScheduler>(),
 		AddOnSwitch.EntityId,
@@ -423,6 +425,8 @@ builder.Services.AddSingleton(services =>
 		household.Zone,
 		() => services.GetRequiredService<ConnectionToTheIntegration>().OnePassPlease());
 });
+
+builder.Services.AddSingleton<IHouseModeStatus>(services => services.GetRequiredService<TheHouseMode>());
 
 builder.Services.AddSingleton(services =>
 	new DrivesTheRooms(

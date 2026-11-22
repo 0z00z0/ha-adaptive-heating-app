@@ -13,10 +13,10 @@ public static class IdentitySentence
 
 	/// <summary>The prose around the sheet's three controls.</summary>
 	public static IdentityParts Parts { get; } = new(
-		"This house is called ",
+		"Name ",
 		". ",
-		" — shown as home or away, never acted on; the house reads as empty ",
-		" after the last person leaves.");
+		". Empty ",
+		" after the last one leaves.");
 
 	public static string Display(string? configName) =>
 		string.IsNullOrWhiteSpace(configName) ? DefaultHouseName : configName.Trim();

@@ -30,6 +30,9 @@ public sealed record ResolvedRoom(
 
 	public string? WindowSensor { get; init; }
 
+	// Read by the house-mode rules only; a heated room does not follow movement.
+	public IReadOnlyList<string> MotionSensors { get; init; } = [];
+
 	public string? PowerSensor { get; init; }
 
 	public PowerSensorSource PowerSensorFoundBy { get; init; }
@@ -220,7 +223,7 @@ public sealed class AreaEntityResolver
 			return false;
 		}
 
-		List<string> sensors = area.TemperatureSensors is { Count: > 0 } namedSensors
+		List<string> sensors = area.TemperatureSensors is { } namedSensors
 			? [.. namedSensors]
 			: WithoutExcluded(DiscoverTemperatureSensors(areaId), area);
 
@@ -236,6 +239,7 @@ public sealed class AreaEntityResolver
 		{
 			Thermostat = areaId is null ? null : ThermostatIn(areaId),
 			WindowSensor = Trimmed(area.WindowSensor),
+			MotionSensors = WithoutExcluded(DiscoverMotionSensors(areaId), area),
 			PowerSensor = power,
 			PowerSensorFoundBy = powerSource,
 			PowerSensorCandidates = powerCandidates,
@@ -415,6 +419,31 @@ public sealed class AreaEntityResolver
 		return OneEntityPerDevice(areaId, candidates, "temperature sensor");
 	}
 
+	private List<string> DiscoverMotionSensors(string? areaId)
+	{
+		if (areaId is null)
+			return [];
+
+		return [.. MotionCandidates(areaId).Where(IsLive)];
+	}
+
+	// Everything discovery would take as a motion source, before the live check.
+	private IEnumerable<string> MotionCandidates(string areaId)
+	{
+		IReadOnlyList<string> inArea = _registry.EntitiesInArea(areaId);
+
+		IEnumerable<string> byDeviceClass = inArea
+			.Where(id => id.HasDomain(BinarySensorDomain))
+			.Where(id => _global.EffectiveMotionDeviceClasses.Contains(DeviceClassOf(id), StringComparer.OrdinalIgnoreCase));
+
+		// mmWave and other presence hardware routinely reports an unexpected device class.
+		IEnumerable<string> byLabel = inArea.Where(id => HasLabel(id, _global.MotionLabel));
+
+		return byDeviceClass.Concat(byLabel)
+			.Where(id => !IsExcluded(id))
+			.Distinct(StringComparer.Ordinal);
+	}
+
 	// A pick is the slot's whole set. Then the heaters' own devices, then the area under the include label; two in
 	// one step is no answer. No availability gate: a silent meter is the integration's verdict.
 	private (string? Meter, PowerSensorSource Source, IReadOnlyList<string> Candidates) ResolvePowerSensor(
@@ -424,6 +453,9 @@ public sealed class AreaEntityResolver
 	{
 		if (Trimmed(area.PowerSensor) is { } chosen)
 			return (chosen, PowerSensorSource.Chosen, []);
+
+		if (area.NoPowerSensor is true)
+			return (null, PowerSensorSource.None, []);
 
 		HashSet<string> left = new(area.ExcludeEntities ?? [], StringComparer.Ordinal);
 

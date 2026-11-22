@@ -15,11 +15,10 @@ public sealed record HouseModeOptionsDiff(
 	IReadOnlyList<string> Added,
 	IReadOnlyList<string> Dropped)
 {
-	/// <summary>Nothing to do: the two lists name the same options.</summary>
-	public bool Matches => CanCompare && Added.Count == 0 && Dropped.Count == 0;
+	// An offered option with no row is Normal: the save drops a plain Normal row, so Added alone is no drift.
+	public bool Matches => CanCompare && Dropped.Count == 0;
 
-	/// <summary>The two lists name different options.</summary>
-	public bool Differs => CanCompare && (Added.Count > 0 || Dropped.Count > 0);
+	public bool Differs => CanCompare && Dropped.Count > 0;
 }
 
 /// <summary>Compares the document's house-mode options against the helper's, and words how the two have drifted.</summary>
@@ -54,18 +53,10 @@ public static class HouseModeSync
 	{
 		ArgumentNullException.ThrowIfNull(diff);
 
-		if (!diff.Differs)
-			return null;
-
-		// Join reads parts[0] and parts[^1], so neither list may be empty when it is called.
-		if (diff.Dropped.Count == 0)
-			return $"It offers {Join(diff.Added)}, which nothing here describes yet.";
-
-		string stranded = $"It no longer offers {Join(diff.Dropped)}, which stays below so you can move it across or remove it.";
-
-		return diff.Added.Count == 0
-			? stranded
-			: $"It offers {Join(diff.Added)}, which nothing here describes yet. {stranded}";
+		// Join reads parts[0] and parts[^1], so the list may not be empty when it is called.
+		return diff.Differs
+			? $"It no longer offers {Join(diff.Dropped)}, which stays below so you can move it across or remove it."
+			: null;
 	}
 
 	/// <summary>Trimmed, non-blank and named once each: the shape both sides of the comparison are read in.</summary>

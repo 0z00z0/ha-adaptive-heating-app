@@ -3,19 +3,25 @@ using System.Reactive.Concurrency;
 using System.Reactive.Linq;
 
 using Adaptive.Settings;
+using Adaptive.UI;
 
+using AdaptiveHeating.Core;
 using AdaptiveHeating.Planner;
 
 using AdaptiveLighting.Engine;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 using NetDaemon.HassModel;
 
 namespace AdaptiveHeating.AddOn.Driving;
 
 /// <summary>The house mode as lighting's rules read it, over the connection and the document that are current.</summary>
-internal sealed class TheHouseMode : IDisposable
+internal sealed class TheHouseMode : IHouseModeStatus, IDisposable
 {
 	private readonly Func<IHaContext?> _house;
+	private readonly IAreaRegistry _areas;
+	private readonly IEntityFacts _facts;
 	private readonly Func<HeatingConfig> _document;
 	private readonly IScheduler _scheduler;
 	private readonly string? _defaultGate;
@@ -32,10 +38,15 @@ internal sealed class TheHouseMode : IDisposable
 	private IDisposable? _presenceEvents;
 	private IHaContext? _builtOver;
 	private GlobalConfig? _builtFrom;
+	// Written from the rules' own threads; a reference swap is atomic where a tuple is not.
+	private volatile EngineWrite? _engineWrote;
+	private int _motionSensors;
 
 	/// <param name="changed">Asks for a pass when somebody arrives or the house empties, so the room event says so.</param>
 	public TheHouseMode(
 		Func<IHaContext?> house,
+		IAreaRegistry areas,
+		IEntityFacts facts,
 		Func<HeatingConfig> document,
 		IScheduler scheduler,
 		string? defaultGate,
@@ -47,6 +58,8 @@ internal sealed class TheHouseMode : IDisposable
 	{
 		_changed = changed ?? (() => { });
 		_house = house ?? throw new ArgumentNullException(nameof(house));
+		_areas = areas ?? throw new ArgumentNullException(nameof(areas));
+		_facts = facts ?? throw new ArgumentNullException(nameof(facts));
 		_document = document ?? throw new ArgumentNullException(nameof(document));
 		_scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
 		_defaultGate = defaultGate;
@@ -76,7 +89,7 @@ internal sealed class TheHouseMode : IDisposable
 		{
 			HeatingConfig document = _document();
 
-			if (MonitorOver(_house(), document.Global, document.Periods) is not { } monitor)
+			if (MonitorOver(_house(), document) is not { } monitor)
 				return (HouseState.Initial, null);
 
 			// Composed as lighting's orchestrator composes it. Presence is shown and never decides the mode.
@@ -94,9 +107,44 @@ internal sealed class TheHouseMode : IDisposable
 		}
 	}
 
-	// Rebuilt when the connection or the saved document changes, as lighting rebuilds its engine on a save.
-	private ModeMonitor? MonitorOver(IHaContext? house, GlobalConfig global, IReadOnlyList<TimePeriodConfig> periods)
+	HouseModeStatus? IHouseModeStatus.Now()
 	{
+		lock (_lock)
+		{
+			HeatingConfig document = _document();
+
+			if (HouseModeSettings.Masked(document.Global.HouseMode) is not { EntityId: { Length: > 0 } } mode
+				|| MonitorOver(_house(), document) is not { } monitor
+				|| monitor.CurrentModeValue is not { Length: > 0 } value)
+				return null;
+
+			HouseModeSetBy setBy = monitor.Forced switch
+			{
+				{ Source: ModeForceSource.WhileEntityOn } => HouseModeSetBy.HeldByEntity,
+				{ Source: ModeForceSource.NoMotionTimeout } => HouseModeSetBy.EngineAfterNoMovement,
+				_ => EngineWrote(value, monitor.ActivatedAt) ? HouseModeSetBy.Engine : HouseModeSetBy.HomeAssistant
+			};
+
+			return new HouseModeStatus(
+				monitor.Forced?.OptionValue ?? value,
+				setBy,
+				monitor.Forced?.EntityId,
+				TimeZoneInfo.ConvertTime(monitor.ActivatedAt, _zone),
+				HouseModeStuck.NothingMovesIt(mode, document.Periods, value, _motionSensors));
+		}
+	}
+
+	// The select's own change has to land within a minute of the engine's write; a later change to the same value is a person's.
+	private bool EngineWrote(string value, DateTimeOffset changedAt) =>
+		_engineWrote is EngineWrite wrote
+		&& string.Equals(wrote.Option, value, StringComparison.OrdinalIgnoreCase)
+		&& (changedAt - wrote.At).Duration() < TimeSpan.FromMinutes(1);
+
+	// Rebuilt when the connection or the saved document changes, as lighting rebuilds its engine on a save.
+	private ModeMonitor? MonitorOver(IHaContext? house, HeatingConfig document)
+	{
+		GlobalConfig global = document.Global;
+
 		if (_monitor is not null && ReferenceEquals(house, _builtOver) && ReferenceEquals(global, _builtFrom))
 			return _monitor;
 
@@ -115,14 +163,17 @@ internal sealed class TheHouseMode : IDisposable
 		_presence = new PresenceMonitor(house, _scheduler, global, _loggers.CreateLogger<PresenceMonitor>());
 		_presenceEvents = _presence.Events.SubscribeSafe((PresenceEvent _) => _changed(), logger);
 
+		HashSet<string> motion = MotionSensorUnion(house, document);
+		_motionSensors = motion.Count;
+		// Masked here and not in the copied rules, so a hand-edited file cannot switch a hidden setting back on.
 		_monitor = new ModeMonitor(
-			house,
-			global,
+			new ModeWrites(house, global.HouseMode?.EntityId, option => _engineWrote = new EngineWrite(option, _scheduler.Now)),
+			HouseModeSettings.Masked(global),
 			logger,
 			_scheduler,
-			periods,
+			document.Periods,
 			_sunTimes,
-			areaMotionSensors: [],
+			motion,
 			_lastPeriod,
 			PeriodSelectReader.For(house, global, logger),
 			_zone,
@@ -134,6 +185,22 @@ internal sealed class TheHouseMode : IDisposable
 		_monitor.Start();
 
 		return _monitor;
+	}
+
+	// Lighting's orchestrator's union: an option resetting on presence with no list of its own resets on any of these.
+	private HashSet<string> MotionSensorUnion(IHaContext house, HeatingConfig document)
+	{
+		AreaEntityResolver resolver = new(
+			house, _areas, document.Global, _facts, AreaEntityResolver.OurPlatform, NullLogger<AreaEntityResolver>.Instance);
+		HashSet<string> union = new(StringComparer.OrdinalIgnoreCase);
+
+		foreach (AreaConfig area in document.Areas)
+		{
+			if (resolver.TryResolve(area, document.Defaults, out ResolvedRoom? resolved, out _))
+				union.UnionWith(resolved.MotionSensors);
+		}
+
+		return union;
 	}
 
 	/// <summary>The people watched for home and away, after discovery; empty means presence cannot be determined.</summary>

@@ -1,0 +1,23 @@
+@* One None, Detected or Specific choice for a category of the room's heaters and sensors. *@
+
+<div class="seg" role="group" aria-label="@Label">
+	@foreach (SlotChoice choice in Offered)
+	{
+		SlotChoice one = choice;
+		<button type="button" aria-pressed="@(one == Chosen ? "true" : "false")" @onclick="@(() => OnChoose.InvokeAsync(one))">@one</button>
+	}
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public string Label { get; set; } = "";
+
+	[Parameter, EditorRequired]
+	public IReadOnlyList<SlotChoice> Offered { get; set; } = [];
+
+	[Parameter]
+	public SlotChoice Chosen { get; set; }
+
+	[Parameter]
+	public EventCallback<SlotChoice> OnChoose { get; set; }
+}

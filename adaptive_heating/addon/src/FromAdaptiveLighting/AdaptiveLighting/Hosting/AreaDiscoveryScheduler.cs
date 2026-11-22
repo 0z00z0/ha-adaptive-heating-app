@@ -81,6 +81,15 @@ public sealed class AreaDiscoveryScheduler
 		// First setup only, never a re-run: an emptied list must stay empty next start.
 		IReadOnlyList<string> seeded = ha is null ? [] : AreaSetupService.SeedPersons(config, ha);
 
+		// Never overwrites a select the household has already chosen.
+		if (ha is not null && config.Global.HouseMode?.Entity is not { Length: > 0 })
+		{
+			config.Global.HouseMode = HouseModeAutoDetect.Detect(ha, _logger);
+
+			foreach (HouseModeOptionConfig option in config.Global.HouseMode?.Options ?? [])
+				AdaptiveHeating.Core.HouseModeSettings.ApplyKind(option, ModeKind.Normal);
+		}
+
 		SaveResult saved = _host.Save(config);
 
 		if (!saved.Written)

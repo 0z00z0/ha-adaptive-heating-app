@@ -14,7 +14,7 @@ public sealed class ChangeOriginNames : IDisposable
 {
 	public const string AutomationTriggeredEvent = "automation_triggered";
 
-	public const string ByTheEngine = "By adaptive heating";
+	public const string ByTheEngine = "By Adaptive Heating";
 
 	public const string UnknownSource = "Unknown source";
 

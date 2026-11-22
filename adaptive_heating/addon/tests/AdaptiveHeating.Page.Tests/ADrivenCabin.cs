@@ -96,6 +96,8 @@ internal sealed class ADrivenCabin
 
 		TheHouseMode houseModeRules = new(
 			() => open.Model.Context,
+			open.Areas,
+			open.Areas,
 			() => document,
 			new HistoricalScheduler(startsAt ?? ACabin.Typed),
 			defaultGate: null,

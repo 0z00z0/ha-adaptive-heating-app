@@ -105,6 +105,18 @@ public class GlobalConfig
 	/// </summary>
 	public string? IncludeLabel { get; set; }
 
+	public string MotionLabel { get; set; } = string.Empty;
+
+	public static readonly IReadOnlyList<string> DefaultMotionDeviceClasses = ["motion", "occupancy", "presence"];
+
+	// Empty by default: the configuration binder appends to a non-empty default.
+	public List<string> MotionDeviceClasses { get; set; } = [];
+
+	// A view: serialised, it would write the fallback back as a choice.
+	[YamlIgnore]
+	public IReadOnlyList<string> EffectiveMotionDeviceClasses =>
+		MotionDeviceClasses.Count > 0 ? MotionDeviceClasses : DefaultMotionDeviceClasses;
+
 	/// <summary>How long the outdoor sensor may go without reporting before the engine stops believing it.</summary>
 	/// <remarks>Zero or less switches the rule off.</remarks>
 	public int OutdoorSensorStaleAfterMinutes { get; set; } = 120;

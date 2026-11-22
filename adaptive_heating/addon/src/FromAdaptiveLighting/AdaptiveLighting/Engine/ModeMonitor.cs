@@ -89,7 +89,7 @@ public sealed class ModeMonitor : IDisposable
 			_logger.LogInformation(
 				"Period select {Entity}: {Authority} decides the time of day.",
 				select.Entity,
-				select.ReadPeriod is not null ? "Home Assistant" : "adaptive heating (the select mirrors the schedule)");
+				select.ReadPeriod is not null ? "Home Assistant" : "Adaptive Heating (the select mirrors the schedule)");
 
 		_modes = new HouseModeRules(
 			_ha, _global, defaultKillSwitchEntity, _logger, _scheduler, _areaMotionSensors, _gate, _subscriptions,
