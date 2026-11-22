@@ -121,7 +121,7 @@ public sealed class APassDuringARoomMoveTests
 				NullLogger<TellsTheThermostats>.Instance);
 
 			string path = Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
-			HeatingConfig document = HeatingConfig.CreateDefault();
+			HeatingConfig document = ARecordedHouse.Document();
 			document.Areas = [new AreaConfig { AreaId = Kitchen, Name = "Kitchen" }];
 			File.WriteAllText(path, HeatingConfigDocument.Serialize(document));
 

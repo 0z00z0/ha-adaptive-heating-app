@@ -50,7 +50,7 @@ internal sealed record RecordedArea(
 /// <summary>A house as the registries report it, which is what both halves' room rules are measured against.</summary>
 internal sealed class ARecordedHouse : IAreaRegistry, IEntityFacts
 {
-	public const string Heating = GlobalConfig.DefaultIncludeLabel;
+	public const string Heating = "heating";
 
 	public const string Excluded = GlobalConfig.DefaultExcludeLabel;
 
@@ -86,7 +86,16 @@ internal sealed class ARecordedHouse : IAreaRegistry, IEntityFacts
 
 	/// <summary>The resolver over this house, with <paramref name="global"/> or the document's own defaults.</summary>
 	public AreaEntityResolver Resolver(GlobalConfig? global = null) =>
-		new(_states, this, global ?? new GlobalConfig(), this, Ours, NullLogger.Instance);
+		new(_states, this, global ?? new GlobalConfig { IncludeLabel = Heating }, this, Ours, NullLogger.Instance);
+
+	/// <summary>A new document with the heating label picked, as a house past its first start holds.</summary>
+	public static HeatingConfig Document()
+	{
+		HeatingConfig document = HeatingConfig.CreateDefault();
+		document.Global.IncludeLabel = Heating;
+
+		return document;
+	}
 
 	public bool AreaExists(string areaId) => _areas.Any(area => string.Equals(area.AreaId, areaId, StringComparison.Ordinal));
 

@@ -19,6 +19,9 @@ public sealed class AreaDiscoveryScheduler
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 	}
 
+	/// <summary>Lets the next pass scan again on this connection, after the label it scans by was picked.</summary>
+	public void LookAgain() => _scannedOnConnection = -1;
+
 	/// <summary>Scans where the document has no room and has never been scanned, and writes what it proposes.</summary>
 	/// <param name="timesOpened">Which connection this is, so one connection gets one scan.</param>
 	/// <returns>The rooms proposed and written, empty where nothing was.</returns>

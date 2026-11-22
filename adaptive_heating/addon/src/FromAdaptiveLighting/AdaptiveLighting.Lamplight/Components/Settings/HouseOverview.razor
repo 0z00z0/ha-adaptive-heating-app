@@ -22,16 +22,16 @@
 	}
 
 	<div class="rows">
-		<Row Label="Only manage heaters with (label)" Value="@Model.LabelText(Model.IncludeLabel)" IsWide="true">
-			<Help>Set it and every heater without this label stops being managed, in every room. Heaters named by hand in a room are managed either way.</Help>
+		<Row Label="Only manage heaters with (label)" Value="@(Model.IncludeLabel is null ? "not picked" : Model.LabelText(Model.IncludeLabel))" IsWide="true">
+			<Help>Rooms are found by this label, here and in the integration. Until one is picked, the label chosen when the integration was set up is taken. Heaters named by hand in a room are managed either way.</Help>
 			<ChildContent>
-				<LabelPicker Value="@Model.IncludeLabel" ValueChanged="@Model.SetIncludeLabel" Options="@Model.LabelOptions" NoneLabel="(none — manage every heater that's found)" Placeholder="heating" />
+				<LabelPicker Value="@Model.IncludeLabel" ValueChanged="@Model.SetIncludeLabel" Options="@Model.LabelOptions" NoneLabel="(not picked)" />
 			</ChildContent>
 		</Row>
 		<Row Label="Never touch (label)" Value="@Model.LabelText(Model.ExcludeLabel)" IsWide="true">
 			<Help>Anything carrying this label is never discovered, commanded or counted.</Help>
 			<ChildContent>
-				<LabelPicker Value="@Model.ExcludeLabel" ValueChanged="@Model.SetExcludeLabel" Options="@Model.LabelOptions" NoneLabel="(none — nothing is excluded)" Placeholder="adaptive_exclude" />
+				<LabelPicker Value="@Model.ExcludeLabel" ValueChanged="@Model.SetExcludeLabel" Options="@Model.LabelOptions" NoneLabel="(none — nothing is excluded)" />
 			</ChildContent>
 		</Row>
 		<Row Label="Outdoor temperature sensor" Value="@(Model.OutdoorSensor ?? "none")" IsWide="true">
@@ -279,7 +279,16 @@
 
 	@if (Model.HasNoRooms)
 	{
-		<div class="empty">No rooms yet</div>
+		<div class="empty info-host">
+			<span class="info-line">
+				No rooms yet
+				<InfoPopover Label="No rooms yet">
+					First set up the integration and tick the heaters and sensors there, which gives them the heating
+					label, or label them by hand in Home Assistant. Then pick that same label under Heaters and
+					sensors. Rooms appear on their own.
+				</InfoPopover>
+			</span>
+		</div>
 	}
 
 	@if (Model.SwitchedOffLine is { Length: > 0 } switchedOff)
@@ -313,7 +322,7 @@
 
 	private string SensorsSummary => Model.IncludeLabel is { Length: > 0 } include
 		? Model.LabelText(include)
-		: Model.OutdoorSensor ?? "every heater found";
+		: Model.OutdoorSensor ?? "no label picked";
 
 	private string StaleText => Model.OutdoorSensorStaleAfterMinutes <= 0
 		? "never"

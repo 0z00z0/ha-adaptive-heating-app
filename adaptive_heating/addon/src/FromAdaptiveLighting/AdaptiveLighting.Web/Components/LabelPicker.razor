@@ -1,38 +1,23 @@
 @* Stores the label's id and shows its name, because Home Assistant keeps the id through a rename. A stored
-   value matching no live label stays selected, since Home Assistant can be briefly unreadable and a typed
-   value may name a label that does not exist yet. *@
+   value that is no live label id shows as not picked, with a note, and is kept until another is picked. *@
 
 <div class="picker">
-	@if (_manual || !HasOptions)
+	@if (HasOptions)
 	{
-		<input type="text"
-			   id="@Id"
-			   class="picker-text"
-			   placeholder="@Placeholder"
-			   value="@Value"
-			   @onchange="OnTyped" />
-	}
-	else
-	{
-		<select id="@Id" class="picker-select" @bind:get="Value ?? string.Empty" @bind:set="OnPicked">
+		<select id="@Id" class="picker-select" @bind:get="Shown" @bind:set="OnPicked">
 			<option value="">@NoneLabel</option>
 			@foreach (LabelOption option in Options)
 			{
 				<option value="@option.Id">@option.Name</option>
 			}
-			@if (NeedsOwnOption)
-			{
-				@* Never dropped: the stored value is the one thing this field must not lose. *@
-				<option value="@Value">@StoredText</option>
-			}
 		</select>
+
+		@if (IsUnlisted)
+		{
+			<span class="picker-note">@UnknownNote</span>
+		}
 	}
-
-	<button type="button" class="picker-mode" @onclick="ToggleMode" disabled="@(!HasOptions)">
-		@(_manual ? "Pick from list" : "Type a label")
-	</button>
-
-	@if (!HasOptions)
+	else
 	{
 		<span class="picker-note info-host">
 			<span class="info-line">
@@ -41,14 +26,10 @@
 			</span>
 		</span>
 	}
-	else if (IsUnlisted)
-	{
-		<span class="picker-note">@UnknownNote</span>
-	}
 </div>
 
 @code {
-	/// <summary>The id of the text box or list, for a label's for attribute.</summary>
+	/// <summary>The id of the list, for a label's for attribute.</summary>
 	[Parameter]
 	public string? Id { get; set; }
 
@@ -65,48 +46,28 @@
 	[Parameter]
 	public string NoneLabel { get; set; } = "(none)";
 
-	[Parameter]
-	public string Placeholder { get; set; } = "adaptive";
-
 	/// <summary>What to say when the house has made no labels at all.</summary>
 	[Parameter]
 	public string EmptyNote { get; set; } =
 		"No labels in Home Assistant yet";
 
-	/// <summary>What to say when the stored value matches no live label.</summary>
+	/// <summary>What to say when the stored value is no live label id.</summary>
 	[Parameter]
-	public string UnknownNote { get; set; } = "No such label yet";
-
-	private bool _manual;
+	public string UnknownNote { get; set; } = "Not a label in Home Assistant. Pick one.";
 
 	private bool HasOptions => Options.Count > 0;
 
-	/// <summary>The label the stored value names, when it is a name rather than an id.</summary>
-	// A document written before ids were stored still holds a name, and it keeps working until the start-up
-	// write translates it.
-	private LabelOption? ByName =>
-		Value is { Length: > 0 }
-			? Options.FirstOrDefault(option => string.Equals(option.Name, Value, StringComparison.OrdinalIgnoreCase))
-			: null;
+	// Ids only: a name matching a label's name is still not that label.
+	private bool IsKnown => Value is { Length: > 0 } && Options.Any(option => string.Equals(option.Id, Value, StringComparison.Ordinal));
 
-	// The list's values are ids, so anything else needs an option of its own or the field would show as empty.
-	private bool NeedsOwnOption =>
-		Value is { Length: > 0 } && !Options.Any(option => string.Equals(option.Id, Value, StringComparison.Ordinal));
+	private bool IsUnlisted => Value is { Length: > 0 } && !IsKnown;
 
-	private string StoredText => ByName?.Name ?? Value ?? string.Empty;
+	private string Shown => IsKnown ? Value! : string.Empty;
 
-	private bool IsUnlisted => NeedsOwnOption && ByName is null;
-
-	private Task OnPicked(string picked) => Commit(picked);
-
-	private Task OnTyped(ChangeEventArgs args) => Commit(args.Value as string);
-
-	private void ToggleMode() => _manual = !_manual;
-
-	private Task Commit(string? raw)
+	private Task OnPicked(string picked)
 	{
 		// "" normalises to null at the edge, as the entity pickers do; the schema uses null for "not set".
-		string? value = string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+		string? value = string.IsNullOrWhiteSpace(picked) ? null : picked.Trim();
 		Value = value;
 		return ValueChanged.InvokeAsync(value);
 	}

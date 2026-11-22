@@ -40,7 +40,7 @@ public sealed class OneDocumentOneWritePathTests
 	[Fact]
 	public void A_save_that_clears_the_arrival_calendar_leaves_the_document_with_none()
 	{
-		HeatingConfig naming = HeatingConfig.CreateDefault();
+		HeatingConfig naming = ARecordedHouse.Document();
 		naming.Global.ArrivalCalendar = ArrivalCalendar;
 
 		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(naming));
@@ -120,7 +120,7 @@ public sealed class OneDocumentOneWritePathTests
 	[Fact]
 	public void A_document_naming_the_forecast_with_no_forecast_entity_is_saved_with_a_warning()
 	{
-		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(HeatingConfig.CreateDefault()));
+		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(ARecordedHouse.Document()));
 
 		HeatingConfig naming = document.Host.Store.Load();
 		naming.Global.WarmUpSource = WarmUpSource.Forecast;
@@ -144,7 +144,7 @@ public sealed class OneDocumentOneWritePathTests
 	[Fact]
 	public void A_document_created_from_the_defaults_is_valid()
 	{
-		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(HeatingConfig.CreateDefault()));
+		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(ARecordedHouse.Document()));
 
 		SaveResult saved = document.Host.Save(document.Host.Store.Load());
 
@@ -288,7 +288,7 @@ public sealed class OneDocumentOneWritePathTests
 	[Fact]
 	public void A_house_mode_naming_an_entity_the_house_has_not_got_is_refused_with_the_hosts_own_message()
 	{
-		HeatingConfig runnable = HeatingConfig.CreateDefault();
+		HeatingConfig runnable = ARecordedHouse.Document();
 		runnable.Global.ForecastEntity = Forecast;
 
 		AHostedDocument document = AHostedDocument.Holding(

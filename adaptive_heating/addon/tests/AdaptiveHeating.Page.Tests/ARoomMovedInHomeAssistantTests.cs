@@ -76,7 +76,7 @@ public sealed class ARoomMovedInHomeAssistantTests
 	{
 		public static AHouse Over(AnOpenConnection open, params string[] areas)
 		{
-			HeatingConfig config = HeatingConfig.CreateDefault();
+			HeatingConfig config = ARecordedHouse.Document();
 			config.Areas = [.. areas.Select(area => new AreaConfig { AreaId = area })];
 			AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(config));
 			document.Host.Reload();

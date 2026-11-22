@@ -146,15 +146,14 @@ public sealed class AreaEntityResolver
 		if (notExcluded.Count == 0)
 			return $"has {Plural(visible.Count, "heater")} here, all carrying the label '{LabelText(_global.ExcludeLabel)}'.";
 
-		if (_global.IncludeLabel is { Length: > 0 } include)
-		{
-			List<string> included = [.. notExcluded.Where(IsIncluded)];
+		List<string> included = [.. notExcluded.Where(IsIncluded)];
 
-			if (included.Count == 0)
-				return $"has {Plural(notExcluded.Count, "heater")} here, but none carries the label '{LabelText(include)}' that Home Assistant is set to require.";
+		if (included.Count == 0)
+			return _global.IncludeLabel is { Length: > 0 } include
+				? $"has {Plural(notExcluded.Count, "heater")} here, but none carries the label '{LabelText(include)}' that Home Assistant is set to require."
+				: $"has {Plural(notExcluded.Count, "heater")} here, but no heating label is picked yet.";
 
-			notExcluded = included;
-		}
+		notExcluded = included;
 
 		if (notExcluded.Where(IsLive).ToList() is { Count: 0 })
 			return notExcluded.Count == 1
@@ -301,8 +300,10 @@ public sealed class AreaEntityResolver
 		if (areaId is null)
 			return "No heaters: the room has neither an AreaId to discover from nor a Heaters list.";
 
-		if (_global.IncludeLabel is { Length: > 0 } include && DiscoverHeaters(areaId, respectIncludeLabel: false).Count > 0)
-			return $"No heater in '{areaId}' carries the label '{include}'. Clear the label filter, or label the heaters in Home Assistant.";
+		if (DiscoverHeaters(areaId, respectIncludeLabel: false).Count > 0)
+			return _global.IncludeLabel is { Length: > 0 } include
+				? $"No heater in '{areaId}' carries the label '{LabelText(include)}'. Pick another label, or label the heaters in Home Assistant."
+				: "No heating label is picked yet. Pick one on the House tab.";
 
 		return $"No heater discovered in area '{areaId}'. Assign heaters to the area in Home Assistant, or list them by hand.";
 	}
@@ -553,10 +554,10 @@ public sealed class AreaEntityResolver
 		areaId is { Length: > 0 }
 		&& Carries(_registry.LabelsOfArea(areaId), _global.ExcludeLabel);
 
-	// No label configured means everything passes. Checked after the exclusion, never instead of it, so an entity
+	// No label picked means nothing passes. Checked after the exclusion, never instead of it, so an entity
 	// carrying both labels stays out.
 	private bool IsIncluded(string entityId) =>
-		_global.IncludeLabel is not { Length: > 0 } include || HasLabel(entityId, include);
+		_global.IncludeLabel is { Length: > 0 } include && HasLabel(entityId, include);
 
 	private bool HasLabel(string entityId, string label) => Carries(_registry.LabelsOf(entityId), label);
 

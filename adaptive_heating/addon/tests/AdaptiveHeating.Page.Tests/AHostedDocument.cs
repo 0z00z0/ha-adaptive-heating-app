@@ -18,7 +18,7 @@ internal sealed class AHostedDocument
 	/// <summary>The smallest document the engine can run, with a forecast entity named.</summary>
 	public static AHostedDocument Runnable()
 	{
-		HeatingConfig config = HeatingConfig.CreateDefault();
+		HeatingConfig config = ARecordedHouse.Document();
 		config.Global.ForecastEntity = Forecast;
 
 		return Holding(HeatingConfigDocument.Serialize(config));

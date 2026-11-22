@@ -67,7 +67,7 @@ public sealed class TheHouseTabReachesTheHouseTests
 	[Fact]
 	public void The_log_level_is_applied_while_running()
 	{
-		HeatingConfig config = HeatingConfig.CreateDefault();
+		HeatingConfig config = ARecordedHouse.Document();
 		config.Global.LogLevel = "Warning";
 
 		ALogLevelControl control = new();
@@ -88,7 +88,7 @@ public sealed class TheHouseTabReachesTheHouseTests
 	[Fact]
 	public void The_house_card_writes_a_live_option_and_refuses_any_other()
 	{
-		HeatingConfig config = HeatingConfig.CreateDefault();
+		HeatingConfig config = ARecordedHouse.Document();
 		config.Global.HouseMode = new HouseModeConfig { Entity = "input_select.husmodus" };
 
 		HeatingDocumentHost host = Host(config);

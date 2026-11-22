@@ -86,7 +86,7 @@ public sealed class ARoomPageSaveTests
 		{
 			string path = System.IO.Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
 
-			HeatingConfig document = HeatingConfig.CreateDefault();
+			HeatingConfig document = ARecordedHouse.Document();
 			document.Periods = [new TimePeriodConfig { Id = Evening, Name = "Evening", Start = "00:00", Temperature = 20 }];
 			document.Areas = [new AreaConfig { AreaId = ACabin.RoomId, Name = "Kitchen", AwayTemperature = 8 }];
 			File.WriteAllText(path, HeatingConfigDocument.Serialize(document));

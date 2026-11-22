@@ -176,6 +176,13 @@ internal sealed class ConnectionToTheIntegration : BackgroundService
 		if (_house.Context is not { } context)
 			return;
 
+		// Before the scan, which would otherwise look for rooms with no label to look by.
+		if (TheIntegrationsLabel.TakeIfNonePicked(_document, states) is { } taken)
+		{
+			_logger.LogInformation("No heating label was picked, so the integration's label '{Label}' was taken.", taken);
+			_discovery.LookAgain();
+		}
+
 		HeatingConfig document = _document.Current;
 
 		AreaEntityResolver resolver = new(

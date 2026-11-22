@@ -141,13 +141,17 @@ internal sealed class Thermostats
 		return (outcome, said);
 	}
 
-	/// <summary>The label ids the integration finds its rooms by. An empty include label finds every candidate.</summary>
-	public Task<ActionOutcome> SetLabelsAsync(string includeLabel, string excludeLabel, CancellationToken token) =>
-		Send(HeatingActions.Domain, HeatingActions.SetLabels, thermostat: null, new Dictionary<string, object?>(StringComparer.Ordinal)
-		{
-			[HeatingActions.IncludeLabel] = includeLabel,
-			[HeatingActions.ExcludeLabel] = excludeLabel
-		}, token);
+	/// <summary>The label ids the integration finds its rooms by.</summary>
+	// No include label is left out of the call, so the integration keeps the one its first setup chose.
+	public Task<ActionOutcome> SetLabelsAsync(string? includeLabel, string excludeLabel, CancellationToken token)
+	{
+		Dictionary<string, object?> fields = new(StringComparer.Ordinal) { [HeatingActions.ExcludeLabel] = excludeLabel };
+
+		if (includeLabel is { Length: > 0 })
+			fields[HeatingActions.IncludeLabel] = includeLabel;
+
+		return Send(HeatingActions.Domain, HeatingActions.SetLabels, thermostat: null, fields, token);
+	}
 
 	/// <summary>The temperature the room holds now, through Home Assistant's own climate action rather than one of ours.</summary>
 	/// <remarks>Nothing clamps it. The away mode's temperature is the frost protection and not a floor, so a

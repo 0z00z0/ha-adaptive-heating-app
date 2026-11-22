@@ -35,7 +35,7 @@ public sealed class ARoomIsAnAreaTests
 	[Fact]
 	public void A_room_naming_its_own_thermostat_as_a_heater_is_refused()
 	{
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Areas.Add(new AreaConfig { AreaId = "loft", Heaters = ["climate.loft"] });
 
 		ValidationResult refused = ConfigValidator.Validate(document, new ValidationContext

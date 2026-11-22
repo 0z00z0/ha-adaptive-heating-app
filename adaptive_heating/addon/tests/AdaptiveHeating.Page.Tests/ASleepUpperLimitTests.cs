@@ -43,7 +43,7 @@ public sealed class ASleepUpperLimitTests
 	[Fact]
 	public void The_upper_limit_is_the_period_of_the_sleep_option_in_force_and_not_the_first()
 	{
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Periods =
 		[
 			new TimePeriodConfig { Id = "evening", Name = "Evening", Start = "00:00", Temperature = 21 },
@@ -77,7 +77,7 @@ public sealed class ASleepUpperLimitTests
 			() => { },
 			NullLogger<HeatingDocumentHost>.Instance);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Periods = [new TimePeriodConfig { Id = periodName.ToLowerInvariant(), Name = periodName, Start = "23:00", Temperature = 16 }];
 		document.Global.HouseMode = new HouseModeConfig
 		{

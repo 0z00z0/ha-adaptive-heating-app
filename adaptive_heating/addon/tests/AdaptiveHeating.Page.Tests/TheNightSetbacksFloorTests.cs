@@ -86,7 +86,7 @@ public sealed class TheNightSetbacksFloorTests
 	[InlineData(31, false)]
 	public void A_frost_temperature_is_held_to_minus_20_to_30(double frost, bool accepted)
 	{
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Defaults.FrostTemperature = frost;
 
 		ValidationResult result = ConfigValidator.Validate(document);
@@ -102,7 +102,7 @@ public sealed class TheNightSetbacksFloorTests
 	[InlineData(30.5, false)]
 	public void A_lowest_night_temperature_is_held_to_minus_20_to_30(double lowest, bool accepted)
 	{
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Defaults.LowestNightTemperature = lowest;
 
 		ValidationResult result = ConfigValidator.Validate(document);

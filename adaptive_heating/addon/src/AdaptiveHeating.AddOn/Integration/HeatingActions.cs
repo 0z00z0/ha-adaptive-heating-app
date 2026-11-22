@@ -97,6 +97,9 @@ internal static class HeatingActions
 	/// <summary>The area the room is in now. Never a key: the room id is.</summary>
 	public const string AreaIdAttribute = "area_id";
 
+	/// <summary>The label id the integration finds its rooms by, which a House tab with none picked takes.</summary>
+	public const string IncludeLabelAttribute = "include_label";
+
 	/// <summary>What the add-on reads off a thermostat to drive it.</summary>
 	public const string CurrentTemperatureAttribute = "current_temperature";
 	public const string TargetTemperatureAttribute = "temperature";

@@ -66,7 +66,7 @@ public sealed class EachRoomFindsItsPowerSensorTests
 				Meter("sensor.stue_b_power", "stue", [ARecordedHouse.Heating])
 			]);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Areas.Add(new AreaConfig { AreaId = "stue" });
 
 		Assert.True(house.Resolver().TryResolve(document.Areas[0], document.Defaults, out ResolvedRoom? room, out _));
@@ -125,7 +125,7 @@ public sealed class EachRoomFindsItsPowerSensorTests
 				ARecordedHouse.OurThermostat("climate.stue", "stue")
 			]);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Areas.Add(new AreaConfig { AreaId = "stue" });
 
 		RoomRegulation sending = Assert.Single(RoomsFromTheAreas.Regulation(ACabin.WithOneRoom(), document, house.Resolver()));

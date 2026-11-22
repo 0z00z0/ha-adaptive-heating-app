@@ -91,7 +91,7 @@ internal sealed class TellsEachRoomItsSettings
 	{
 		ArgumentNullException.ThrowIfNull(global);
 
-		string include = global.IncludeLabel ?? "";
+		string? include = global.IncludeLabel;
 		string exclude = global.ExcludeLabel ?? "";
 		string asked = $"{include}|{exclude}";
 

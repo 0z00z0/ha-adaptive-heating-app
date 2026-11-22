@@ -1075,9 +1075,11 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	public void SetExcludeLabel(string? value) => SetLabel(() => _config.Global.ExcludeLabel = value ?? string.Empty);
 
 	/// <summary>A label as a person reads it: its name where the stored value is an id the house knows.</summary>
+	// A stored name is never shown as the label it names: it matches nothing.
 	public string LabelText(string? stored) =>
 		stored is { Length: > 0 } value
-			? LabelOptions.FirstOrDefault(option => string.Equals(option.Id, value, StringComparison.OrdinalIgnoreCase))?.Name ?? value
+			? LabelOptions.FirstOrDefault(option => string.Equals(option.Id, value, StringComparison.Ordinal))?.Name
+				?? (LabelOptions.Count > 0 ? "not a label" : value)
 			: "none";
 
 	private void SetLabel(Action mutate)

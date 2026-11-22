@@ -96,17 +96,14 @@ public class GlobalConfig
 	// and a hyphenated default could only ever match by name.
 	public const string DefaultExcludeLabel = "adaptive_exclude";
 
-	/// <summary>The discovery label a document gets when nothing says otherwise.</summary>
-	public const string DefaultIncludeLabel = "heating";
-
 	/// <summary>Registry label marking an entity the engine must never touch.</summary>
 	public string ExcludeLabel { get; set; } = DefaultExcludeLabel;
 
 	/// <summary>
-	///     Registry label a heater or a temperature sensor must carry to be discovered; <c>null</c> discovers every
-	///     candidate. The exclude label always wins over it.
+	///     Registry label id a heater or a temperature sensor must carry to be discovered; <c>null</c> is not picked
+	///     yet and discovers nothing. The exclude label always wins over it.
 	/// </summary>
-	public string? IncludeLabel { get; set; } = DefaultIncludeLabel;
+	public string? IncludeLabel { get; set; }
 
 	/// <summary>How long the outdoor sensor may go without reporting before the engine stops believing it.</summary>
 	/// <remarks>Zero or less switches the rule off.</remarks>

@@ -12,8 +12,17 @@
 		<span class="info-line">
 			@Lead
 			<InfoPopover Label="@Lead">
-				Their sensors are already matched up. Nothing in the house changes until the one button at the
-				bottom &mdash; start with a hallway, it's the easiest room to trust.
+				@if (_rows.Count == 0)
+				{
+					@:First set up the integration and tick the heaters and sensors there, which gives them the heating
+					@:label, or label them by hand in Home Assistant. Then pick that same label on the House tab. Rooms
+					@:appear on their own.
+				}
+				else
+				{
+					@:Their sensors are already matched up. Nothing in the house changes until the one button at the
+					@:bottom &mdash; start with a hallway, it's the easiest room to trust.
+				}
 			</InfoPopover>
 		</span>
 	</p>
@@ -406,5 +415,10 @@
 	}
 
 	// "with heaters" is the whole membership rule: a room needs no sensor to be proposed.
-	private string Lead => _rows.Count == 1 ? "Found 1 room with heaters" : $"Found {_rows.Count} rooms with heaters";
+	private string Lead => _rows.Count switch
+	{
+		0 => "No rooms yet",
+		1 => "Found 1 room with heaters",
+		_ => $"Found {_rows.Count} rooms with heaters"
+	};
 }

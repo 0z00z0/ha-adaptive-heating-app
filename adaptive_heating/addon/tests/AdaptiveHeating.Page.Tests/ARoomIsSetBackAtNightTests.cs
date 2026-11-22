@@ -77,7 +77,7 @@ public sealed class ARoomIsSetBackAtNightTests
 	[InlineData("Napping", false)]
 	public void Only_the_marked_sleep_option_sets_back_and_the_next_period_names_the_restarts_goal(string option, bool marked)
 	{
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Periods =
 		[
 			new TimePeriodConfig { Id = "period_001", Name = "Night", Start = "23:00", Temperature = 18 },

@@ -26,7 +26,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 				ARecordedHouse.OurThermostat("climate.stue", "stue")
 			]);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Global.OutdoorSensor = OutdoorSensor;
 		document.Areas.Add(new AreaConfig { AreaId = "stue", Heaters = ["switch.oven"] });
 
@@ -76,7 +76,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 			[ARecordedHouse.Area("stue")],
 			[ARecordedHouse.Heater("switch.stue", "stue"), ARecordedHouse.OurThermostat("climate.stue", "stue")]);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Areas.Add(new AreaConfig { AreaId = "stue" });
 
 		IReadOnlyList<RoomRegulation> sending =
@@ -93,7 +93,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	{
 		ARecordedHouse house = new([ARecordedHouse.Area("loft")], [ARecordedHouse.OurThermostat("climate.loft", "loft")]);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Areas.Add(new AreaConfig { AreaId = "loft", Name = "Loft" });
 
 		MergedRooms merged = RoomsFromTheAreas.Merge(
@@ -114,7 +114,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 			[new RecordedArea("stue", []) { Name = "Living room" }],
 			[ARecordedHouse.Heater("switch.stue", "stue"), ARecordedHouse.Sensor("sensor.stue", "stue")]);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Areas.Add(new AreaConfig { AreaId = "stue" });
 
 		MergedRooms merged = RoomsFromTheAreas.Merge(
@@ -140,7 +140,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 				ARecordedHouse.OurThermostat("climate.bad", "bad")
 			]);
 
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Defaults.FrostTemperature = 6.5;
 		document.Areas.Add(new AreaConfig { AreaId = "stue" });
 		document.Areas.Add(new AreaConfig { AreaId = "bad", FrostProtection = false });

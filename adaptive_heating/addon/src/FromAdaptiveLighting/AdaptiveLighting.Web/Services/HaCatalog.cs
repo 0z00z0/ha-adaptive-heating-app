@@ -340,8 +340,8 @@ public sealed class HaCatalog
 		bool Offered(string entityId) =>
 			!string.Equals(_facts?.PlatformOf(entityId), AreaEntityResolver.OurPlatform, StringComparison.OrdinalIgnoreCase)
 			&& (!labelledOnly
-				|| global.IncludeLabel is not { Length: > 0 } include
-				|| AreaEntityResolver.Carries(areas.LabelsOf(entityId), include));
+				|| (global.IncludeLabel is { Length: > 0 } include
+					&& AreaEntityResolver.Carries(areas.LabelsOf(entityId), include)));
 
 		IReadOnlyList<EntityOption> Rest(IReadOnlyList<string> claimed, Func<string, bool> qualifies)
 		{

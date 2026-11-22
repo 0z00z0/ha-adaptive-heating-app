@@ -29,7 +29,7 @@ public sealed class ThePeriodDropdownTests
 		string showing,
 		double home)
 	{
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Periods =
 		[
 			new TimePeriodConfig { Id = "period_001", Name = "Morning", Start = "06:00", Temperature = 20 },

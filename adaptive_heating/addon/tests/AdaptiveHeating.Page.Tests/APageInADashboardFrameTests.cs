@@ -44,7 +44,7 @@ public sealed class APageInADashboardFrameTests
 
 	private static async Task<HttpResponseMessage> Answer(IReadOnlyList<string> embedFrom)
 	{
-		HeatingConfig config = HeatingConfig.CreateDefault();
+		HeatingConfig config = ARecordedHouse.Document();
 		config.Global.EmbedFrom = [.. embedFrom];
 		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(config));
 		document.Host.Reload();

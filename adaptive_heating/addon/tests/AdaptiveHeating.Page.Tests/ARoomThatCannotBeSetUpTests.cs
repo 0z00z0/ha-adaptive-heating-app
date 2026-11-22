@@ -67,7 +67,7 @@ public sealed class ARoomThatCannotBeSetUpTests
 			[new RoomSlice("room_001", "Living room", RoomSensorSettings.Standard(PlannerDefaults.Standard), learnt) { AreaId = "stue" }],
 			HeatingDocument.NothingHeardYet().Versions);
 
-		HeatingConfig moved = HeatingConfig.CreateDefault();
+		HeatingConfig moved = ARecordedHouse.Document();
 		moved.Areas.Add(new AreaConfig { AreaId = "garasje", Enabled = true });
 
 		// The card names the same room in its new area; nothing was carried beforehand.
@@ -87,7 +87,7 @@ public sealed class ARoomThatCannotBeSetUpTests
 
 	private static HeatingConfig Document(bool loftEnabled)
 	{
-		HeatingConfig document = HeatingConfig.CreateDefault();
+		HeatingConfig document = ARecordedHouse.Document();
 		document.Areas.Add(new AreaConfig { AreaId = "stue", Enabled = true });
 		document.Areas.Add(new AreaConfig { AreaId = "loft", Enabled = loftEnabled });
 
