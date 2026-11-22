@@ -110,6 +110,8 @@ public sealed record RoomSlice(
 	/// <summary>Every settled stretch read against the meter, which the room's heat loss is estimated from.</summary>
 	public IReadOnlyList<HeatLossMeasurement> HeatLossMeasurements { get; init; } = [];
 
+	public SlowRoomRecord Slow { get; init; } = SlowRoomRecord.Nothing;
+
 	/// <summary>What the next period gives this room, which a night setback warms it back to.</summary>
 	[JsonIgnore]
 	public double? NextPeriodTemperature { get; init; }

@@ -101,12 +101,13 @@ public static class RoomTemperatures
 				.. held.Rooms.Select(room =>
 				{
 					AreaConfig? area = AreaOf(document, room.AreaId);
+					double? highest = area is not null && RoomTypes.IsSlow(area.RoomType) ? Highest(area, document.Periods) : null;
 
 					return room with
 					{
-						ModeTemperatures = For(room, area, inForce, since, upperLimit),
+						ModeTemperatures = For(room, area, inForce, since, upperLimit, highest),
 						LevelsFromRoom = area is not null && inForce is not null ? RoomLevels.Rows([inForce], area)[0].IsOwn : null,
-						NextPeriodTemperature = area is null ? null : ValueIn(area, next?.Period)
+						NextPeriodTemperature = area is null ? null : highest ?? ValueIn(area, next?.Period)
 					};
 				})
 			]
@@ -118,15 +119,17 @@ public static class RoomTemperatures
 		AreaConfig? area,
 		TimePeriodConfig? inForce,
 		DateTimeOffset? since,
-		TimePeriodConfig? upperLimit)
+		TimePeriodConfig? upperLimit,
+		double? highest)
 	{
 		Dictionary<HeatingMode, Stamped<double>> values = [];
 
 		if (area is null)
 			return values;
 
-		double? home = ValueIn(area, inForce);
-		double? cap = ValueIn(area, upperLimit);
+		// A Slow room answers hours late, so a lower period or the sleep limit would land after it ended.
+		double? home = highest ?? ValueIn(area, inForce);
+		double? cap = highest is null ? ValueIn(area, upperLimit) : null;
 
 		Put(values, room, HeatingMode.Away, area.AwayTemperature, null);
 		Put(values, room, HeatingMode.Boost, area.BoostTemperature, null);
@@ -134,6 +137,15 @@ public static class RoomTemperatures
 		Put(values, room, HeatingMode.Night, home is { } open && cap is { } limit ? Math.Min(open, limit) : home, since);
 
 		return values;
+	}
+
+	/// <summary>The highest temperature any period gives the room, which a Slow room holds throughout.</summary>
+	public static double? Highest(AreaConfig area, IReadOnlyList<TimePeriodConfig> periods)
+	{
+		ArgumentNullException.ThrowIfNull(area);
+		ArgumentNullException.ThrowIfNull(periods);
+
+		return periods.Count == 0 ? null : RoomLevels.Rows(periods, area).Select(row => row.Temperature).Max();
 	}
 
 	// Through the levels editor's own rows, so the page and the engine read one period the same way.

@@ -132,7 +132,9 @@ internal static class RoomsFromTheAreas
 			if (room.Thermostat is not { Length: > 0 } thermostat)
 				continue;
 
-			RoomSensorSettings sensors = held.RoomIn(areaId)?.Sensors ?? RoomSensorSettings.Standard(PlannerDefaults.Standard);
+			RoomSlice? slice = held.RoomIn(areaId);
+			RoomSensorSettings sensors = slice?.Sensors ?? RoomSensorSettings.Standard(PlannerDefaults.Standard);
+			bool slow = RoomTypes.IsSlow(area.RoomType);
 
 			sending.Add(new RoomRegulation(
 				thermostat,
@@ -147,7 +149,14 @@ internal static class RoomsFromTheAreas
 				// The neighbour's own thermostat, not its area id: the action's field takes one entity id.
 				NeighbourThermostat(room.Neighbour, document, resolver),
 				document.Global.OutdoorSensor,
-				FrostTemperature(area.Effective(document.Defaults))));
+				FrostTemperature(area.Effective(document.Defaults)))
+			{
+				Slow = new SlowRegulation(
+					slow,
+					slow ? slice?.Slow.InForce : null,
+					slow && area.FloorSensor is { Length: > 0 } floor ? floor : null,
+					FloorTypes.LimitFor(area.FloorType ?? FloorTypes.Wood, area.FloorLimit))
+			});
 		}
 
 		return sending;

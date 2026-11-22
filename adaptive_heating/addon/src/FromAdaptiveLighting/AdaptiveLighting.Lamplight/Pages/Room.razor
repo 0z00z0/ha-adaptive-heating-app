@@ -53,6 +53,8 @@ else
 
 	<RoomHero Model="@_model" />
 
+	<SlowRoomNotice Model="@_model" />
+
 	<SectionIndex Items="@IndexItems" OnJump="JumpTo" />
 
 	<RoomLevelsFold Model="@_model" Open="@IsOpen(LevelsId)" OpenChanged="@(open => SetOpen(LevelsId, open))" />
@@ -151,7 +153,13 @@ else
 	@* Heating's own: the three numbers the add-on works out for this room. Lighting learns nothing. *@
 	@if (_model.Learnt is { } learnt)
 	{
-		<Fold Id="@LearntId" Title="@Words["Learnt"]" Summary="@LearntSummary(learnt)" Open="@IsOpen(LearntId)" OpenChanged="@(open => SetOpen(LearntId, open))">
+		<Fold Id="@LearntId" Title="@Words["Learnt"]" Summary="@(_model.IsSlow ? _model.SlowState : LearntSummary(learnt))" Open="@IsOpen(LearntId)" OpenChanged="@(open => SetOpen(LearntId, open))">
+			@if (_model.IsSlow)
+			{
+				<SlowFigureRows Model="@_model" />
+			}
+			else
+			{
 			<div class="rows">
 				@foreach ((LearntKind kind, LearntNumber number, string unit, double max) in Numbers(learnt))
 				{
@@ -182,6 +190,7 @@ else
 			@if (_model.LearntRefused is { Length: > 0 } refused)
 			{
 				<div class="notice bad">@refused</div>
+			}
 			}
 		</Fold>
 	}

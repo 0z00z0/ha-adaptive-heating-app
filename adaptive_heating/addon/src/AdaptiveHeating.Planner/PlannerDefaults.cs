@@ -56,4 +56,31 @@ public sealed record PlannerDefaults
 	public double SmallestSetback { get; init; } = 0.5;
 
 	public double SetbackStep { get; init; } = 0.5;
+
+	// Also how long a Slow room's record is kept. 168 h of a cycling room fitted 2 h of dead time as 8.9 h.
+	public TimeSpan SlowFitWindow { get; init; } = TimeSpan.FromHours(96);
+
+	public TimeSpan SlowFitNeeds { get; init; } = TimeSpan.FromHours(48);
+
+	public TimeSpan SlowFitEvery { get; init; } = TimeSpan.FromHours(24);
+
+	public double SlowFitsAgreeWithin { get; init; } = 0.15;
+
+	// Harness, 36 records: the repeating-cycle trap needs above 6.3 %; no honest record has a shorter one within 13.6 %.
+	public double SlowShorterDeadTimeWithin { get; init; } = 0.10;
+
+	public TimeSpan SlowLongestDeadTime { get; init; } = TimeSpan.FromHours(24);
+
+	public double SlowFitsFarApart { get; init; } = 2.0;
+
+	public double SlowUnagreedLengthening { get; init; } = 1.3;
+
+	public TimeSpan LearningTestOff { get; init; } = TimeSpan.FromHours(36);
+
+	public TimeSpan LearningTestFull { get; init; } = TimeSpan.FromHours(12);
+
+	// The hold action's own bounds.
+	public double LearningTestFullTemperature { get; init; } = 30.0;
+
+	public double LowestHoldTemperature { get; init; } = 2.0;
 }

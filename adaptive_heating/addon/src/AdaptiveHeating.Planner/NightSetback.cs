@@ -20,6 +20,7 @@ public enum NoSetback
 	NoPeriodAhead,
 	TooLittleTime,
 	TooLittleToGain,
+	SlowRoom,
 }
 
 /// <summary>Everything the setback for one room is decided from, as one pass reads it.</summary>

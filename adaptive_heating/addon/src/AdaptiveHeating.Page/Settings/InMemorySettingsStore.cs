@@ -169,6 +169,14 @@ public sealed class InMemorySettingsStore : ISettingsStore
 			(room with { Learnt = Replace(room.Learnt, kind, held => held with { ValueSetByAPerson = value }) }, SaveOutcome.Ok));
 
 	/// <inheritdoc/>
+	public SaveOutcome SaveSlowRoom(string roomId, Func<SlowRoomRecord, SlowRoomRecord> change)
+	{
+		ArgumentNullException.ThrowIfNull(change);
+
+		return Change(roomId, room => (room with { Slow = change(room.Slow) }, SaveOutcome.Ok));
+	}
+
+	/// <inheritdoc/>
 	// No thermostat to move: the settings alone have nothing to call.
 	public Task<SaveOutcome> CarryRoomAsync(string fromId, string toId, CancellationToken token = default) =>
 		Task.FromResult(SaveOutcome.Ok);

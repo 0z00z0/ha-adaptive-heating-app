@@ -1,0 +1,35 @@
+@* A Slow room says when it holds above what its periods ask, and when its newest fit was not taken. *@
+
+@if (Model.HoldsItsHighest)
+{
+	<div class="notice">
+		<span class="info-line">
+			<strong>Holds its highest temperature</strong>
+			<Info Label="Slow room">Heat takes hours to show in this room. A lower period or a night setback would arrive after it ended, so the room holds its highest period temperature.</Info>
+		</span>
+	</div>
+}
+
+@if (Model.IsSlow && Model.SlowRecord.Flag is not SlowFlag.None)
+{
+	<div class="notice warn">
+		<span class="info-line">
+			<strong>@(Model.SlowRecord.Flag is SlowFlag.FitsFarApart ? "Fits disagree" : "Fit refused")</strong>
+			<Info Label="Learnt figures" Severity="InfoSeverity.Warn">@FlagHelp</Info>
+		</span>
+	</div>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomPageModel Model { get; set; } = default!;
+
+	private string FlagHelp => Model.SlowRecord.Flag is SlowFlag.FitsFarApart
+		? "The newest fit is far from the agreed figures, so those stay. Warm-ups start earlier until two fits agree."
+		: Model.SlowRecord.LastRefusal switch
+		{
+			SlowFitRefusal.NoHeatSeen => "The heater never switched over the record, so nothing could be learnt. The last agreed figures stay.",
+			SlowFitRefusal.DeadTimeTooLong => "The delay came out longer than this record can show. The last agreed figures stay.",
+			_ => "The figures came out outside what a room can have. The last agreed figures stay."
+		};
+}

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 
 using AdaptiveHeating.AddOn.Integration;
+using AdaptiveHeating.Planner;
 
 using NetDaemon.HassModel;
 
@@ -45,6 +46,11 @@ internal sealed record ThermostatNow(
 	/// <summary>The lowest the room's own thermostat or one underneath it accepts, or <c>null</c> where neither says.</summary>
 	public double? ThermostatMinimum { get; init; }
 
+	public IReadOnlyList<SlowBlock> SlowBlocks { get; init; } = [];
+
+	/// <summary>The air one dead time ahead, published by a learnt Slow room only.</summary>
+	public double? Predicted { get; init; }
+
 	/// <summary>Reads one climate entity, or <c>null</c> where it is not one of this integration's thermostats.</summary>
 	public static ThermostatNow? From(EntityState state, DateTimeOffset now)
 	{
@@ -65,7 +71,7 @@ internal sealed record ThermostatNow(
 			state.EntityId,
 			state.AttrDouble(HeatingActions.CurrentTemperatureAttribute),
 			state.AttrDouble(HeatingActions.TargetTemperatureAttribute),
-			string.Equals(state.AttrString(HeatingActions.HvacActionAttribute), HeatingActions.Heating, StringComparison.Ordinal),
+			state.AttrString(HeatingActions.HvacActionAttribute) is HeatingActions.Heating or HeatingActions.Preheating,
 			Attributes.Flag(state, HeatingActions.NoReadingAtAllAttribute) ?? false,
 			state.AttrDouble(HeatingActions.OutdoorAttribute),
 			state.AttrDateTimeOffset(HeatingActions.TargetSetAtAttribute),
@@ -85,7 +91,9 @@ internal sealed record ThermostatNow(
 			HeatersNotResponding = (int?)state.AttrDouble(HeatingActions.HeatersNotRespondingAttribute),
 			ThermostatMinimum = Highest(
 				state.AttrDouble(HeatingActions.ThermostatMinimumAttribute),
-				state.AttrDouble(HeatingActions.MinTempAttribute))
+				state.AttrDouble(HeatingActions.MinTempAttribute)),
+			SlowBlocks = Attributes.Blocks(state, HeatingActions.SlowBlocksAttribute),
+			Predicted = state.AttrDouble(HeatingActions.PredictedTemperatureAttribute)
 		};
 	}
 
@@ -118,6 +126,33 @@ internal static class Attributes
 		&& DateTimeOffset.TryParse(value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset moment)
 			? moment
 			: null;
+
+	public static IReadOnlyList<SlowBlock> Blocks(EntityState? state, string name)
+	{
+		if (Value(state, name) is not JsonElement { ValueKind: JsonValueKind.Array } blocks)
+			return [];
+
+		List<SlowBlock> read = [];
+
+		foreach (JsonElement block in blocks.EnumerateArray())
+		{
+			if (block.ValueKind != JsonValueKind.Object
+				|| !block.TryGetProperty("start", out JsonElement start)
+				|| start.ValueKind != JsonValueKind.String
+				|| !DateTimeOffset.TryParse(start.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset at)
+				|| Number(block, "closed") is not { } closed)
+			{
+				continue;
+			}
+
+			read.Add(new SlowBlock(at, Number(block, "air"), Number(block, "outdoor"), Number(block, "floor"), closed));
+		}
+
+		return read;
+	}
+
+	private static double? Number(JsonElement holder, string name) =>
+		holder.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : null;
 
 	private static object? Value(EntityState? state, string name) =>
 		state?.Attributes?.TryGetValue(name, out object? value) == true ? value : null;

@@ -68,6 +68,22 @@ internal static class HeatingActions
 
 	public const string FrostLimit = "frost_limit";
 
+	/// <summary>A Slow room's type, its model and its floor, on the same action.</summary>
+	public const string RoomType = "room_type";
+
+	public const string SlowModel = "slow_model";
+	public const string DeadTime = "dead_time";
+	public const string Lag = "lag";
+	public const string FullOutputRise = "full_output_rise";
+	public const string FloorSensor = "floor_sensor";
+	public const string FloorLimit = "floor_limit";
+	public const string FloorRisePerDegree = "floor_rise_per_degree";
+
+	public const string RoomTypeFast = "fast";
+	public const string RoomTypeSlow = "slow";
+	public const string SlowModelLearning = "learning";
+	public const string SlowModelLearnt = "learnt";
+
 	/// <summary>On or off for a room with no reading, in place of the temperature another room is given.</summary>
 	public const string Switched = "switched";
 
@@ -100,6 +116,11 @@ internal static class HeatingActions
 	/// <summary>The lowest a thermostat underneath the room accepts; absent where the room heats through a switch.</summary>
 	public const string ThermostatMinimumAttribute = "thermostat_minimum";
 
+	/// <summary>A Slow room's last finished quarter hours, oldest first, and the air it predicts one dead time ahead.</summary>
+	public const string SlowBlocksAttribute = "slow_blocks";
+
+	public const string PredictedTemperatureAttribute = "predicted_temperature";
+
 	/// <summary>The room thermostat's own lower bound, below which Home Assistant refuses a temperature.</summary>
 	public const string MinTempAttribute = "min_temp";
 
@@ -113,6 +134,8 @@ internal static class HeatingActions
 
 	public const int PresetModeFeature = 16;
 
-	/// <summary>What <see cref="HvacActionAttribute"/> reads while the relay is closed.</summary>
+	/// <summary>What <see cref="HvacActionAttribute"/> reads while the relay is closed, and while it is closed for a warm-up.</summary>
 	public const string Heating = "heating";
+
+	public const string Preheating = "preheating";
 }

@@ -107,6 +107,8 @@
 			</Row>
 		}
 
+		<RoomTypeRows Model="@Model" />
+
 		@if (Model.SensorSettings is { } sensors)
 		{
 			<Row Label="Sensor counts for" Value="@Hours(sensors.FreshWindow)" IsEditing="@(_editingKey == "fresh")" OnToggleEdit="@(() => ToggleEdit("fresh"))">

@@ -1,0 +1,97 @@
+@using Adaptive.UI
+
+@* Heating's own rows in the room's settings: the room type, and for a Slow room its floor and its learning test. *@
+
+<Row Label="Room type"
+	 Value="@Model.RoomType"
+	 IsEditing="@(_editingKey == "room-type")"
+	 OnToggleEdit="@(() => ToggleEdit("room-type"))">
+	<Help>Slow is for a room where heat takes hours to show, such as a garage or a floor-heated bathroom. It learns its own delay and holds its highest period temperature.</Help>
+	<ChildContent>
+		<select class="cell" aria-label="Room type" @bind:get="Model.RoomType" @bind:set="Model.SetRoomType">
+			@foreach (string type in RoomTypes.All)
+			{
+				<option value="@type">@type</option>
+			}
+		</select>
+	</ChildContent>
+</Row>
+
+@if (Model.IsSlow)
+{
+	<Row Label="Floor sensor"
+		 Value="@(Model.FloorSensor is { Length: > 0 } floor ? Model.NameOf(floor) : "None")"
+		 IsEditing="@(_editingKey == "floor-sensor")"
+		 OnToggleEdit="@(() => ToggleEdit("floor-sensor"))">
+		<Help>Optional. With one, the floor is kept under its limit.</Help>
+		<ChildContent>
+			<EntityPicker Value="@Model.FloorSensor"
+						  ValueChanged="@Model.SetFloorSensor"
+						  Options="@Model.SensorChoices"
+						  Others="@Model.SensorOthers"
+						  OthersLabel="@RoomPageModel.OthersLabel"
+						  Lookup="@Model.Lookup"
+						  NoneLabel="(none)"
+						  EmptyNote="@Model.EmptyNote("temperature sensors")"
+						  Placeholder="sensor.example_floor" />
+		</ChildContent>
+	</Row>
+
+	@if (Model.FloorSensor is { Length: > 0 })
+	{
+		<Row Label="Floor"
+			 Value="@FloorText"
+			 IsEditing="@(_editingKey == "floor")"
+			 OnToggleEdit="@(() => ToggleEdit("floor"))">
+			<Help>The floor's highest temperature: wood 28 °C, tile 35 °C, or typed in.</Help>
+			<ChildContent>
+				<select class="cell" aria-label="Floor" @bind:get="Model.FloorType" @bind:set="Model.SetFloorType">
+					<option value="@FloorTypes.Wood">Wood</option>
+					<option value="@FloorTypes.Tile">Tile</option>
+					<option value="@FloorTypes.ByHand">Typed in</option>
+				</select>
+				@if (Model.FloorType == FloorTypes.ByHand)
+				{
+					<NumberField Value="@Model.FloorLimit"
+								 Label="Floor limit"
+								 Min="@FloorTypes.LowestLimit"
+								 Max="@FloorTypes.HighestLimit"
+								 ValueChanged="@Model.SetFloorLimit" />
+				}
+			</ChildContent>
+		</Row>
+	}
+
+	@if (Model.LearningTestOffered)
+	{
+		<Row Label="Learning test"
+			 Value="@(Model.LearningTestNow ?? "Not running")"
+			 IsEditing="@(_editingKey == "test")"
+			 OnToggleEdit="@(() => ToggleEdit("test"))">
+			<Help>Heater off for 36 hours, then full output for 12, so the room is learnt in about two days. Frost protection stays on.</Help>
+			<ChildContent>
+				@if (Model.SlowRecord.Test is null)
+				{
+					<button type="button" class="btn" @onclick="Model.StartLearningTest">Start</button>
+				}
+				else
+				{
+					<button type="button" class="btn danger" @onclick="Model.StopLearningTest" disabled="@Model.SlowRecord.Test.StopAsked">Stop</button>
+				}
+			</ChildContent>
+		</Row>
+	}
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomPageModel Model { get; set; } = default!;
+
+	private string? _editingKey;
+
+	private string FloorText =>
+		$"{(Model.FloorType switch { FloorTypes.Tile => "Tile", FloorTypes.ByHand => "Typed in", _ => "Wood" })}, {Model.FloorLimit.ToString("0.#", CultureInfo.CurrentCulture)} °C";
+
+	private void ToggleEdit(string key) =>
+		_editingKey = string.Equals(_editingKey, key, StringComparison.Ordinal) ? null : key;
+}

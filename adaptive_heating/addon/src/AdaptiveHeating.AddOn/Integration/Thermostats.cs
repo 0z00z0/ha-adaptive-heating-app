@@ -89,7 +89,7 @@ internal sealed class Thermostats
 	{
 		ArgumentNullException.ThrowIfNull(room);
 
-		return Send(HeatingActions.Domain, HeatingActions.SetRegulation, room.Thermostat, new Dictionary<string, object?>(StringComparer.Ordinal)
+		Dictionary<string, object?> fields = new(StringComparer.Ordinal)
 		{
 			[HeatingActions.SensorFreshness] = room.FreshWindow.TotalSeconds,
 			[HeatingActions.StuckReading] = room.StuckWindow.TotalSeconds,
@@ -104,7 +104,26 @@ internal sealed class Thermostats
 			// No frost limit sends the limit off and leaves the temperature as the integration holds it.
 			[HeatingActions.FrostTemperature] = room.FrostTemperature,
 			[HeatingActions.FrostLimit] = room.FrostTemperature is null ? HeatingActions.SwitchedOff : HeatingActions.SwitchedOn
-		}, token);
+		};
+
+		if (room.Slow is { } slow)
+		{
+			fields[HeatingActions.RoomType] = slow.IsSlow ? HeatingActions.RoomTypeSlow : HeatingActions.RoomTypeFast;
+
+			// A Fast room ignores the rest, so it is sent only for a Slow one. Learning drops the room to the band at once.
+			if (slow.IsSlow)
+			{
+				fields[HeatingActions.SlowModel] = slow.Figures is null ? HeatingActions.SlowModelLearning : HeatingActions.SlowModelLearnt;
+				fields[HeatingActions.DeadTime] = slow.Figures?.DeadTime.TotalSeconds;
+				fields[HeatingActions.Lag] = slow.Figures?.Lag.TotalSeconds;
+				fields[HeatingActions.FullOutputRise] = slow.Figures is { } figures ? Math.Round(figures.Rise, 1) : null;
+				fields[HeatingActions.FloorRisePerDegree] = slow.Figures?.FloorRisePerDegree is { } perDegree ? Math.Round(perDegree, 2) : null;
+				fields[HeatingActions.FloorSensor] = slow.FloorSensor;
+				fields[HeatingActions.FloorLimit] = slow.FloorSensor is null ? null : slow.FloorLimit;
+			}
+		}
+
+		return Send(HeatingActions.Domain, HeatingActions.SetRegulation, room.Thermostat, fields, token);
 	}
 
 	/// <summary>Places the room's thermostat in another area, and carries back the sentence a refusal gave.</summary>

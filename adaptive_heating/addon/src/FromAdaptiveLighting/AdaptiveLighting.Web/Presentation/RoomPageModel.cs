@@ -27,7 +27,7 @@ public enum RoomSaveState
 }
 
 /// <summary>Everything one room page holds, decides and writes; a plain class, so a design puts its own markup over it.</summary>
-public sealed class RoomPageModel : IPageClock, IDisposable
+public sealed partial class RoomPageModel : IPageClock, IDisposable
 {
 	/// <summary>How long the page waits for the hand to settle before writing.</summary>
 	private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(1200);

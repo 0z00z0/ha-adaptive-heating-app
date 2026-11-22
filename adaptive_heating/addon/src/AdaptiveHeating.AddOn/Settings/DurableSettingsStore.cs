@@ -115,6 +115,10 @@ internal sealed class DurableSettingsStore : ISettingsStore
 		Written(_held.SetLearntByHand(roomId, kind, value));
 
 	/// <inheritdoc/>
+	public SaveOutcome SaveSlowRoom(string roomId, Func<SlowRoomRecord, SlowRoomRecord> change) =>
+		Written(_held.SaveSlowRoom(roomId, change));
+
+	/// <inheritdoc/>
 	public Task<SaveOutcome> CarryRoomAsync(string fromId, string toId, CancellationToken token = default) =>
 		_held.CarryRoomAsync(fromId, toId, token);
 

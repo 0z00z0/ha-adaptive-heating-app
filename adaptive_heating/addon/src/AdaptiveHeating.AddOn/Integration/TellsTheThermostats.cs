@@ -64,6 +64,11 @@ internal sealed class TellsTheThermostats : ISettingsStore
 		Tell(roomId, kind, _inner.SetLearntByHand(roomId, kind, value));
 
 	/// <inheritdoc/>
+	// The next pass sends the model or the learning state with the room's other settings.
+	public SaveOutcome SaveSlowRoom(string roomId, Func<SlowRoomRecord, SlowRoomRecord> change) =>
+		_inner.SaveSlowRoom(roomId, change);
+
+	/// <inheritdoc/>
 	// Awaited, not queued: the thermostat is in the new area before the next pass reads it.
 	public async Task<SaveOutcome> CarryRoomAsync(string fromId, string toId, CancellationToken token = default)
 	{

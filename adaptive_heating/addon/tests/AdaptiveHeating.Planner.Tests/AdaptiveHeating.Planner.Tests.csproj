@@ -16,4 +16,9 @@
     <ProjectReference Include="../../src/AdaptiveHeating.Planner/AdaptiveHeating.Planner.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Quarter-hour records from the slow-control simulation harness. -->
+    <None Include="Records/*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

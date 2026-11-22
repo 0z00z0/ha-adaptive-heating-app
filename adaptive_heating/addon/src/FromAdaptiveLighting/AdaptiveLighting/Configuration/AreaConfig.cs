@@ -42,6 +42,15 @@ public class AreaConfig
 
 	public bool? NightSetback { get; set; }
 
+	// Option texts, which are their own ids. No value is Fast.
+	public string? RoomType { get; set; }
+
+	public string? FloorSensor { get; set; }
+
+	public string? FloorType { get; set; }
+
+	public double? FloorLimit { get; set; }
+
 	/// <inheritdoc cref="AreaSettings.LowestNightTemperature"/>
 	public double? LowestNightTemperature { get; set; }
 

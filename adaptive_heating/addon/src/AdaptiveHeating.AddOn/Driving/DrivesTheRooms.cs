@@ -583,10 +583,28 @@ internal sealed class DrivesTheRooms
 		int sent = 0;
 		RoomSlice before = room;
 		double? outside = outdoor.From == OutdoorFrom.NothingChosen ? thermostat.Outdoor : outdoor.Temperature;
+		bool slow = RoomTypes.IsSlow(tonight.Area?.RoomType);
 
-		SetbackVerdict setback = mode is HeatingMode.Night && asked is { } night
+		// While a learning test runs it owns the room: no temperature, setback or warm-up is sent over its holds.
+		if (room.Slow.Test is { } test)
+		{
+			(RoomSlice tested, bool running, int testSent) = await RunTheLearningTestAsync(room, thermostat, test, slow, tonight.Settings, now, token)
+				.ConfigureAwait(false);
+
+			room = tested;
+			sent += testSent;
+
+			if (running)
+			{
+				RoomSlice learning = await LearnAsync(room, thermostat, driving, now, outside, slow, token).ConfigureAwait(false);
+
+				return new RoomOutcome(learning, !ReferenceEquals(learning, before), sent);
+			}
+		}
+
+		SetbackVerdict setback = mode is HeatingMode.Night && asked is { } night && !slow
 			? NightSetback.Plan(SetbackInputs(room, thermostat, gates, tonight, night.Value.Temperature, outside, now), _defaults)
-			: SetbackVerdict.None(NoSetback.NotThisMode);
+			: SetbackVerdict.None(slow ? NoSetback.SlowRoom : NoSetback.NotThisMode);
 		bool wasSetBack = driving.SetbackTemperature is not null;
 
 		// The setback keeps the night temperature's stamp, so a hand change wins as before; the record's entry is let
@@ -609,18 +627,18 @@ internal sealed class DrivesTheRooms
 		if (room.CommandedAt != driving.CommandedAt)
 			room = room with { Commanded = driving.LastCommanded, CommandedAt = driving.CommandedAt };
 
-		RoomSlice after = await LearnAsync(room, thermostat, driving, now, outside, token).ConfigureAwait(false);
+		RoomSlice after = await LearnAsync(room, thermostat, driving, now, outside, slow, token).ConfigureAwait(false);
 
 		// Whatever mode is in force: an arrival is people coming to a cabin that has been standing cold, and the
 		// mode that will be in force when they are there is the one the room is warmed to.
 		if (arrival is { } deadline)
-			sent += await WarmUpForTheArrivalAsync(after, thermostat, driving, deadline, after.TemperatureFor(HeatingMode.Home), now, outside, token).ConfigureAwait(false);
+			sent += await WarmUpForTheArrivalAsync(after, thermostat, driving, deadline, after.TemperatureFor(HeatingMode.Home), now, outside, slow, token).ConfigureAwait(false);
 
 		// The restart is the arrival's own warm-up, aimed at the next period's start.
 		if ((setback.Plan is not null || (wasSetBack && setback.Reason is NoSetback.TooLittleTime or NoSetback.TooLittleToGain))
 			&& tonight.Document.NextPeriodStartsAt is { } periodStart
 			&& after.NextPeriodTemperature is { } periodTemperature)
-			sent += await WarmUpForTheArrivalAsync(after, thermostat, driving, periodStart, periodTemperature, now, outside, token).ConfigureAwait(false);
+			sent += await WarmUpForTheArrivalAsync(after, thermostat, driving, periodStart, periodTemperature, now, outside, slow, token).ConfigureAwait(false);
 
 		return new RoomOutcome(after, !ReferenceEquals(after, before), sent);
 	}
@@ -677,6 +695,7 @@ internal sealed class DrivesTheRooms
 				NoSetback.HeaterTooSmall => "Heater too small",
 				NoSetback.NoPeriodAhead => "No next period",
 				NoSetback.TooLittleTime => "Too close to the next period",
+				NoSetback.SlowRoom => "Not in a Slow room",
 				_ => "Nothing to gain now"
 			};
 
@@ -848,6 +867,7 @@ internal sealed class DrivesTheRooms
 		double wanted,
 		DateTimeOffset now,
 		double? outside,
+		bool slow,
 		CancellationToken token)
 	{
 		if (thermostat.RoomTemperature is not { } roomTemperature || thermostat.WarmUpRunning)
@@ -858,9 +878,12 @@ internal sealed class DrivesTheRooms
 		if (driving.ArrivalAsked == deadline)
 			return 0;
 
-		double rate = Estimate(room, outside, now).DegreesPerHour;
+		// A learnt Slow room starts full output when its model says; the integration solves the start again.
+		WarmUpPlan? due = slow && room.Slow.ForWarmUps(_defaults) is { } figures
+			? SlowWarmUp.DueNow(thermostat.Predicted ?? roomTemperature, wanted, deadline, now, outside ?? 0.0, figures)
+			: WarmUp.DueNow(roomTemperature, wanted, deadline, now, Estimate(room, outside, now).DegreesPerHour, _defaults);
 
-		if (WarmUp.DueNow(roomTemperature, wanted, deadline, now, rate, _defaults) is not { } plan)
+		if (due is not { } plan)
 			return 0;
 
 		ActionOutcome outcome = await _thermostats
@@ -898,8 +921,16 @@ internal sealed class DrivesTheRooms
 		RoomDriving driving,
 		DateTimeOffset now,
 		double? outside,
+		bool slow,
 		CancellationToken token)
 	{
+		// The warming rate and the outdoor term both mislearn in a Slow room; its model is learnt instead.
+		if (slow)
+			return LearnSlowly(room, thermostat, now);
+
+		if (room.Slow is { LearningSince: not null, Learnt: false })
+			room = room with { Slow = room.Slow with { LearningSince = null } };
+
 		// Nothing is learnt from a room publishing no target: both watchers measure against the temperature it
 		// was asked to hold, and it was asked for none.
 		if (thermostat.Target is not { } holding)
@@ -988,6 +1019,100 @@ internal sealed class DrivesTheRooms
 		}
 
 		return after;
+	}
+
+	private RoomSlice LearnSlowly(RoomSlice room, ThermostatNow thermostat, DateTimeOffset now)
+	{
+		SlowRoomRecord record = room.Slow.LearningSince is null ? room.Slow with { LearningSince = now } : room.Slow;
+		record = record.WithBlocks(thermostat.SlowBlocks, now, _defaults);
+
+		(record, SlowFitOutcome outcome) = record.FitIfDue(now, _defaults);
+
+		if (outcome is not SlowFitOutcome.NotDue)
+		{
+			SlowFigures? fitted = outcome is SlowFitOutcome.Agreed ? record.Agreed : record.Pending;
+
+			_logger.LogInformation(
+				"{Room}: a Slow room's fit was {Outcome}{Figures}.",
+				room.Name,
+				outcome is SlowFitOutcome.Refused ? $"refused ({record.LastRefusal})" : outcome.ToString().ToLowerInvariant(),
+				fitted is null ? "" : string.Create(
+					CultureInfo.InvariantCulture,
+					$": delay {fitted.DeadTime.TotalHours:0.00} h, lag {fitted.Lag.TotalHours:0.00} h, rise {fitted.Rise:0.0} °C"));
+		}
+
+		return ReferenceEquals(record, room.Slow) ? room : room with { Slow = record };
+	}
+
+	/// <summary>One step of a running learning test, and whether it still owns the room.</summary>
+	private async Task<(RoomSlice Room, bool Running, int Sent)> RunTheLearningTestAsync(
+		RoomSlice room,
+		ThermostatNow thermostat,
+		LearningTestRecord test,
+		bool slow,
+		AreaSettings settings,
+		DateTimeOffset now,
+		CancellationToken token)
+	{
+		// A room turned back to Fast stops its test as a person stopping it would.
+		LearningTestDecision decision = slow
+			? LearningTest.Decide(test, now, thermostat.HoldEndsAt, _defaults)
+			: new LearningTestDecision(LearningTestStep.Stop, LearningTestPhase.None, TimeSpan.Zero);
+
+		switch (decision.Step)
+		{
+			case LearningTestStep.Nothing:
+				return (room, true, 0);
+
+			case LearningTestStep.AskHold:
+			{
+				double temperature = decision.Phase is LearningTestPhase.Off
+					? LearningTest.OffTemperature(settings.FrostTemperature, thermostat.ThermostatMinimum, _defaults)
+					: _defaults.LearningTestFullTemperature;
+
+				ActionOutcome outcome = await _thermostats
+					.HoldTemperatureAsync(room.Thermostat!, temperature, decision.For, token)
+					.ConfigureAwait(false);
+
+				if (outcome is ActionOutcome.Called)
+				{
+					_logger.LogInformation(
+						"{Room}: the learning test holds {Temperature} °C until {Until:yyyy-MM-dd HH:mm}.",
+						room.Name, temperature, TimeZoneInfo.ConvertTime(now + decision.For, _household.Zone));
+
+					return (WithTest(room, test with { Asked = decision.Phase }), true, 1);
+				}
+
+				// A lost call is tried again next pass; a refusal ends the test, since asking again changes nothing.
+				return outcome is ActionOutcome.Failed ? (room, true, 0) : (Ended(room, $"was refused ({outcome})"), false, 0);
+			}
+
+			case LearningTestStep.Stop:
+			{
+				if (test.Asked is not LearningTestPhase.None && thermostat.HoldUnexpiredAt(now)
+					&& await _thermostats.ReturnToTargetAsync(room.Thermostat!, token).ConfigureAwait(false) is ActionOutcome.Failed)
+				{
+					return (room, true, 0);
+				}
+
+				return (Ended(room, "was stopped"), false, 1);
+			}
+
+			case LearningTestStep.HoldLost:
+				return (Ended(room, "ended: its hold went before its half did"), false, 0);
+
+			default:
+				return (Ended(room, "finished"), false, 0);
+		}
+
+		RoomSlice Ended(RoomSlice slice, string how)
+		{
+			_logger.LogInformation("{Room}: the learning test {How}.", slice.Name, how);
+
+			return WithTest(slice, null);
+		}
+
+		static RoomSlice WithTest(RoomSlice slice, LearningTestRecord? running) => slice with { Slow = slice.Slow with { Test = running } };
 	}
 
 	private WarmingRateEstimate Estimate(RoomSlice room, double? outside, DateTimeOffset now) =>

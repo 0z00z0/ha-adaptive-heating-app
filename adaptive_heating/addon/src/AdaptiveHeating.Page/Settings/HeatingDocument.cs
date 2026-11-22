@@ -164,6 +164,9 @@ public interface ISettingsStore
 	/// <summary>A set value locks the number; a <c>null</c> value releases the lock and hands back the system's own.</summary>
 	SaveOutcome SetLearntByHand(string roomId, LearntKind kind, double? value);
 
+	/// <summary>A Slow room's model, locks or learning test, changed from the page.</summary>
+	SaveOutcome SaveSlowRoom(string roomId, Func<SlowRoomRecord, SlowRoomRecord> change);
+
 	/// <summary>The integration moves the room's thermostat to area <paramref name="toId"/>; a refusal changes nothing.</summary>
 	Task<SaveOutcome> CarryRoomAsync(string fromId, string toId, CancellationToken token = default);
 

@@ -1,0 +1,55 @@
+@inject IStringLocalizer<AdaptiveHeating.Page.Resources.PageStrings> Words
+
+@* A Slow room's model in the Learnt fold, with the lock and reset the other learnt numbers have. *@
+
+<div class="rows">
+	<Row Label="State"
+		 Value="@Model.SlowState"
+		 Severity="@(Model.SlowRecord.Learnt ? InfoSeverity.Neutral : InfoSeverity.Warn)">
+		<Help>Learnt once two daily fits agree. Until then the room holds a plain band.</Help>
+		<ChildContent></ChildContent>
+	</Row>
+
+	@foreach ((SlowFigure figure, string label, double? value, string unit, double starting, double max, string help) in Figures)
+	{
+		SlowFigure captured = figure;
+
+		<Row Label="@label"
+			 Value="@(value is { } shown ? $"{InvariantNumber.Format(shown, 1)} {unit}" : Words["NotMeasured"].Value)"
+			 Severity="@(value is null ? InfoSeverity.Warn : InfoSeverity.Neutral)"
+			 IsWide="true">
+			<Help>@help A reset starts all three again.</Help>
+			<ChildContent>
+				@if (Model.SlowRecord.IsLocked(captured))
+				{
+					<Chip Kind="hand" Word="@Words["Locked"]" />
+					<button type="button" class="btn" @onclick="() => Model.SetSlowFigureByHand(captured, null)">@Words["Unlock"]</button>
+				}
+				else
+				{
+					<NumberField Value="@(value ?? starting)" Label="@label" Unit="@unit" Min="0" Max="@max" Step="null"
+								 ValueChanged="@(typed => Model.SetSlowFigureByHand(captured, typed))" />
+				}
+				<button type="button" class="btn danger" @onclick="Model.ResetSlowModel">@Words["Reset"]</button>
+			</ChildContent>
+		</Row>
+	}
+</div>
+
+@if (Model.SlowRefused is { Length: > 0 } refused)
+{
+	<div class="notice bad">@refused</div>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomPageModel Model { get; set; } = default!;
+
+	// Starting values are the slow default model; a figure typed in locks it, as on the other learnt numbers.
+	private IEnumerable<(SlowFigure, string, double?, string, double, double, string)> Figures =>
+	[
+		(SlowFigure.DeadTime, "Delay", Model.SlowRecord.DeadTime?.TotalHours, "h", 6, 24, "How long heat takes to show in the air."),
+		(SlowFigure.Lag, "Lag", Model.SlowRecord.Lag?.TotalHours, "h", 8, 72, "How slowly the air then follows."),
+		(SlowFigure.Rise, "Rise", Model.SlowRecord.Rise, "°C", 30, 200, "How far full output lifts the air above outdoors.")
+	];
+}

@@ -2,6 +2,8 @@ using System.Globalization;
 
 using Adaptive.Settings;
 
+using AdaptiveHeating.Planner;
+
 namespace AdaptiveHeating.AddOn.Integration;
 
 /// <summary>One room's own settings, as they travel to that room's thermostat.</summary>
@@ -18,7 +20,18 @@ internal sealed record RoomRegulation(
 	string? PowerSensor,
 	string? Neighbour,
 	string? OutdoorSensor,
-	double? FrostTemperature = null);
+	double? FrostTemperature = null)
+{
+	/// <summary>Fast or Slow, and for a Slow room its model and floor; <c>null</c> sends nothing about either.</summary>
+	public SlowRegulation? Slow { get; init; }
+}
+
+/// <summary>What a Slow room is sent beside its sensors. Figures are <c>null</c> while the room is learning.</summary>
+internal sealed record SlowRegulation(
+	bool IsSlow,
+	SlowFigures? Figures,
+	string? FloorSensor,
+	double? FloorLimit);
 
 /// <summary>Sends each room its own settings, and only where they have moved since the last send.</summary>
 // A pass runs every minute, so sending unconditionally is an action per room per minute for nothing.
@@ -114,7 +127,13 @@ internal sealed class TellsEachRoomItsSettings
 			room.PowerSensor ?? "",
 			room.Neighbour ?? "",
 			room.OutdoorSensor ?? "",
-			room.FrostTemperature is { } frost ? Number(frost) : "none");
+			room.FrostTemperature is { } frost ? Number(frost) : "none",
+			room.Slow is not { } slow ? "" : string.Join(
+				',',
+				slow.IsSlow,
+				slow.Figures is { } figures ? $"{Number(figures.DeadTime.TotalSeconds)}/{Number(figures.Lag.TotalSeconds)}/{Number(figures.Rise)}/{figures.FloorRisePerDegree}" : "learning",
+				slow.FloorSensor ?? "",
+				slow.FloorLimit is { } limit ? Number(limit) : ""));
 
 	private static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 }
