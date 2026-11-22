@@ -1,6 +1,8 @@
 using Adaptive.Engine;
 using Adaptive.Settings;
 
+using AdaptiveHeating.AddOn.Settings;
+
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Xunit;
@@ -74,6 +76,40 @@ public sealed class TheFirstScanOfTheHouseTests
 		ARecordedHouse labelled = AHouseOfThree();
 
 		Assert.NotEmpty(scanning.ScanIfNeeded(2, labelled, labelled.Resolver()));
+	}
+
+	[Fact]
+	public async Task A_first_scan_names_the_tracked_people_and_the_save_check_accepts_them()
+	{
+		ARecordedHouse house = AHouseOfThree();
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(
+			null,
+			CoreUnderTest.State(AHostedDocument.Forecast, "sunny", "{ }"),
+			CoreUnderTest.State("person.anna", "home", """{ "device_trackers": ["device_tracker.anna_phone"] }"""),
+			CoreUnderTest.State("person.bo", "not_home", """{ "device_trackers": ["device_tracker.bo_phone"] }"""));
+
+		// The save check reads the connection's house; the registry comes from the recorded one.
+		AHostedDocument document = AHostedDocument.Holding(
+			HeatingConfigDocument.Serialize(RunnableNoRooms()),
+			config => WhatTheDocumentNames.CheckedAgainst(open.Model, config) with { KnownAreaIds = house.AreaIds });
+
+		AreaDiscoveryScheduler scanning = Scanner(document);
+
+		Assert.Equal(["bad", "stue"], scanning.ScanIfNeeded(1, house, house.Resolver(), open.Core.House).Order(StringComparer.Ordinal));
+
+		HeatingConfig written = document.Host.Store.Load();
+
+		Assert.Equal(["bad", "stue"], written.Areas.Select(area => area.AreaId).Order(StringComparer.Ordinal));
+		Assert.Equal(["person.anna", "person.bo"], written.Global.Persons);
+	}
+
+	private static HeatingConfig RunnableNoRooms()
+	{
+		HeatingConfig config = HeatingConfig.CreateDefault();
+		config.Global.ForecastEntity = AHostedDocument.Forecast;
+
+		return config;
 	}
 
 	/// <summary>Two Areas holding a labelled heater, and one holding only this integration's own thermostat.</summary>

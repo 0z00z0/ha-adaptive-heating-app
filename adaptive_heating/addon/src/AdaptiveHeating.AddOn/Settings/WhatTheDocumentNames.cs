@@ -12,7 +12,7 @@ internal static class WhatTheDocumentNames
 	// Every domain a house-wide setting can name. The validator asks the house for these and nothing else, so an
 	// id in a domain nobody can choose would read as unknown rather than as unchecked.
 	private static readonly string[] Domains =
-		["input_select", "input_boolean", "sensor", "weather", "calendar", "switch", "climate", "sun"];
+		["input_select", "input_boolean", "sensor", "weather", "calendar", "switch", "climate", "sun", "person"];
 
 	/// <summary>Every entity id the document names, which is what the connection has to be watching.</summary>
 	public static IReadOnlyCollection<string> Entities(GlobalConfig global)
