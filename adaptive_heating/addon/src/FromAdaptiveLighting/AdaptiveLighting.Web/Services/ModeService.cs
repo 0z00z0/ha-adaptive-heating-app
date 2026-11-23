@@ -165,7 +165,7 @@ public sealed class ModeService
 				var clamp = kind == ModeKind.Sleep
 					? HouseModeConfig.SleepClampPeriodFor(option ?? new HouseModeOptionConfig { Value = value }, Config.Periods)?.Name
 					: null;
-				var resetSummary = kind == ModeKind.Normal ? null : ResetSummary(option, houseMode, Config.Periods);
+				var resetSummary = kind == ModeKind.Normal ? null : ResetSummary(option, houseMode, Config.Periods, Config.Global.BoostMinutes);
 
 				return new HouseModeOptionView(
 					value,
@@ -194,12 +194,23 @@ public sealed class ModeService
 	private static string ResetSummary(
 		HouseModeOptionConfig? option,
 		HouseModeConfig houseMode,
-		IReadOnlyList<TimePeriodConfig> periods)
+		IReadOnlyList<TimePeriodConfig> periods,
+		int boostMinutes)
 	{
 		// Asked off the trigger fields, so an early return builds no sentence it throws away. This runs per option
 		// on a page that ticks once a second.
 		string? periodId = Blank(option?.ResetOnPeriodStartId);
 		var onPresence = option?.ResetOnPresence == true;
+
+		if (option?.Kind is ModeKind.Boost)
+		{
+			if (houseMode.HomeAssistantDecides || houseMode.NormalOption?.Value is not { Length: > 0 } back)
+				return "stays until the house mode is changed";
+
+			string after = $"switches back to {back} after {AdaptiveLighting.Web.Presentation.TokenFormat.DurationInWords(boostMinutes)}";
+
+			return periodId is null ? after : $"{after}, or when '{periods.ByKey(periodId)?.Name ?? periodId}' starts";
+		}
 
 		if (periodId is null && !onPresence)
 			return StaysUntilSwitchedBack;

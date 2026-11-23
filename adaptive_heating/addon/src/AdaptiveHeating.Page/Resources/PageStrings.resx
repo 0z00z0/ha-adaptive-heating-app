@@ -136,7 +136,9 @@
   <data name="AddOn"><value>App</value></data>
   <data name="Integration"><value>Integration</value></data>
   <data name="NotHeardFrom"><value>Not heard from</value></data>
-  <data name="VersionsHelp"><value>A setting that is missing is usually a feature one half does not have yet.</value></data>
+  <data name="IntegrationNotHeardFromHelp"><value>No Adaptive Heating thermostat is reporting, so no room is heated. Check that the integration is installed and running.</value></data>
+  <data name="IntegrationOlderHelp"><value>The app needs integration {0}. Update the Adaptive Heating integration, then restart Home Assistant.</value></data>
+  <data name="IntegrationNewerHelp"><value>The integration is newer than the app. Update the Adaptive Heating app.</value></data>
   <data name="SettingsUnreadable"><value>Settings file unreadable</value></data>
   <data name="SettingsFile"><value>Settings file</value></data>
   <data name="TheFileIs"><value>The file is</value></data>
@@ -148,7 +150,9 @@
   <data name="NotRunningHelp"><value>Edits here are saved either way, and take effect when it starts.</value></data>
   <data name="WaitingForHomeAssistant"><value>Waiting for Home Assistant</value></data>
   <data name="WaitingLabel"><value>Waiting</value></data>
-  <data name="WaitingHelp"><value>The pickers below have nothing to offer until it answers. Ids can still be typed by hand; they are not checked against Home Assistant if saved now.</value></data>
+  <data name="WaitingHelp"><value>The add-on cannot reach Home Assistant. This page clears by itself once it can.</value></data>
+  <data name="HomeAssistantIsStarting"><value>Home Assistant is starting</value></data>
+  <data name="StartingHelp"><value>Home Assistant is up and has not finished starting. This page clears by itself once it has.</value></data>
   <data name="FixBeforeSaving"><value>Fix before saving</value></data>
   <data name="SkippedRooms"><value>Skipped rooms</value></data>
   <data name="SkippedRoomsHelp"><value>Everything else still works, and can still be saved.</value></data>

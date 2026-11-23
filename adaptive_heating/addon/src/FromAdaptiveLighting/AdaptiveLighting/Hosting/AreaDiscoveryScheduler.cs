@@ -80,6 +80,7 @@ public sealed class AreaDiscoveryScheduler
 
 		// First setup only, never a re-run: an emptied list must stay empty next start.
 		IReadOnlyList<string> seeded = ha is null ? [] : AreaSetupService.SeedPersons(config, ha);
+		bool periodsSeeded = AdaptiveHeating.Core.StartingPeriods.SeedInto(config);
 
 		// Never overwrites a select the household has already chosen.
 		if (ha is not null && config.Global.HouseMode?.Entity is not { Length: > 0 })
@@ -107,6 +108,11 @@ public sealed class AreaDiscoveryScheduler
 		_logger.LogInformation(
 			"Discovered {Count} rooms from the area registry ({Rooms}), all switched off. Switch the ones to run on under Rooms.",
 			proposed.Count, string.Join(", ", proposed.Select(Described)));
+
+		if (periodsSeeded)
+			_logger.LogInformation(
+				"The schedule starts with {Count} periods: {Periods}. Change them on the Schedule tab.",
+				config.Periods.Count, string.Join(", ", config.Periods.Select(period => $"{period.Name} {period.Start}")));
 
 		if (seeded.Count > 0)
 			_logger.LogInformation(

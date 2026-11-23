@@ -206,3 +206,25 @@
 .row-ctl .slot-body { flex-basis: 100%; min-width: 0; }
 .gear li.left-out { color: var(--ink-3); background: none; border: 1px dashed var(--line); }
 /* ==== end Room sensors ==== */
+
+/* ==== Room tile graph ==== */
+.tile .pct small { font-size: 12px; }
+.rt-now { font-size: var(--t-sm); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; }
+.rt-now small { font-weight: var(--w-body); color: var(--ink-3); }
+.rt-rate { font-size: var(--t-xs); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rt-graph { display: block; width: 100%; }
+.rt-plot { position: relative; display: block; height: 64px; padding-left: 38px; }
+.rt-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.rt-plot polyline, .rt-plot line { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.rt-air { stroke: var(--ink); stroke-width: 1.75; }
+.rt-dot { stroke-width: 4; }
+.rt-plan { stroke: var(--accent); stroke-width: 1.25; }
+.rt-ahead, .rt-est { stroke-dasharray: 3 3; }
+.rt-est { stroke: var(--ink-2); stroke-width: 1.25; }
+.rt-nowline { stroke: var(--line); stroke-width: 1; }
+.rt-y { position: absolute; left: 0; font-size: 10.5px; line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rt-top { top: 0; }
+.rt-bottom { bottom: 0; }
+.rt-x { position: relative; display: block; height: 13px; margin: 3px 0 0 38px; }
+.rt-x span { position: absolute; top: 0; transform: translateX(-50%); font-size: 10.5px; line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* ==== end Room tile graph ==== */

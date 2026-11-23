@@ -105,7 +105,7 @@ public static class RoomTemperatures
 
 					return room with
 					{
-						ModeTemperatures = For(room, area, inForce, since, upperLimit, highest),
+						ModeTemperatures = For(room, area, area?.Effective(document.Defaults), inForce, since, upperLimit, highest),
 						LevelsFromRoom = area is not null && inForce is not null ? RoomLevels.Rows([inForce], area)[0].IsOwn : null,
 						NextPeriodTemperature = area is null ? null : highest ?? ValueIn(area, next?.Period)
 					};
@@ -117,6 +117,7 @@ public static class RoomTemperatures
 	private static Dictionary<HeatingMode, Stamped<double>> For(
 		RoomSlice room,
 		AreaConfig? area,
+		AreaSettings? effective,
 		TimePeriodConfig? inForce,
 		DateTimeOffset? since,
 		TimePeriodConfig? upperLimit,
@@ -124,15 +125,17 @@ public static class RoomTemperatures
 	{
 		Dictionary<HeatingMode, Stamped<double>> values = [];
 
-		if (area is null)
+		if (area is null || effective is null)
 			return values;
 
 		// A Slow room answers hours late, so a lower period or the sleep limit would land after it ended.
 		double? home = highest ?? ValueIn(area, inForce);
 		double? cap = highest is null ? ValueIn(area, upperLimit) : null;
 
-		Put(values, room, HeatingMode.Away, area.AwayTemperature, null);
-		Put(values, room, HeatingMode.Boost, area.BoostTemperature, null);
+		// The room's own value, else the house's; Away is already held at the frost limit.
+		Put(values, room, HeatingMode.Away, effective.AwayTemperature, null);
+		Put(values, room, HeatingMode.Boost, effective.BoostTemperature, null);
+
 		Put(values, room, HeatingMode.Home, home, since);
 		Put(values, room, HeatingMode.Night, home is { } open && cap is { } limit ? Math.Min(open, limit) : home, since);
 

@@ -6,7 +6,6 @@ public enum SensorExclusion
 	Quiet,
 	Stuck,
 	FarFromTheOthers,
-	BothOfADisagreeingPair,
 }
 
 public sealed record SensorReading(string SensorId, double Temperature, DateTimeOffset ReportedAt, DateTimeOffset LastMovedAt);
@@ -49,14 +48,8 @@ public static class RoomSensors
 			}
 		}
 
-		if (live.Count == 2 && Math.Abs(live[0].Temperature - live[1].Temperature) > defaults.SensorSpread)
-		{
-			// Two sensors cannot say which of them is lying, so the room loses its temperature with both still reporting.
-			excluded[live[0].SensorId] = SensorExclusion.BothOfADisagreeingPair;
-			excluded[live[1].SensorId] = SensorExclusion.BothOfADisagreeingPair;
-			live.Clear();
-		}
-		else if (live.Count >= 3)
+		// Two live sensors stay in the average however far apart: one wrong sensor beats no reading at all.
+		if (live.Count >= 3)
 		{
 			double middle = Median(live.Select(sensor => sensor.Temperature));
 			foreach (SensorReading sensor in live.ToList())

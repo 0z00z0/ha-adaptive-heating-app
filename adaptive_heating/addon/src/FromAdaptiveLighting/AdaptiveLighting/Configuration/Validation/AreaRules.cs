@@ -109,6 +109,14 @@ internal static class AreaRules
 		if (settings.FrostTemperature is < ValidationRanges.MinFrostTemperature or > ValidationRanges.MaxTemperature)
 			result.AddError(
 				$"[{scope}] FrostTemperature {settings.FrostTemperature} is outside {ValidationRanges.MinFrostTemperature}–{ValidationRanges.MaxTemperature}.");
+
+		if (settings.AwayTemperature is < ValidationRanges.MinTemperature or > ValidationRanges.MaxTemperature)
+			result.AddError(
+				$"[{scope}] AwayTemperature {settings.AwayTemperature} is outside {ValidationRanges.MinTemperature}–{ValidationRanges.MaxTemperature}.");
+
+		if (settings.BoostTemperature is < ValidationRanges.MinTemperature or > ValidationRanges.MaxTemperature)
+			result.AddError(
+				$"[{scope}] BoostTemperature {settings.BoostTemperature} is outside {ValidationRanges.MinTemperature}–{ValidationRanges.MaxTemperature}.");
 	}
 
 	/// <summary>A borrowed reading comes from another room that reads for itself, and from nowhere else.</summary>

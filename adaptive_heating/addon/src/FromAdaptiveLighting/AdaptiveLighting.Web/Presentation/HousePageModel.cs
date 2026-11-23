@@ -312,7 +312,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		Validation = _engine.Validate(_config);
 		AwaySentence = [HouseSentences.AwayDebounce(_config.Global)];
 		// Masked, so a mode is described as the engine runs it. The order is kept, so a sentence's index still edits the stored row.
-		ModeLines = HouseSentences.Modes(AdaptiveHeating.Core.HouseModeSettings.Masked(_config.Global.HouseMode), _config.Periods);
+		ModeLines = HouseSentences.Modes(AdaptiveHeating.Core.HouseModeSettings.Masked(_config.Global.HouseMode), _config.Periods, _config.Global.BoostMinutes);
 
 		// Recomputed here, not at each place that could move it: they all end in a Revalidate, and a comparison
 		// refreshed at only some of them outlives what it was calling for.
@@ -320,6 +320,14 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		AddableAreas = HouseView.Unconfigured(_areas, _config.Areas);
 		RegroupAreas();
 		RefreshLiveStates();
+		Notify();
+	}
+
+	/// <summary>Reads Home Assistant again for the pickers and the banner, leaving the draft as it is.</summary>
+	public void RefreshCatalog()
+	{
+		LoadCatalog();
+		Revalidate();
 		Notify();
 	}
 
@@ -343,7 +351,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		PresenceEntities = [.. _motionSensors.Concat(_catalog.EntitiesInDomains("person"))];
 
 		LabelOptions = _catalog.LabelOptions();
-		SunEntities = _catalog.EntitiesInDomains("sun");
 		PersonOptions = _catalog.EntitiesInDomains("person", "device_tracker");
 		Switches = _catalog.EntitiesInDomains("input_boolean", "switch");
 		OutdoorSensors = _catalog.EntitiesWithDeviceClass("sensor", ["temperature"]);
@@ -363,8 +370,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	public IReadOnlyList<EntityOption> DateTimes { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> ActivationEntities { get; private set; } = [];
-
-	public IReadOnlyList<EntityOption> SunEntities { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> PersonOptions { get; private set; } = [];
 
@@ -1129,15 +1134,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		}
 	}
 
-	/// <summary>The house's sun entity. Not nullable: unlike the outdoor sensor, every sun-anchored period needs one.</summary>
-	public string SunEntity => _config.Global.SunEntity;
-
-	public void SetSunEntity(string? value)
-	{
-		_config.Global.SunEntity = value ?? string.Empty;
-		Revalidate();
-	}
-
 	// ---- the house: people, the master switch, the name and the fine tuning ----
 
 	public IReadOnlyList<Sentence> AwaySentence { get; private set; } = [];
@@ -1356,6 +1352,37 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		set
 		{
 			_config.Defaults.FrostProtection = value;
+			Revalidate();
+		}
+	}
+
+	/// <summary>The house's Away as every room inheriting it runs it: never below the frost temperature.</summary>
+	public double DefaultAwayTemperature
+	{
+		get => AdaptiveHeating.Core.AwayFloor.Of(_config.Defaults.AwayTemperature, DefaultFrostProtection, DefaultFrostTemperature);
+		set
+		{
+			_config.Defaults.AwayTemperature = AdaptiveHeating.Core.AwayFloor.Of(value, DefaultFrostProtection, DefaultFrostTemperature);
+			Revalidate();
+		}
+	}
+
+	public double DefaultBoostTemperature
+	{
+		get => _config.Defaults.BoostTemperature;
+		set
+		{
+			_config.Defaults.BoostTemperature = value;
+			Revalidate();
+		}
+	}
+
+	public int BoostMinutes
+	{
+		get => _config.Global.BoostMinutes;
+		set
+		{
+			_config.Global.BoostMinutes = value;
 			Revalidate();
 		}
 	}

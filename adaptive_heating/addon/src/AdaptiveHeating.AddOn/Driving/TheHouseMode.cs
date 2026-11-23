@@ -5,6 +5,7 @@ using System.Reactive.Linq;
 using Adaptive.Settings;
 using Adaptive.UI;
 
+using AdaptiveHeating.AddOn.Integration;
 using AdaptiveHeating.Core;
 using AdaptiveHeating.Planner;
 
@@ -68,19 +69,6 @@ internal sealed class TheHouseMode : IHouseModeStatus, IDisposable
 		_lastPeriod = lastPeriod;
 		_zone = zone ?? throw new ArgumentNullException(nameof(zone));
 	}
-
-	/// <summary>The heating mode a house-mode kind runs every room in.</summary>
-	public static HeatingMode HeatingModeFor(ModeKind kind) => kind switch
-	{
-		ModeKind.Normal => HeatingMode.Home,
-		ModeKind.Sleep => HeatingMode.Night,
-		ModeKind.Boost => HeatingMode.Boost,
-		ModeKind.OnTheWay => HeatingMode.Home,
-		ModeKind.TemporarilyAway => HeatingMode.Home,
-		// Every room is held as it stands, so the mode's own temperatures never reach one.
-		ModeKind.Guest => HeatingMode.Home,
-		_ => HeatingMode.Away,
-	};
 
 	/// <summary>The house state now, and when its mode was chosen, or <c>null</c> where no selector is named.</summary>
 	public (HouseState State, DateTimeOffset? Since) Now()
@@ -177,7 +165,7 @@ internal sealed class TheHouseMode : IHouseModeStatus, IDisposable
 			_lastPeriod,
 			PeriodSelectReader.For(house, global, logger),
 			_zone,
-			SunMoved(house, global.SunEntity),
+			SunMoved(house),
 			afterSave,
 			_defaultGate);
 
@@ -210,12 +198,9 @@ internal sealed class TheHouseMode : IHouseModeStatus, IDisposable
 	}
 
 	// Lighting's orchestrator's own: only a moved rising or setting can move a sun-anchored boundary.
-	private static IObservable<Unit>? SunMoved(IHaContext house, string? sunEntityId)
+	private static IObservable<Unit> SunMoved(IHaContext house)
 	{
-		if (sunEntityId is not { Length: > 0 })
-			return null;
-
-		return house.Entity(sunEntityId)
+		return house.Entity(WhatTheHeatingReads.Sun)
 			.StateAllChanges()
 			.Select(change => (change.New.AttrDateTimeOffset("next_rising"), change.New.AttrDateTimeOffset("next_setting")))
 			.DistinctUntilChanged()

@@ -113,8 +113,36 @@ public sealed class ARoomRunsThePresetOnItsCardTests
 			PresetsWritten(open));
 	}
 
+	// A fresh driver each time, so the end comes from the card's own preset_set_at and not from memory.
+	[Theory]
+	[InlineData(30, new string[0], 0.0)]
+	[InlineData(90, new[] { "climate.kitchen home" }, 20.0)]
+	public async Task A_boost_chosen_on_a_card_ends_by_itself_after_its_length(int minutesAgo, string[] presets, double told)
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", ModeChosen)]);
+		HeatingDocument rooms = TwoRooms(home: 20);
+		RoomSlice kitchen = rooms.Rooms[0] with
+		{
+			ModeTemperatures = new Dictionary<HeatingMode, Stamped<double>>(rooms.Rooms[0].ModeTemperatures) { [HeatingMode.Boost] = ACabin.Held(25) }
+		};
+		DrivesTheRooms driver = Cabin(open, new InMemorySettingsStore(rooms with { Rooms = [kitchen, rooms.Rooms[1]] })).Driver;
+
+		await driver.RunAsync(
+			States(Thermostat(Kitchen, ACabin.RoomId, 25, "boost", Start.AddMinutes(-minutesAgo)), Thermostat(Stue, "stue", 20)),
+			Start,
+			CancellationToken.None);
+
+		Assert.Equal(presets, PresetsWritten(open));
+		Assert.Equal(
+			told > 0 ? [told] : [],
+			open.Core.Calls
+				.Where(call => call.Action == "climate.set_temperature")
+				.Select(call => JsonDocument.Parse(call.Json).RootElement.GetProperty("service_data").GetProperty("temperature").GetDouble()));
+	}
+
 	[Fact]
 	public async Task A_room_whose_thermostat_takes_no_preset_is_never_written_one()
+
 	{
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", ModeChosen)]);
 		InMemorySettingsStore store = new(TwoRooms(home: 20));

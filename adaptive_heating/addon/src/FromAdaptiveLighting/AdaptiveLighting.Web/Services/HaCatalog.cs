@@ -104,6 +104,9 @@ public sealed class HaCatalog
 	{
 		ArgumentNullException.ThrowIfNull(global);
 
+		// A fresh measurement: a read that failed during an outage must not hold the page at not ready.
+		IsHomeAssistantReady = true;
+
 		int areas = Areas(global).Count;
 		int switches = EntitiesInDomains("input_boolean", "switch").Count;
 
@@ -263,11 +266,10 @@ public sealed class HaCatalog
 	public string? CurrentStateOf(string? entityId) =>
 		string.IsNullOrWhiteSpace(entityId) ? null : TryGetState(entityId).AsUsableState();
 
-	/// <summary>Today's sunrise/sunset from the house's sun entity in the household's wall time, or <c>(null, null)</c>.</summary>
-	/// <param name="sunEntity">The document's <c>Global.SunEntity</c>; blank reads <c>sun.sun</c>.</param>
-	public (TimeOnly? Sunrise, TimeOnly? Sunset) SunTimesToday(TimeZoneInfo zone, string? sunEntity = null)
+	/// <summary>Today's sunrise/sunset from <c>sun.sun</c> in the household's wall time, or <c>(null, null)</c>.</summary>
+	public (TimeOnly? Sunrise, TimeOnly? Sunset) SunTimesToday(TimeZoneInfo zone)
 	{
-		EntityState? state = TryGetState(sunEntity is { Length: > 0 } named ? named : SunEntityId);
+		EntityState? state = TryGetState(SunEntityId);
 		return (ReadSunTime(state, NextRisingAttribute), ReadSunTime(state, NextSettingAttribute));
 
 		TimeOnly? ReadSunTime(EntityState? state, string attribute) =>

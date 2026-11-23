@@ -15,7 +15,7 @@
 
 	@if (IsOwn && HouseText is { Length: > 0 } house)
 	{
-		<button type="button" class="row-revert" @onclick="Revert" @onclick:stopPropagation="true">Use house: @house</button>
+		<button type="button" class="row-revert" @onclick="Revert" @onclick:stopPropagation="true">Use default @house</button>
 	}
 </div>
 

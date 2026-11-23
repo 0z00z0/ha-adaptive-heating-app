@@ -124,15 +124,14 @@ public class GlobalConfig
 	/// <summary>Origins allowed to show this UI inside a frame. Empty leaves the framework's refusal untouched.</summary>
 	public List<string> EmbedFrom { get; set; } = [];
 
-	/// <summary>The house's sun entity: what every area's darkness and boundary checks read the sun's height and times from.</summary>
-	/// <remarks>House-wide, not a per-area override: almost every Home Assistant install has exactly one.</remarks>
-	public string SunEntity { get; set; } = "sun.sun";
-
 	/// <summary>Whether the rooms have ever been proposed from the area registry.</summary>
 	// Once set, never scanned again: a household that removes every room must find them still gone next start.
 	public bool AreasAutoDiscovered { get; set; }
 
 	public int AwayDebounceMinutes { get; set; } = 5;
+
+	/// <summary>How long a Boost lasts, house mode or a room's card, before the room returns by itself.</summary>
+	public int BoostMinutes { get; set; } = 60;
 
 	/// <summary>Whether every thermostat command is written to a file per thermostat under <c>log/commands</c> beside the document.</summary>
 	public bool CommandLog { get; set; }
@@ -153,6 +152,12 @@ public class AreaSettings
 
 	// Off is no frost limit. A bool, since the writer omits nulls and a null would load back as 5 °C.
 	public bool FrostProtection { get; set; } = true;
+
+	/// <summary>What a room runs in Away where it sets nothing of its own.</summary>
+	public double AwayTemperature { get; set; } = 5.0;
+
+	/// <summary>What a room runs in Boost where it sets nothing of its own.</summary>
+	public double BoostTemperature { get; set; } = 25.0;
 
 	/// <summary>Whether the engine commands this area at all. A disabled area is still observed and published.</summary>
 	public bool Enabled { get; set; } = true;

@@ -28,6 +28,7 @@ using AdaptiveLighting.Web.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 using NetDaemon.Client;
 using NetDaemon.Client.Extensions;
@@ -130,6 +131,16 @@ builder.Services.AddSingleton(services =>
 // long-lived token exist anywhere. One connection for the life of the process, held by NetDaemon's own client,
 // and everything the add-on asks of Home Assistant goes over it.
 builder.Services.AddHomeAssistantClient();
+
+builder.Services.AddSingleton<HomeAssistantLink>();
+builder.Services.RemoveAll<IHomeAssistantRunner>();
+builder.Services.AddSingleton<IHomeAssistantRunner>(services =>
+	new TriesEveryFiveSeconds(
+		services.GetRequiredService<IHomeAssistantClient>(),
+		(pause, token) => Task.Delay(pause, services.GetRequiredService<TimeProvider>(), token),
+		token => TriesEveryFiveSeconds.PortAnswersAsync(CoreConnection.CoreHost, CoreConnection.CorePort, token),
+		services.GetRequiredService<HomeAssistantLink>().Refused,
+		services.GetRequiredService<ILogger<TriesEveryFiveSeconds>>()));
 
 // The client's HTTP half is never called, and it still reads these to build an address and a header at
 // construction. Naming the Supervisor keeps it from pointing at a Home Assistant nobody asked for.
@@ -244,9 +255,13 @@ builder.Services.AddHostedService(services =>
 				services.GetRequiredService<ChangesAtTheThermostats>().CameUp(house);
 				services.GetRequiredService<AreaSnapshotCache>().CameUp(house);
 			}
+
+			// Last, so an open page re-reads a house that is complete.
+			services.GetRequiredService<HomeAssistantLink>().CameUp();
 		},
 		() =>
 		{
+			services.GetRequiredService<HomeAssistantLink>().HasGone();
 			services.GetRequiredService<LastSeenService>().HasGone();
 			services.GetRequiredService<ChangesAtTheThermostats>().HasGone();
 			services.GetRequiredService<AreaSnapshotCache>().HasGone();
@@ -312,6 +327,13 @@ builder.Services.AddSingleton<TellsTheThermostats>(services =>
 		services.GetRequiredService<ILogger<TellsTheThermostats>>()));
 
 builder.Services.AddSingleton<ISettingsStore>(services => services.GetRequiredService<TellsTheThermostats>());
+
+// The dashboard tiles' last day, from Home Assistant's recorder.
+builder.Services.AddSingleton<ITemperatureHistory>(services =>
+	new RecordedTemperatures(
+		services.GetRequiredService<CoreConnection>(),
+		services.GetRequiredService<TimeProvider>(),
+		services.GetRequiredService<ILogger<RecordedTemperatures>>()));
 
 // The activity record: bounded, and journalled into a file beside the settings so a restart does not lose what
 // the add-on did. Declared in the registry the settings file already uses, so one flusher covers both.
@@ -409,9 +431,7 @@ builder.Services.AddSingleton(services =>
 		// The sun the page reads too, so the engine and the page agree on when a period begins.
 		() =>
 		{
-			(TimeOnly? sunrise, TimeOnly? sunset) = sun.SunTimesToday(
-				household.Zone,
-				services.GetRequiredService<HeatingDocumentHost>().Current.Global.SunEntity);
+			(TimeOnly? sunrise, TimeOnly? sunset) = sun.SunTimesToday(household.Zone);
 			return new SunTimes(sunrise, sunset);
 		},
 		Placed(

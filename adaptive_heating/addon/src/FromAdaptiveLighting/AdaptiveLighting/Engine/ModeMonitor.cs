@@ -128,6 +128,9 @@ public sealed class ModeMonitor : IDisposable
 	/// <summary>When the mode standing now was chosen: the select's own last change, never the start of this run.</summary>
 	public DateTimeOffset ActivatedAt => _modes.ActivatedAt;
 
+	/// <summary>When the Boost the select stands on ends by itself, or <c>null</c> where it stands on none.</summary>
+	public DateTimeOffset? BoostEndsAt => _modes.BoostEndsAt;
+
 	/// <summary>Subscribes and starts the evaluation tick.</summary>
 	public void Start()
 	{
@@ -186,6 +189,7 @@ public sealed class ModeMonitor : IDisposable
 
 		_modes.SubscribePresenceResets();
 		_modes.ArmGraceExpiryCheck();
+		_modes.ArmBoostEnd();
 		_modes.SubscribeActivationSensors();
 		SubscribeMotion();
 
@@ -265,7 +269,10 @@ public sealed class ModeMonitor : IDisposable
 
 		_modes.EvaluateInactivityActivation(now);
 
+		_modes.EndBoostIfDue(now);
+
 		_boundary.Arm();
+
 	}
 
 	// A save disposes this monitor while a handler or timer can still be running on another thread.

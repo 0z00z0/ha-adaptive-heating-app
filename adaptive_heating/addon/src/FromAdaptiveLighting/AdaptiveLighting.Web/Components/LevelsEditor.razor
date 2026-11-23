@@ -37,7 +37,8 @@
 				<PresetSlider Value="@(current.Temperature ?? Presets.TemperatureCelsius[0].Value)"
 							  AtDefault="@(current.Source == LevelSource.Schedule && current.Temperature is not null)"
 							  Inheritable="true"
-							  DefaultLabel="the house's"
+							  DefaultValue="@current.ScheduleTemperature"
+
 							  Options="@Presets.TemperatureCelsius"
 							  Unit="°C"
 							  Label="Temperature"

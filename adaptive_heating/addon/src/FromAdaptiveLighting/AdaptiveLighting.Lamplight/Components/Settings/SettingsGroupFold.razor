@@ -53,6 +53,52 @@
 			</ChildContent>
 		</Row>
 
+		<Row Label="Away" Value="@Degrees(Model.DefaultAwayTemperature)" IsEditing="@(_editing == "away")" OnToggleEdit="@(() => ToggleEdit("away"))">
+			<Help>What a room runs while the house is away. Never below the frost temperature. A room can set its own.</Help>
+			<ChildContent>
+				<PresetSlider Value="@Model.DefaultAwayTemperature"
+							  Options="@AwayChoices"
+							  Unit="°C"
+							  Label="Away"
+							  AriaLabel="Temperature while away"
+							  ValueChanged="@(value => { if (value is { } celsius) Model.DefaultAwayTemperature = celsius; })" />
+			</ChildContent>
+		</Row>
+
+		<Row Label="Boost" Value="@Degrees(Model.DefaultBoostTemperature)" IsEditing="@(_editing == "boost")" OnToggleEdit="@(() => ToggleEdit("boost"))">
+			<Help>What a room runs during Boost. A room can set its own.</Help>
+			<ChildContent>
+				<PresetSlider Value="@Model.DefaultBoostTemperature"
+							  Options="@Presets.TemperatureCelsius"
+							  Unit="°C"
+							  Label="Boost"
+							  AriaLabel="Temperature during boost"
+							  ValueChanged="@(value => { if (value is { } celsius) Model.DefaultBoostTemperature = celsius; })" />
+			</ChildContent>
+		</Row>
+
+		<Row Label="Boost lasts" Value="@Duration(Model.BoostMinutes)" IsEditing="@(_editing == "boost-lasts")" OnToggleEdit="@(() => ToggleEdit("boost-lasts"))">
+			<Help>Then the room returns by itself, whether the house mode or a room's own card started the Boost.</Help>
+			<ChildContent>
+				<span class="reset-grace-control">
+					@foreach (int preset in BoostPresets)
+					{
+						<button type="button"
+								class="reset-grace-preset @(Model.BoostMinutes == preset ? "on" : null)"
+								aria-pressed="@(Model.BoostMinutes == preset ? "true" : "false")"
+								@onclick="() => Model.BoostMinutes = preset">@Duration(preset)</button>
+					}
+					<Stepper Value="@Model.BoostMinutes"
+							 Text="@Duration(Model.BoostMinutes)"
+							 Label="Boost lasts"
+							 Step="15"
+							 Min="15"
+							 Max="1440"
+							 ValueChanged="@(value => Model.BoostMinutes = (int)value)" />
+				</span>
+			</ChildContent>
+		</Row>
+
 		<Row Label="A new room runs" Value="@(Model.DefaultEnabled ? "Yes" : "No")" IsEditing="@(_editing == "enabled")" OnToggleEdit="@(() => ToggleEdit("enabled"))">
 			<Help>Whether a room runs before its own switch is set. A room's own switch wins.</Help>
 			<ChildContent>
@@ -83,4 +129,15 @@
 	private void ToggleEdit(string key) => _editing = _editing == key ? null : key;
 
 	private static string Degrees(double value) => $"{value.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)} °C";
+
+	private static readonly int[] BoostPresets = [30, 60, 120, 180];
+
+	// Away is the frost protection, so no stop below the house's frost temperature is offered.
+	private IReadOnlyList<PresetChoice> AwayChoices =>
+		Model.DefaultFrostProtection
+			? [.. Presets.TemperatureCelsius.Where(choice => choice.Value >= Model.DefaultFrostTemperature)]
+			: Presets.TemperatureCelsius;
+
+	private static string Duration(int minutes) => AdaptiveLighting.Web.Presentation.TokenFormat.DurationInWords(minutes);
+
 }

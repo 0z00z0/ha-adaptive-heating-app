@@ -7,8 +7,8 @@ using AdaptiveLighting.Web.Services;
 
 namespace AdaptiveLighting.Web.Presentation;
 
-/// <summary>A room as the grid draws it; Target is null before it has reported one.</summary>
-public sealed record RoomTile(string Name, string? AreaId, double? Target, bool IsHandHeld);
+/// <summary>A room as the grid draws it; Target is null before it has reported one, Rate null unless it is heating up.</summary>
+public sealed record RoomTile(string Name, string? AreaId, double? Target, bool IsHandHeld, double? Measured = null, double? Rate = null, RoomGraph? Graph = null);
 
 /// <summary>Everything the dashboard holds, decides and says; it never writes the document.</summary>
 public sealed class DashboardPageModel : IPageClock, IDisposable
@@ -24,6 +24,8 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	private readonly TimeZoneInfo _zone;
 	private readonly ILogger _logger;
 	private readonly Func<Action, Task> _dispatch;
+	private readonly ISettingsStore _store;
+	private readonly ITemperatureHistory _history;
 
 	private IReadOnlyList<AreaSnapshot> _snapshots = [];
 	private IReadOnlyList<RoomView> _rooms = [];
@@ -48,8 +50,12 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 		HaCatalog catalog,
 		TimeZoneInfo zone,
 		ILogger logger,
-		Func<Action, Task> dispatch)
+		Func<Action, Task> dispatch,
+		ISettingsStore store,
+		ITemperatureHistory history)
 	{
+		_store = store ?? throw new ArgumentNullException(nameof(store));
+		_history = history ?? throw new ArgumentNullException(nameof(history));
 		_cache = cache ?? throw new ArgumentNullException(nameof(cache));
 		_log = log ?? throw new ArgumentNullException(nameof(log));
 		_engine = engine ?? throw new ArgumentNullException(nameof(engine));
@@ -268,11 +274,13 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	private void ReadBoard()
 	{
 		_rooms = _service.GetRooms();
+		HeatingDocument held = _store.Read();
+		SunTimes sun = SunToday();
 		_roomTiles =
 		[
 			.. _rooms.Where(room => room.IsEnabled)
 				.Select(room => _cache.Find(room.AreaId, room.Name) is { } snapshot
-					? new RoomTile(room.Name, room.AreaId, snapshot.Target, snapshot.State is AreaState.OverriddenOn)
+					? TileOf(room, snapshot, held, sun)
 					: new RoomTile(room.Name, room.AreaId, null, false))
 		];
 		Window = BoardWindow.Around(Now, BoardView.LookBack, BoardView.LookAhead);
@@ -332,17 +340,7 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	private void ReadSchedule()
 	{
 		HeatingConfig schedule = _engine.Current;
-
-		SunTimes sun;
-		try
-		{
-			(TimeOnly? sunrise, TimeOnly? sunset) = _catalog.SunTimesToday(_zone, schedule.Global.SunEntity);
-			sun = new SunTimes(sunrise, sunset);
-		}
-		catch (InvalidOperationException)
-		{
-			sun = SunTimes.Unknown;
-		}
+		SunTimes sun = SunToday();
 
 		// Read only where it is allowed to decide: otherwise it is a Home Assistant lookup per second per open board.
 		string? selectValue = Schedule.HomeAssistantDecides(schedule.Global)
@@ -350,6 +348,38 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 			: null;
 
 		Band = BoardView.Band(Schedule.CalculatorFor(schedule.Periods, schedule.Global, sun, selectValue, _zone), Window);
+	}
+
+	private SunTimes SunToday()
+	{
+		try
+		{
+			(TimeOnly? sunrise, TimeOnly? sunset) = _catalog.SunTimesToday(_zone);
+			return new SunTimes(sunrise, sunset);
+		}
+		catch (InvalidOperationException)
+		{
+			return SunTimes.Unknown;
+		}
+	}
+
+	// The live reading and rate from the last pass, the past from the recorder, the hours ahead from the engine's own resolution.
+	private RoomTile TileOf(RoomView room, AreaSnapshot snapshot, HeatingDocument held, SunTimes sun)
+	{
+		RoomSlice? slice = held.Rooms.FirstOrDefault(candidate => string.Equals(candidate.AreaId, room.AreaId, StringComparison.Ordinal));
+		RoomNow? live = slice is null ? null : held.Now.GetValueOrDefault(slice.Id);
+		double? rate = HeatingUpLine.RateShown(live?.Temperature, live?.Target, live?.HeatingNow ?? false, live?.WarmingRate);
+		RoomGraph? graph = slice is null
+			? null
+			: RoomGraph.Build(
+				slice.Thermostat is { Length: > 0 } thermostat ? _history.Since(thermostat, Now - RoomGraph.Behind) : [],
+				Now,
+				live is null ? null : new TemperatureSample(live.ReadAt, live.Temperature, live.Target),
+				snapshot.KillSwitchActive ? [] : PlannedAhead.Steps(held, _engine.Current, slice.Id, sun, HouseMode?.CurrentValue, Now, RoomGraph.Ahead, _zone),
+				rate,
+				_zone);
+
+		return new RoomTile(room.Name, room.AreaId, snapshot.Target, snapshot.State is AreaState.OverriddenOn, live?.Temperature, rate, graph is { IsEmpty: false } ? graph : null);
 	}
 
 	/// <inheritdoc/>

@@ -29,8 +29,7 @@ internal static class WhatTheDocumentNames
 				global.ForecastEntity,
 				global.GateEntity,
 				global.ArrivalCalendar,
-				global.RecordCalendar,
-				global.SunEntity
+				global.RecordCalendar
 			})
 			if (entityId is { Length: > 0 })
 				named.Add(entityId);

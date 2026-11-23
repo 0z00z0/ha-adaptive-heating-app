@@ -38,6 +38,22 @@ public static class TokenFormat
 	/// <summary>A span given in minutes, which is how several settings are stored.</summary>
 	public static string DurationFromMinutes(int totalMinutes) => Duration(totalMinutes * 60);
 
+	/// <summary>A span of minutes in whole words: "1 hour", "1 hour 30 minutes".</summary>
+	public static string DurationInWords(int totalMinutes)
+	{
+		int hours = totalMinutes / 60;
+		int rest = totalMinutes % 60;
+		string hourWords = hours == 1 ? "1 hour" : $"{hours} hours";
+		string minuteWords = rest == 1 ? "1 minute" : $"{rest} minutes";
+
+		return (hours, rest) switch
+		{
+			(0, _) => minuteWords,
+			(_, 0) => hourWords,
+			_ => $"{hourWords} {minuteWords}"
+		};
+	}
+
 	/// <summary>A proportion 0-100: a number, a space, a percent sign, with real fractions surviving as 12.5 %.</summary>
 	public static string Percent(double percent) =>
 		$"{percent.ToString("0.##", CultureInfo.InvariantCulture)} %";

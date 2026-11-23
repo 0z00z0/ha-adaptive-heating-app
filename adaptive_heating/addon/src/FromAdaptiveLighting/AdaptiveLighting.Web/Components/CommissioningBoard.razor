@@ -280,7 +280,7 @@
 			? FloorGrouping.GroupOrFlat(rows, row => row.AreaId, registry)
 			: rows.Count == 0 ? [] : [new FloorGroup<CommissioningRow>(null, rows)];
 
-		_modes = HouseSentences.Modes(_config.Global.HouseMode, _config.Periods);
+		_modes = HouseSentences.Modes(_config.Global.HouseMode, _config.Periods, _config.Global.BoostMinutes);
 		_houseModeEntity = _config.Global.HouseMode?.Entity;
 		_houseModeName = _houseModeEntity is { Length: > 0 } entity
 			? Catalog.FriendlyNameOrId(entity)

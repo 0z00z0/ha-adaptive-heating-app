@@ -86,6 +86,8 @@ public class AreaConfig
 			LowestNightTemperature = LowestNightTemperature ?? defaults.LowestNightTemperature,
 			FrostTemperature = FrostTemperature ?? defaults.FrostTemperature,
 			FrostProtection = FrostProtection ?? defaults.FrostProtection,
+			AwayTemperature = AdaptiveHeating.Core.AwayFloor.Of(AwayTemperature ?? defaults.AwayTemperature, FrostProtection ?? defaults.FrostProtection, FrostTemperature ?? defaults.FrostTemperature),
+			BoostTemperature = BoostTemperature ?? defaults.BoostTemperature,
 			Enabled = Enabled ?? defaults.Enabled
 		};
 	}

@@ -60,10 +60,20 @@ else if (ReadsTheDocument)
 			}
 			@if (!HouseModes.HomeAssistantIsAnswering)
 			{
-				<span class="info-line">
-					<strong>@Words["WaitingForHomeAssistant"]</strong>
-					<Info Label="@WaitingLabel" Severity="InfoSeverity.Bad">@Words["WaitingHelp"]</Info>
-				</span>
+				@if (_link?.Wait == HomeAssistantWait.Starting)
+				{
+					<span class="info-line">
+						<strong>@Words["HomeAssistantIsStarting"]</strong>
+						<Info Label="@WaitingLabel" Severity="InfoSeverity.Warn">@Words["StartingHelp"]</Info>
+					</span>
+				}
+				else
+				{
+					<span class="info-line">
+						<strong>@Words["WaitingForHomeAssistant"]</strong>
+						<Info Label="@WaitingLabel" Severity="InfoSeverity.Warn">@Words["WaitingHelp"]</Info>
+					</span>
+				}
 			}
 		</div>
 	}
@@ -193,7 +203,10 @@ else
 	<span class="foot-cell">
 		@Words["Integration"]
 		<b>@IntegrationVersion</b>
-		<Info Label="@IntegrationLabel" Severity="@IntegrationSeverity">@Words["VersionsHelp"]</Info>
+		@if (IntegrationHelp is { } help)
+		{
+			<Info Label="@IntegrationLabel" Severity="@IntegrationSeverity">@help</Info>
+		}
 	</span>
 </footer>
 
@@ -254,8 +267,21 @@ else
 	// rather than silent.
 	private string IntegrationVersion => Model.Document.Versions.Integration ?? Words["NotHeardFrom"];
 
-	private InfoSeverity IntegrationSeverity =>
-		Model.Document.Versions.Integration is null ? InfoSeverity.Warn : InfoSeverity.Neutral;
+	private InfoSeverity IntegrationSeverity => Model.Document.Versions.Fit switch
+	{
+		IntegrationFit.NotHeardFrom => InfoSeverity.Bad,
+		IntegrationFit.Older => InfoSeverity.Warn,
+		_ => InfoSeverity.Neutral
+	};
+
+	// Matching versions need no (i).
+	private string? IntegrationHelp => Model.Document.Versions.Fit switch
+	{
+		IntegrationFit.NotHeardFrom => Words["IntegrationNotHeardFromHelp"].Value,
+		IntegrationFit.Older => Words["IntegrationOlderHelp", Model.Document.Versions.AddOn].Value,
+		IntegrationFit.Newer => Words["IntegrationNewerHelp"].Value,
+		_ => null
+	};
 
 	private string HandRooms => string.Join(", ", Model.Document.SetByHand.Select(room => room.Name));
 
@@ -267,7 +293,23 @@ else
 		_model = new SettingsPageModel(Store);
 		_model.Changed += Redraw;
 		_model.Start(SectionQuery);
+
+		_link = Services.GetService(typeof(HomeAssistantLink)) as HomeAssistantLink;
+
+		if (_link is not null)
+			_link.Changed += WhenTheLinkMoves;
 	}
+
+	private HomeAssistantLink? _link;
+
+	// The banner is decided when the catalog is read, so a page left open re-reads it once the house is back.
+	private void WhenTheLinkMoves() => _ = InvokeAsync(() =>
+	{
+		if (_link?.Wait == HomeAssistantWait.None)
+			_houseModes?.RefreshCatalog();
+
+		StateHasChanged();
+	});
 
 	private async Task ConfirmLeave(LocationChangingContext context)
 	{
@@ -283,6 +325,9 @@ else
 	/// <inheritdoc/>
 	public void Dispose()
 	{
+		if (_link is not null)
+			_link.Changed -= WhenTheLinkMoves;
+
 		if (_houseModes is not null)
 		{
 			_houseModes.Changed -= Redraw;

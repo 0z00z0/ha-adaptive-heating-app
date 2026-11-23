@@ -452,9 +452,23 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>The period in force right now by id, which is what the levels table matches its rows on.</summary>
 	public string? ActivePeriodId => _activePeriod?.Key;
 
-	public double? AwayTemperature => Area?.AwayTemperature;
+	/// <summary>What the room runs in Away: its own value or the house's, never below its frost limit.</summary>
+	public double AwayTemperature => Effective.AwayTemperature;
 
-	public double? BoostTemperature => Area?.BoostTemperature;
+	public bool AwayIsOwn => Area?.AwayTemperature is not null;
+
+	/// <summary>The house's Away as this room would run it, held at this room's frost limit.</summary>
+	public double HouseAwayTemperature =>
+		AdaptiveHeating.Core.AwayFloor.Of(Defaults.AwayTemperature, Effective.FrostProtection, Effective.FrostTemperature);
+
+	/// <summary>The lowest Away the slider offers: the room's frost temperature while its limit is on.</summary>
+	public double? AwayFloorTemperature => Effective.FrostProtection ? Effective.FrostTemperature : null;
+
+	public double BoostTemperature => Effective.BoostTemperature;
+
+	public bool BoostIsOwn => Area?.BoostTemperature is not null;
+
+	public double HouseBoostTemperature => Defaults.BoostTemperature;
 
 	public Task SetAwayTemperature(double? value) => Set(() => Area!.AwayTemperature = value);
 

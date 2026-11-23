@@ -16,7 +16,8 @@ public enum SensorWarningKind
 	Quiet,
 	Stuck,
 	FarFromTheOthers,
-	Disagreeing
+	LeftOut,
+	Apart
 }
 
 /// <summary>A sensor of the room that is silent: the badge's few words, the sensors' names, and what it means.</summary>
@@ -49,6 +50,9 @@ public sealed record RoomCard(
 	/// <summary>How many of them did not answer at the integration's last evaluation.</summary>
 	public int? HeatersNotResponding { get; init; }
 
+	/// <summary>Two live sensors further apart than the room's spread, both still in the average.</summary>
+	public IReadOnlyDictionary<string, double> Apart { get; init; } = new Dictionary<string, double>(StringComparer.Ordinal);
+
 	/// <summary>The card, or <c>null</c> where the thermostat has not reported.</summary>
 	public static RoomCard? From(EntityState? thermostat, EntityState? reason, DateTimeOffset now)
 	{
@@ -74,7 +78,8 @@ public sealed record RoomCard(
 			thermostat.LastUpdated is { } updated ? new DateTimeOffset(DateTime.SpecifyKind(updated, DateTimeKind.Utc)) : now)
 		{
 			HeaterCount = (int?)thermostat.AttrDouble("heater_count"),
-			HeatersNotResponding = (int?)thermostat.AttrDouble("heaters_not_responding")
+			HeatersNotResponding = (int?)thermostat.AttrDouble("heaters_not_responding"),
+			Apart = ApartOf(thermostat)
 		};
 	}
 
@@ -98,6 +103,18 @@ public sealed record RoomCard(
 					leftOut[sensor.Name] = sensor.Value.GetString()!;
 
 		return leftOut;
+	}
+
+	private static Dictionary<string, double> ApartOf(EntityState state)
+	{
+		Dictionary<string, double> apart = new(StringComparer.Ordinal);
+
+		if (Attribute(state, "sensors_apart") is { ValueKind: JsonValueKind.Object } held)
+			foreach (JsonProperty sensor in held.EnumerateObject())
+				if (sensor.Value.ValueKind == JsonValueKind.Number)
+					apart[sensor.Name] = sensor.Value.GetDouble();
+
+		return apart;
 	}
 
 	private static DateTimeOffset? WarmUpDeadline(EntityState state) =>
@@ -228,6 +245,10 @@ public static class RoomFacts
 		if (verdict?.HeldBy is { Length: > 0 } holder)
 			return $"Held by {Name(holder, nameOf)}";
 
+		if (verdict?.BoostUntil is { } boostEnds && boostEnds > now)
+			return $"Boost until {boostEnds.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture)}";
+
+
 		if (card.WarmBy is { } warmBy && warmBy > now)
 			return $"Warm by {warmBy.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture)}";
 
@@ -265,13 +286,13 @@ public static class RoomFacts
 		};
 	}
 
-	/// <summary>The room's sensors the reading leaves out, one entry per kind.</summary>
+	/// <summary>The room's sensors the reading leaves out, one entry per kind, then a pair the average spans.</summary>
 	public static IReadOnlyList<SensorWarning> SensorWarnings(RoomCard card, Func<string, string> nameOf)
 	{
 		ArgumentNullException.ThrowIfNull(card);
 		ArgumentNullException.ThrowIfNull(nameOf);
 
-		return
+		List<SensorWarning> warnings =
 		[
 			.. card.LeftOut
 				.GroupBy(sensor => KindOf(sensor.Value))
@@ -279,6 +300,18 @@ public static class RoomFacts
 				.Select(kind => SensorWarningFor(kind.Key, [.. kind.Select(sensor => nameOf(sensor.Key))]))
 				.OfType<SensorWarning>()
 		];
+
+		if (card.Apart.Count >= 2)
+		{
+			double spread = card.Apart.Values.Max() - card.Apart.Values.Min();
+			warnings.Add(new SensorWarning(
+				SensorWarningKind.Apart,
+				$"Sensors {Degrees(spread)} apart, average used",
+				[.. card.Apart.Select(sensor => $"{nameOf(sensor.Key)} {Degrees(sensor.Value)}")],
+				"The room uses their average. One of them may be wrong."));
+		}
+
+		return warnings;
 	}
 
 	/// <summary>The wording for a room's left-out sensors; <c>null</c> when none is named.</summary>
@@ -296,7 +329,7 @@ public static class RoomFacts
 			SensorWarningKind.Quiet => new SensorWarning(kind, $"{many} quiet", names, "The room reads the sensors that still report."),
 			SensorWarningKind.Stuck => new SensorWarning(kind, $"{many} stuck", names, "A reading that never moves is left out of the room's temperature."),
 			SensorWarningKind.FarFromTheOthers => new SensorWarning(kind, $"{many} far off", names, "A reading far from the room's other sensors is left out."),
-			_ => new SensorWarning(kind, $"{many} disagree", names, "Two sensors that disagree are both left out until one moves back.")
+			_ => new SensorWarning(kind, $"{many} left out", names, "The room reads the sensors that still count.")
 		};
 	}
 
@@ -363,7 +396,7 @@ public static class RoomFacts
 		"quiet" => SensorWarningKind.Quiet,
 		"stuck" => SensorWarningKind.Stuck,
 		"far_from_the_others" => SensorWarningKind.FarFromTheOthers,
-		_ => SensorWarningKind.Disagreeing
+		_ => SensorWarningKind.LeftOut
 	};
 
 	private static string Reading(RoomCard card, Func<string, string>? nameOf)

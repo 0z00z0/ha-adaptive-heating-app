@@ -19,6 +19,9 @@ public sealed record RoomLevelRow(
 	double? Temperature,
 	LevelSource Source)
 {
+	/// <summary>The schedule's own value for the period, which the room returns to when it states nothing.</summary>
+	public double? ScheduleTemperature { get; init; }
+
 	/// <summary>Whether this room states anything at all for this period, which is what draws the row's mark.</summary>
 	public bool IsOwn => Source == LevelSource.Room;
 }
@@ -55,7 +58,10 @@ public static class RoomLevels
 				period.Key,
 				period.Name,
 				own?.Temperature ?? period.Temperature,
-				own?.Temperature is not null ? LevelSource.Room : LevelSource.Schedule));
+				own?.Temperature is not null ? LevelSource.Room : LevelSource.Schedule)
+			{
+				ScheduleTemperature = period.Temperature
+			});
 		}
 
 		return rows;

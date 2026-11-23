@@ -35,7 +35,7 @@ public static class HouseSentences
 	}
 
 	/// <summary>One sentence per house-mode option: what it does, what turns it on, and what ends it.</summary>
-	public static IReadOnlyList<ModeLine> Modes(HouseModeConfig? houseMode, IReadOnlyList<TimePeriodConfig> periods)
+	public static IReadOnlyList<ModeLine> Modes(HouseModeConfig? houseMode, IReadOnlyList<TimePeriodConfig> periods, int boostMinutes)
 	{
 		ArgumentNullException.ThrowIfNull(periods);
 
@@ -44,11 +44,14 @@ public static class HouseSentences
 
 		List<ModeLine> lines = new(houseMode.Options.Count);
 
+		// A Boost ends by the engine writing Normal back, never done where Home Assistant owns the dropdown or no Normal exists.
+		int? boostLasts = houseMode.HomeAssistantDecides || houseMode.NormalOption is null ? null : boostMinutes;
+
 		for (int index = 0; index < houseMode.Options.Count; index++)
 		{
 			HouseModeOptionConfig option = houseMode.Options[index];
 
-			lines.Add(new ModeLine(Name(option), option.Kind, [Mode(option, index, periods, ReferenceEquals(option, houseMode.NormalOption))]));
+			lines.Add(new ModeLine(Name(option), option.Kind, [Mode(option, index, periods, ReferenceEquals(option, houseMode.NormalOption), boostLasts)]));
 		}
 
 		return lines;
@@ -82,7 +85,7 @@ public static class HouseSentences
 	}
 
 	// Kind defaults to Normal, so a list can hold several; only the first is the reset target NormalOption returns.
-	private static Sentence Mode(HouseModeOptionConfig option, int index, IReadOnlyList<TimePeriodConfig> periods, bool isResetTarget)
+	private static Sentence Mode(HouseModeOptionConfig option, int index, IReadOnlyList<TimePeriodConfig> periods, bool isResetTarget, int? boostLasts)
 	{
 		SentenceBuilder builder = SentenceBuilder.Start();
 
@@ -108,7 +111,9 @@ public static class HouseSentences
 
 			case ModeKind.Boost:
 				builder.Text("holds every room at its boost temperature");
-				break;
+				BoostEnds(builder, option, periods, boostLasts);
+				builder.Text(".");
+				return builder.Build();
 
 			case ModeKind.PlannedToArrive:
 				builder.Text("holds every room at its away temperature");
@@ -139,6 +144,20 @@ public static class HouseSentences
 				option.ActivateAfterNoMotionMinutes!.Value * 60,
 				AutoAwayChoices)
 			.Text(", then "));
+
+	private static void BoostEnds(SentenceBuilder builder, HouseModeOptionConfig option, IReadOnlyList<TimePeriodConfig> periods, int? boostLasts)
+	{
+		if (boostLasts is not { } minutes)
+		{
+			builder.Text(" until the house mode is changed");
+			return;
+		}
+
+		builder.Text($" for {TokenFormat.DurationInWords(minutes)}");
+
+		if (option.ResetOnPeriodStartId is { Length: > 0 } resetPeriod)
+			builder.Text($", or until the {NameOf(periods, resetPeriod)} period starts");
+	}
 
 	/// <summary>The clauses about what ends a mode, joined as English joins them.</summary>
 	private static void Ends(SentenceBuilder builder, HouseModeOptionConfig option, int index, IReadOnlyList<TimePeriodConfig> periods)

@@ -131,6 +131,62 @@ public sealed class TheFirstScanOfTheHouseTests
 			AdaptiveHeating.Core.HouseModeSettings.MovementResetOf(adopted!.OptionFor("Borte")!));
 	}
 
+	[Fact]
+	public void A_new_setup_starts_with_four_periods_in_time_order()
+	{
+		ARecordedHouse house = AHouseOfThree();
+		AHostedDocument document = ADocumentWithNoRooms();
+
+		Assert.NotEmpty(Scanner(document).ScanIfNeeded(1, house, house.Resolver()));
+
+		List<TimePeriodConfig> periods = document.Host.Store.Load().Periods;
+
+		Assert.Equal(
+			["Morning 06:00 21", "Day 09:00 19", "Evening 17:00 21", "Night 23:00 16"],
+			periods.Select(period => $"{period.Name} {period.Start} {period.Temperature}"));
+		Assert.Equal(4, periods.Select(period => period.Id).Distinct(StringComparer.Ordinal).Count());
+		Assert.DoesNotContain(periods, period => period.Name.StartsWith("new period", StringComparison.Ordinal));
+	}
+
+	[Theory]
+	[InlineData("12:00", 20.0)]
+	[InlineData("07:15", 18.5)]
+	public void A_document_that_already_has_one_period_keeps_exactly_that_period(string start, double temperature)
+	{
+		ARecordedHouse house = AHouseOfThree();
+		HeatingConfig held = RunnableNoRooms();
+		TimePeriodConfig lone = Adaptive.UI.PeriodsEditor.NewPeriod();
+		lone.Start = start;
+		lone.Temperature = temperature;
+		held.Periods.Add(lone);
+
+		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(held));
+
+		Assert.NotEmpty(Scanner(document).ScanIfNeeded(1, house, house.Resolver()));
+
+		List<TimePeriodConfig> periods = document.Host.Store.Load().Periods;
+
+		TimePeriodConfig kept = Assert.Single(periods);
+		Assert.Equal((lone.Id, "new period", start, temperature), (kept.Id, kept.Name, kept.Start, kept.Temperature));
+		Assert.DoesNotContain(periods, period => period.Name is "Morning" or "Day" or "Evening" or "Night");
+	}
+
+	[Fact]
+	public void A_schedule_emptied_after_the_first_setup_stays_empty()
+	{
+		ARecordedHouse house = AHouseOfThree();
+		AHostedDocument document = ADocumentWithNoRooms();
+
+		Assert.NotEmpty(Scanner(document).ScanIfNeeded(1, house, house.Resolver()));
+
+		HeatingConfig emptied = document.Host.Store.Load();
+		emptied.Periods.Clear();
+		Assert.True(document.Host.Save(emptied).Written);
+
+		Assert.Empty(Scanner(document).ScanIfNeeded(2, house, house.Resolver()));
+		Assert.Empty(document.Host.Store.Load().Periods);
+	}
+
 	private static HeatingConfig RunnableNoRooms()
 	{
 		HeatingConfig config = HeatingConfig.CreateDefault();

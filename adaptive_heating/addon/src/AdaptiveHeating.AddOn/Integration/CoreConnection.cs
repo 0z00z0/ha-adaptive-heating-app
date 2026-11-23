@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reactive.Linq;
 using System.Reactive.Threading.Tasks;
 using System.Text.Json;
@@ -42,7 +43,8 @@ internal static class HomeAssistantErrors
 /// it.
 /// </summary>
 /// <remarks>
-///     The handshake, the reconnection, the numbering of messages and the subscription are the client's, and
+///     The handshake, the numbering of messages and the subscription are the client's, the reconnection is
+///     <see cref="TriesEveryFiveSeconds"/>', and
 ///     what the house holds is the entity model's. What stays here is the action call, because the client's own
 ///     call reports no reason a call failed.
 /// </remarks>
@@ -55,13 +57,15 @@ internal sealed class CoreConnection : BackgroundService
 
 	public const string SupervisorWebsocketPath = "core/websocket";
 
+	/// <summary>Home Assistant's own address on the add-on network, which answers before the Supervisor lets a connection through.</summary>
+	public const string CoreHost = "homeassistant";
+
+	public const int CorePort = 8123;
+
 	/// <summary>How long a message waits for its answer before giving up on it.</summary>
 	public static readonly TimeSpan WaitForAnAnswer = TimeSpan.FromSeconds(20);
 
-	/// <summary>
-	/// How long before the connection is tried again. The client doubles it to a ceiling of its own while it is
-	/// running; this is also the wait before the client itself is started afresh.
-	/// </summary>
+	/// <summary>The wait before the runner is started afresh after it gives up on a refused token.</summary>
 	public static readonly TimeSpan WaitBeforeTryingAgain = TimeSpan.FromSeconds(5);
 
 	private const string Result = "result";
@@ -159,6 +163,21 @@ internal sealed class CoreConnection : BackgroundService
 		return SendAndWaitAsync(new AskTheCore(command), token);
 	}
 
+	/// <summary>What the recorder holds for one entity between two moments, the state at the start included.</summary>
+	public Task<ReplyFromTheCore> AskForHistoryAsync(string entityId, DateTimeOffset from, DateTimeOffset to, CancellationToken token)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(entityId);
+
+		return SendAndWaitAsync(
+			new AskForHistory
+			{
+				StartTime = from.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+				EndTime = to.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+				EntityIds = [entityId]
+			},
+			token);
+	}
+
 	private async Task<ReplyFromTheCore> SendAndWaitAsync<TCommand>(TCommand call, CancellationToken token)
 		where TCommand : CommandMessage
 	{
@@ -240,7 +259,7 @@ internal sealed class CoreConnection : BackgroundService
 			if (stoppingToken.IsCancellationRequested)
 				return;
 
-			// The client stops retrying for good on a token Home Assistant will not take. The Supervisor rotates
+			// The runner stops retrying for good on a token Home Assistant will not take. The Supervisor rotates
 			// the add-on's token, so the token is read afresh and the client started again.
 			_logger.LogInformation(
 				"The connection to Home Assistant stopped. Starting it again in {Seconds} second(s); the heating carries on meanwhile.",
@@ -303,6 +322,33 @@ internal sealed class CoreConnection : BackgroundService
 		/// <summary>Left out entirely rather than sent as false, because an action that does not answer refuses it.</summary>
 		[JsonPropertyName("return_response")]
 		public bool? ReturnResponse { get; init; }
+	}
+
+	// Every row with its attributes: a climate entity's readings are attributes, and minimal_response drops them.
+	private sealed record AskForHistory : CommandMessage
+	{
+		public AskForHistory() => Type = "history/history_during_period";
+
+		[JsonPropertyName("start_time")]
+		public string StartTime { get; init; } = string.Empty;
+
+		[JsonPropertyName("end_time")]
+		public string EndTime { get; init; } = string.Empty;
+
+		[JsonPropertyName("entity_ids")]
+		public IReadOnlyList<string> EntityIds { get; init; } = [];
+
+		[JsonPropertyName("include_start_time_state")]
+		public bool IncludeStartTimeState { get; init; } = true;
+
+		[JsonPropertyName("significant_changes_only")]
+		public bool SignificantChangesOnly { get; init; }
+
+		[JsonPropertyName("minimal_response")]
+		public bool MinimalResponse { get; init; }
+
+		[JsonPropertyName("no_attributes")]
+		public bool NoAttributes { get; init; }
 	}
 
 	/// <summary>One command carrying nothing but its own type, which is the shape of every registry read.</summary>

@@ -16,14 +16,14 @@ internal static class GlobalSettingsRules
 		if (global.AwayDebounceMinutes < 0)
 			result.AddError($"Global.AwayDebounceMinutes must not be negative (is {global.AwayDebounceMinutes}).");
 
+		if (global.BoostMinutes is < 15 or > 1440)
+			result.AddError($"Global.BoostMinutes {global.BoostMinutes} is outside 15–1440.");
+
 		if (global.PassCadenceSeconds <= 0)
 			result.AddError($"Global.PassCadenceSeconds must be positive (is {global.PassCadenceSeconds}).");
 
 		if (global.SelfEchoWindowSeconds < 0)
 			result.AddError($"Global.SelfEchoWindowSeconds must not be negative (is {global.SelfEchoWindowSeconds}).");
-
-		if (string.IsNullOrWhiteSpace(global.SunEntity))
-			result.AddError("Global.SunEntity is empty.");
 
 		ValidateEmbedFrom(global, result);
 
@@ -48,16 +48,6 @@ internal static class GlobalSettingsRules
 				result.AddWarning($"Global.GateEntity refers to '{gate}', which Home Assistant does not know — the engine runs ungated (it fails open on a missing switch). Clear it to fall back to the built-in switch.");
 			else
 				result.AddWarning($"The built-in switch '{gate}' is not known to Home Assistant yet; create it as an input_boolean helper to be able to stop the heating from a dashboard.");
-		}
-
-		// Warnings, not errors: the house still runs on the rules that do not need the sun, and refusing the save
-		// would block the page that fixes the id.
-		if (global.SunEntity is { Length: > 0 } sun)
-		{
-			if (sun.Domain() is not "sun")
-				result.AddWarning($"Global.SunEntity '{sun}' is not a sun entity; every sun-anchored period boundary has nothing to read.");
-			else if (!knownEntityIds.Contains(sun))
-				result.AddWarning($"Global.SunEntity '{sun}' is not known to Home Assistant; every sun-anchored period boundary has nothing to read until it appears.");
 		}
 
 		// Fails open: an unknown or non-sensor id leaves every room with no outdoor reading, which is the case the

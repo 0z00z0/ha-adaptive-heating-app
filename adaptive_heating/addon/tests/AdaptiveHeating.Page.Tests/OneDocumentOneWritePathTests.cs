@@ -94,6 +94,7 @@ public sealed class OneDocumentOneWritePathTests
 			  SomethingThisBuildNeverHeardOf: keep me
 			  Global:
 			    BlendMinutes: 30
+			    SunEntity: sun.moon
 			    ForecastEntity: weather.cabin
 			    AlsoUnheardOf: 42
 			  Areas:
@@ -115,6 +116,7 @@ public sealed class OneDocumentOneWritePathTests
 
 		// A retired key is the one kind a save drops.
 		Assert.DoesNotContain("BlendMinutes", written, StringComparison.Ordinal);
+		Assert.DoesNotContain("SunEntity", written, StringComparison.Ordinal);
 	}
 
 	[Fact]

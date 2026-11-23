@@ -1,7 +1,7 @@
 @using AdaptiveLighting.Lamplight.Components.Kit
 
 <section aria-label="Rooms">
-	<h2 class="sec-h">Rooms</h2>
+	<h2 class="sec-h">Rooms<Info Label="Room graphs">The solid line is the measured temperature over the last 24 hours. The steps are the planned temperature, dashed for the next 6 hours. While a room heats up, a dashed slope estimates its way to the target.</Info></h2>
 
 	<div class="tiles">
 		@foreach (RoomTile room in Rooms)
@@ -17,7 +17,51 @@
 					<span class="pct">
 						<i class="lampdot" aria-hidden="true"></i>
 						<span>@Celsius(target)</span>
+						<small>planned</small>
 					</span>
+					@if (room.Measured is { } measured)
+					{
+						<span class="rt-now">@Celsius(measured) <small>now</small></span>
+					}
+					@if (room.Rate is { } rate)
+					{
+						<span class="rt-rate">@HeatingUpLine.Words(rate)</span>
+					}
+					@if (room.Graph is { } graph)
+					{
+						<span class="rt-graph" aria-hidden="true">
+							<span class="rt-plot">
+								<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+									<line class="rt-nowline" x1="@N(graph.NowX)" x2="@N(graph.NowX)" y1="0" y2="100" />
+									@foreach (IReadOnlyList<GraphPoint> run in graph.PlannedBehind)
+									{
+										<polyline class="rt-plan" points="@Points(run)" />
+									}
+									<polyline class="rt-plan rt-ahead" points="@Points(graph.PlannedAhead)" />
+									<polyline class="rt-est" points="@Points(graph.Estimate)" />
+									@foreach (IReadOnlyList<GraphPoint> run in graph.Measured)
+									{
+										@if (run.Count == 1)
+										{
+											<line class="rt-air rt-dot" x1="@N(run[0].X)" x2="@N(run[0].X)" y1="@N(run[0].Y)" y2="@N(run[0].Y)" />
+										}
+										else
+										{
+											<polyline class="rt-air" points="@Points(run)" />
+										}
+									}
+								</svg>
+								<span class="rt-y rt-top">@Degrees(graph.Highest)</span>
+								<span class="rt-y rt-bottom">@Degrees(graph.Lowest)</span>
+							</span>
+							<span class="rt-x">
+								@foreach (GraphTick tick in graph.Ticks)
+								{
+									<span style="left: @N(tick.X)%">@tick.Label</span>
+								}
+							</span>
+						</span>
+					}
 				</a>
 			}
 			else
@@ -47,4 +91,11 @@
 	private static string Paint(double celsius) => $"--lampc: {TemperatureColour.Css(celsius)}; --lvl: 1";
 
 	private static string Celsius(double celsius) => $"{celsius.ToString("0.#", CultureInfo.CurrentCulture)} °C";
+
+	private static string Degrees(double celsius) => $"{celsius.ToString("0", CultureInfo.CurrentCulture)} °C";
+
+	// Attribute values are invariant: under nb-NO a comma would break the list.
+	private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+	private static string Points(IReadOnlyList<GraphPoint> run) => string.Join(' ', run.Select(point => $"{N(point.X)},{N(point.Y)}"));
 }

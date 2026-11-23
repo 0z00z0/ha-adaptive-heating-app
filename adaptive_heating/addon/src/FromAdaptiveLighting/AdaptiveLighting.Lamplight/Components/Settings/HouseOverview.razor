@@ -59,12 +59,6 @@
 			<Help>A sensor silent for longer than this is left out, and the forecast stands in. 0 switches the rule off.</Help>
 			<ChildContent><Stepper Value="@Model.OutdoorSensorStaleAfterMinutes" Text="@StaleText" Label="Ignore the outdoor sensor after" Step="15" Min="0" ValueChanged="@(value => Model.OutdoorSensorStaleAfterMinutes = (int)value)" /></ChildContent>
 		</Row>
-		<Row Label="Sun entity" Value="@Model.SunEntity" IsWide="true">
-			<Help>Where the house reads sunrise and sunset, for every sun-anchored schedule boundary. A house has exactly one, so no room overrides it.</Help>
-			<ChildContent>
-				<EntityPicker Value="@Model.SunEntity" ValueChanged="@Model.SetSunEntity" Options="@Model.SunEntities" NoneLabel="(none — the engine needs one)" EmptyNote="@Model.EmptyNote("No sun entity — type an id")" Placeholder="sun.sun" />
-			</ChildContent>
-		</Row>
 	</div>
 </Fold>
 

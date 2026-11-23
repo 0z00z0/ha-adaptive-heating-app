@@ -70,17 +70,20 @@ else
 				<div class="lvl">
 					<div class="lvl-when"><span class="lvl-name">Away</span></div>
 					<div class="lvl-cell">
-						<PresetSlider Value="@(_model.AwayTemperature ?? Presets.TemperatureCelsius[0].Value)"
-									  Options="@Presets.TemperatureCelsius"
+						<PresetSlider Value="@_model.AwayTemperature"
+									  AtDefault="@(!_model.AwayIsOwn)"
+									  Inheritable="true"
+									  DefaultValue="@_model.HouseAwayTemperature"
+									  Options="@AwayChoices"
 									  Unit="°C"
 									  Label="Away"
-									  Mixed="@(_model.AwayTemperature is null ? "not set" : null)"
 									  AriaLabel="Temperature while away"
 									  ValueChanged="@_model.SetAwayTemperature">
 							<Mark>
-								@if (_model.AwayTemperature is { } away)
+								<span class="lvl-swatch" style="@Swatch(_model.AwayTemperature)" aria-hidden="true"></span>
+								@if (_model.AwayIsOwn)
 								{
-									<span class="lvl-swatch" style="@Swatch(away)" aria-hidden="true"></span>
+									<span class="tok-own-dot" title="This room's own setting" aria-hidden="true"></span>
 								}
 							</Mark>
 						</PresetSlider>
@@ -89,17 +92,20 @@ else
 				<div class="lvl">
 					<div class="lvl-when"><span class="lvl-name">Boost</span></div>
 					<div class="lvl-cell">
-						<PresetSlider Value="@(_model.BoostTemperature ?? Presets.TemperatureCelsius[0].Value)"
+						<PresetSlider Value="@_model.BoostTemperature"
+									  AtDefault="@(!_model.BoostIsOwn)"
+									  Inheritable="true"
+									  DefaultValue="@_model.HouseBoostTemperature"
 									  Options="@Presets.TemperatureCelsius"
 									  Unit="°C"
 									  Label="Boost"
-									  Mixed="@(_model.BoostTemperature is null ? "not set" : null)"
 									  AriaLabel="Temperature during boost"
 									  ValueChanged="@_model.SetBoostTemperature">
 							<Mark>
-								@if (_model.BoostTemperature is { } boost)
+								<span class="lvl-swatch" style="@Swatch(_model.BoostTemperature)" aria-hidden="true"></span>
+								@if (_model.BoostIsOwn)
 								{
-									<span class="lvl-swatch" style="@Swatch(boost)" aria-hidden="true"></span>
+									<span class="tok-own-dot" title="This room's own setting" aria-hidden="true"></span>
 								}
 							</Mark>
 						</PresetSlider>
@@ -292,7 +298,14 @@ else
 	private string ModesSummary =>
 		$"{Celsius(_model.AwayTemperature)} away · {Celsius(_model.BoostTemperature)} boost";
 
+	// Away is the frost protection, so no stop below the room's frost limit is offered.
+	private IReadOnlyList<PresetChoice> AwayChoices =>
+		_model.AwayFloorTemperature is { } floor
+			? [.. Presets.TemperatureCelsius.Where(choice => choice.Value >= floor)]
+			: Presets.TemperatureCelsius;
+
 	private static string Celsius(double? value) =>
+
 		value is { } celsius ? $"{celsius.ToString("0.#", CultureInfo.CurrentCulture)} °C" : "not set";
 
 	private static string Swatch(double celsius) => $"--lvl-temp: {TemperatureColour.Css(celsius)}";

@@ -105,6 +105,8 @@ internal static class HeatingActions
 	public const string CurrentTemperatureAttribute = "current_temperature";
 	public const string TargetTemperatureAttribute = "temperature";
 	public const string HvacActionAttribute = "hvac_action";
+	public const string WarmingRateAttribute = "warming_rate";
+	public const string WarmingRateMeasuredAttribute = "warming_rate_measured";
 	public const string NoReadingAtAllAttribute = "no_reading_at_all";
 	public const string OutdoorAttribute = "outdoor";
 	public const string TargetSetAtAttribute = "target_set_at";

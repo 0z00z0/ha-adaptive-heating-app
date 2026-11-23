@@ -51,10 +51,14 @@ internal static class RoomsFromTheAreas
 		// Behind the document's gate: the room page links a moved room and saves its entry in one step there.
 		host.Exclusively(() =>
 		{
-			merged = Merge(store.Read(), host.Current, RoomInEachArea(states), registry, resolver, PlannerDefaults.Standard);
+			HeatingDocument held = store.Read();
+			merged = Merge(held, host.Current, RoomInEachArea(states), registry, resolver, PlannerDefaults.Standard);
 
-			if (merged.Changed)
-				store.Receive(merged.Document with { Versions = merged.Document.Versions with { Integration = VersionIn(states) } });
+			// Checked on every pass: an updated integration changes no room, and a pass with no card keeps the last version.
+			string? version = VersionIn(states) ?? held.Versions.Integration;
+
+			if (merged.Changed || !string.Equals(version, held.Versions.Integration, StringComparison.Ordinal))
+				store.Receive(merged.Document with { Versions = merged.Document.Versions with { Integration = version } });
 		});
 
 		return merged;

@@ -51,6 +51,9 @@ internal sealed record ThermostatNow(
 	/// <summary>The air one dead time ahead, published by a learnt Slow room only.</summary>
 	public double? Predicted { get; init; }
 
+	/// <summary>The room's warming rate in degrees per hour, or <c>null</c> until the add-on has sent it a measured one.</summary>
+	public double? WarmingRate { get; init; }
+
 	/// <summary>Reads one climate entity, or <c>null</c> where it is not one of this integration's thermostats.</summary>
 	public static ThermostatNow? From(EntityState state, DateTimeOffset now)
 	{
@@ -93,7 +96,10 @@ internal sealed record ThermostatNow(
 				state.AttrDouble(HeatingActions.ThermostatMinimumAttribute),
 				state.AttrDouble(HeatingActions.MinTempAttribute)),
 			SlowBlocks = Attributes.Blocks(state, HeatingActions.SlowBlocksAttribute),
-			Predicted = state.AttrDouble(HeatingActions.PredictedTemperatureAttribute)
+			Predicted = state.AttrDouble(HeatingActions.PredictedTemperatureAttribute),
+			WarmingRate = Attributes.Flag(state, HeatingActions.WarmingRateMeasuredAttribute) is true
+				? state.AttrDouble(HeatingActions.WarmingRateAttribute)
+				: null
 		};
 	}
 

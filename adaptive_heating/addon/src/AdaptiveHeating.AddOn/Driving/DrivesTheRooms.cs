@@ -127,7 +127,7 @@ internal sealed class DrivesTheRooms
 
 		HeatingDocument document = _store.Read();
 		(HouseState house, DateTimeOffset? modeSince) = _houseMode.Now();
-		HeatingMode mode = TheHouseMode.HeatingModeFor(house.ActiveKind);
+		HeatingMode mode = HouseModes.HeatingModeFor(house.ActiveKind);
 
 		if (_modeReported != mode)
 		{
@@ -178,6 +178,10 @@ internal sealed class DrivesTheRooms
 		if (boundary)
 			_logger.LogInformation("A new period or house mode: every room's card is set to '{Preset}'.", RoomPresets.For(house.ActiveKind));
 
+		// A house Boost the engine cannot write back to Normal has no end to show; a card Boost under it ends with it.
+		bool houseBoostHolds = house.ActiveKind is ModeKind.Boost
+			&& (config.Global.HouseMode is not { } houseMode || houseMode.HomeAssistantDecides || houseMode.NormalOption is null);
+
 		foreach (RoomSlice room in document.Rooms)
 		{
 			AreaConfig? area = config.Areas.FirstOrDefault(candidate => string.Equals(candidate.AreaId, room.AreaId, StringComparison.Ordinal));
@@ -201,20 +205,23 @@ internal sealed class DrivesTheRooms
 				driving.CommandedAt = room.CommandedAt;
 			}
 
-			(ModeKind kind, DateTimeOffset? since) = ModeOf(reporting.GetValueOrDefault(room.Id), house, modeSince, boundary);
-			HeatingMode roomMode = TheHouseMode.HeatingModeFor(kind);
+			TimeSpan boostLasts = TimeSpan.FromMinutes(config.Global.BoostMinutes);
+			(ModeKind kind, DateTimeOffset? since, bool cardBoostEnded) =
+				ModeOf(reporting.GetValueOrDefault(room.Id), house, modeSince, boundary, now, boostLasts);
+			HeatingMode roomMode = HouseModes.HeatingModeFor(kind);
+			DateTimeOffset? boostUntil = roomMode is HeatingMode.Boost && since is { } boosted && !houseBoostHolds ? boosted + boostLasts : null;
 
 			if (gate is HouseGate.KillSwitch or HouseGate.Disabled
 				|| room.Thermostat is not { Length: > 0 }
 				|| !reporting.TryGetValue(room.Id, out ThermostatNow? thermostat))
 			{
-				verdicts[room.Id] = VerdictOf(room, applied, house, driving);
+				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with { BoostUntil = boostUntil };
 				rooms.Add(room);
 				Publish(room, reporting.GetValueOrDefault(room.Id), gate, applied, house, roomMode, document.PeriodInForce, document.PeriodKeyInForce, byId, now);
 				continue;
 			}
 
-			if (boundary && thermostat.TakesAPreset)
+			if ((boundary || cardBoostEnded) && thermostat.TakesAPreset)
 				sent += await WriteThePresetAsync(room, house.ActiveKind, token).ConfigureAwait(false);
 
 			driven++;
@@ -222,7 +229,7 @@ internal sealed class DrivesTheRooms
 					room, thermostat, gate is HouseGate.EntityOn ? HeatingMode.Away : roomMode, applied, since, now, outdoor, arrival, told,
 					new Tonight(area, area?.Effective(config.Defaults) ?? config.Defaults, document, gate is HouseGate.EntityOn), token)
 				.ConfigureAwait(false);
-			verdicts[room.Id] = VerdictOf(room, applied, house, driving);
+			verdicts[room.Id] = VerdictOf(room, applied, house, driving) with { BoostUntil = boostUntil };
 			rooms.Add(outcome.Room);
 			Publish(room, thermostat, gate, applied, house, roomMode, document.PeriodInForce, document.PeriodKeyInForce, byId, now);
 			moved |= outcome.Moved;
@@ -400,16 +407,19 @@ internal sealed class DrivesTheRooms
 		return steady && (entered || houseMoved);
 	}
 
-	/// <summary>The room's mode: the preset on its own card, else the house's; and when that mode came into force.</summary>
-	private (ModeKind Kind, DateTimeOffset? Since) ModeOf(
+	/// <summary>The room's mode: the preset on its own card, else the house's; when that mode came into force; and
+	/// whether a Boost chosen on the card has run its length.</summary>
+	internal (ModeKind Kind, DateTimeOffset? Since, bool CardBoostEnded) ModeOf(
 		ThermostatNow? thermostat,
 		HouseState house,
 		DateTimeOffset? modeSince,
-		bool boundary)
+		bool boundary,
+		DateTimeOffset now,
+		TimeSpan boostLasts)
 	{
 		// A boundary releases every held preset, so this pass runs the house's mode before the write echoes back.
 		if (boundary || thermostat?.Preset is not { } preset || preset == RoomPresets.None)
-			return (house.ActiveKind, modeSince);
+			return (house.ActiveKind, modeSince, false);
 
 		if (RoomPresets.KindOf(preset) is not { } kind)
 		{
@@ -418,11 +428,16 @@ internal sealed class DrivesTheRooms
 					"Thermostat {Entity} holds preset '{Value}', which the integration's preset list does not hold; the room follows the house mode.",
 					thermostat.EntityId, preset);
 
-			return (house.ActiveKind, modeSince);
+			return (house.ActiveKind, modeSince, false);
 		}
 
+		// The card's Boost is timed from when it was chosen there, which the integration stores across a restart.
+		if (kind is ModeKind.Boost && house.ActiveKind is not ModeKind.Boost
+			&& thermostat.PresetSetAt is { } boosted && now >= boosted + boostLasts)
+			return (house.ActiveKind, modeSince, true);
+
 		// A preset chosen on the card is a change at the room, stamped when it was chosen.
-		return (kind, thermostat.PresetSetAt is { } chosen && (modeSince is null || chosen > modeSince) ? chosen : modeSince);
+		return (kind, thermostat.PresetSetAt is { } chosen && (modeSince is null || chosen > modeSince) ? chosen : modeSince, false);
 	}
 
 	/// <summary>The house's preset on a room's card, which releases whatever the card held.</summary>
@@ -465,7 +480,10 @@ internal sealed class DrivesTheRooms
 				thermostat.RoomTemperature,
 				target,
 				thermostat.HeaterCommandedOn,
-				readAt);
+				readAt)
+			{
+				WarmingRate = thermostat.WarmingRate
+			};
 		}
 
 		return readings;

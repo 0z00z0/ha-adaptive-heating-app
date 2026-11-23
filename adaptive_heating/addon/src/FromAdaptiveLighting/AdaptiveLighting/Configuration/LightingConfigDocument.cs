@@ -79,7 +79,7 @@ public static class HeatingConfigDocument
 
 	/// <summary>Keys this build has retired, which a save no longer carries back from the file.</summary>
 	// Matched by name alone, which holds while each name is used nowhere else in the document.
-	internal static readonly HashSet<string> Retired = new(StringComparer.Ordinal) { "SmoothTransitions", "BlendMinutes", "PresenceSelector" };
+	internal static readonly HashSet<string> Retired = new(StringComparer.Ordinal) { "SmoothTransitions", "BlendMinutes", "PresenceSelector", "SunEntity" };
 
 	private static string Rendered(Dictionary<string, HeatingConfig> document, DefaultValuesHandling defaults) =>
 		new SerializerBuilder()

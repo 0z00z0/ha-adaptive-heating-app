@@ -29,14 +29,13 @@ public sealed class RoomSensorTests
 	}
 
 	[Fact]
-	public void TwoFreshSensorsThatDisagreeAreBothDroppedAndTheRoomLosesItsTemperature()
+	public void TwoFreshSensorsThatDisagreeGiveTheirAverage()
 	{
 		RoomReading reading = RoomSensors.Read([Fresh("a", 19.0), Fresh("b", 23.0)], Now, Defaults);
 
-		Assert.False(reading.HasATemperature);
-		Assert.Equal(0, reading.RestingOn);
-		Assert.Equal(2, reading.LeftOut.Count());
-		Assert.All(reading.LeftOut, verdict => Assert.Equal(SensorExclusion.BothOfADisagreeingPair, verdict.Excluded));
+		Assert.Equal(21.0, reading.Temperature!.Value, 6);
+		Assert.Equal(2, reading.RestingOn);
+		Assert.Empty(reading.LeftOut);
 	}
 
 	[Fact]

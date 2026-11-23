@@ -11,7 +11,11 @@ public sealed record RoomNow(
 	double? Temperature,
 	double Target,
 	bool HeatingNow,
-	DateTimeOffset ReadAt);
+	DateTimeOffset ReadAt)
+{
+	/// <summary>The measured warming rate the thermostat publishes, in degrees per hour, or <c>null</c> where none is measured.</summary>
+	public double? WarmingRate { get; init; }
+}
 
 /// <summary>What the add-on decided about one room on the last pass, beyond the temperature it sent.</summary>
 /// <param name="Enabled">Whether the room is commanded at all; a disabled room is still read.</param>
@@ -33,4 +37,8 @@ public sealed record RoomVerdict(bool Enabled, string? PausedBy, string? HeldBy)
 
 	/// <summary>The thermostat's own minimum where it is the floor tonight's setback stops at, or <c>null</c>.</summary>
 	public double? SetbackThermostatFloor { get; init; }
+
+	/// <summary>When the room's Boost ends by itself, or <c>null</c> where the room is not in Boost.</summary>
+	public DateTimeOffset? BoostUntil { get; init; }
+
 }

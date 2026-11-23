@@ -49,7 +49,7 @@
 				<span class="psl-borrow-group" hidden="@(!OnDefault)">
 					<span class="psl-glyph" aria-hidden="true"></span>
 					<span class="psl-default-text">@DefaultLabel</span>
-					<span class="psl-borrowed">@PlainText</span>
+					<span class="psl-borrowed">@DefaultText</span>
 				</span>
 				<span class="psl-value-group" hidden="@OnDefault">
 					<span class="psl-value @(Mixed is not null ? "psl-mixed" : null)">@(Mixed ?? StepText)</span>
@@ -89,9 +89,14 @@
 	[Parameter]
 	public bool Inheritable { get; set; }
 
-	/// <summary>What the leftmost stop is called, e.g. <c>the schedule's</c>.</summary>
+	/// <summary>What the leftmost stop is called.</summary>
 	[Parameter]
-	public string DefaultLabel { get; set; } = "the house default";
+	public string DefaultLabel { get; set; } = "default";
+
+	/// <summary>The value the leftmost stop stands for, read from above; <see cref="Value"/> where none is given.</summary>
+	// Never Value while this surface holds its own: the pocket would then name the own value as the default.
+	[Parameter]
+	public double? DefaultValue { get; set; }
 
 	/// <summary>Unit written after a bare number, e.g. <c>°C</c>.</summary>
 	[Parameter]
@@ -166,7 +171,9 @@
 
 	private string PlainText => Format(Shown);
 
-	private string SpokenValue => Mixed ?? (OnDefault ? $"{DefaultLabel}, {PlainText}" : StepText);
+	private string DefaultText => Format(DefaultValue ?? Shown);
+
+	private string SpokenValue => Mixed ?? (OnDefault ? $"{DefaultLabel}, {DefaultText}" : StepText);
 
 	// Read by a person, so in the page's culture; the attributes above stay invariant.
 	private string Format(double value)
@@ -213,7 +220,7 @@
 		List<Readout> readouts = new(Max + 1);
 
 		if (Inheritable)
-			readouts.Add(new Readout(PlainText, true, false));
+			readouts.Add(new Readout(DefaultText, true, false));
 
 		for (int index = 0; index < _steps.Count; index++)
 			readouts.Add(new Readout(Describe(_steps[index]), false, _unlisted && index == _position - Offset));

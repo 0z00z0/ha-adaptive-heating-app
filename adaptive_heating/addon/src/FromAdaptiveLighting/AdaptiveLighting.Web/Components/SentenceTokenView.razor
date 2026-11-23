@@ -48,7 +48,7 @@ else
 
 				@if (Token.Origin == TokenOrigin.Own && Token.HouseText is { Length: > 0 } house)
 				{
-					<button type="button" class="tok-pop-revert" @onclick="Revert">Use house setting (@house)</button>
+					<button type="button" class="tok-pop-revert" @onclick="Revert">Use default @house</button>
 				}
 
 				@if (Note is { Length: > 0 } note)
@@ -91,9 +91,9 @@ else
 	private string HoverTitle => Token.Origin switch
 	{
 		TokenOrigin.Own when Token.HouseText is { Length: > 0 } house =>
-			$"{Token.Label} — this room's own setting. The house says {house}.",
+			$"{Token.Label} — this room's own setting. Default {house}.",
 		TokenOrigin.Own => $"{Token.Label} — this room's own setting.",
-		TokenOrigin.Inherited => $"{Token.Label} — following the house setting.",
+		TokenOrigin.Inherited => $"{Token.Label} — default.",
 		_ => Token.Label
 	};
 

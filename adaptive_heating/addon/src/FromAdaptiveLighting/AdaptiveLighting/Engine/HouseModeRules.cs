@@ -39,6 +39,9 @@ internal sealed class HouseModeRules : IDisposable
 	// check belonging to the mode that has gone.
 	private readonly SerialDisposable _graceEnds = new();
 
+	// The one-shot that ends a Boost. Serial, so a new mode cancels the end belonging to the old one.
+	private readonly SerialDisposable _boostEnds = new();
+
 	// CurrentModeValue is read from several Rx subscriptions, so TryAdd is the atomic bit; the value is unused.
 	private readonly ConcurrentDictionary<string, byte> _warnedValues = new(StringComparer.OrdinalIgnoreCase);
 
@@ -357,8 +360,9 @@ internal sealed class HouseModeRules : IDisposable
 				_inactivityActivated = null;
 		}
 
-		// After the stamp above, so the new mode's grace is measured from when it was set.
+		// After the stamp above, so the new mode's grace and a Boost's end are measured from when it was set.
 		ArmGraceExpiryCheck();
+		ArmBoostEnd();
 
 		AnnounceForcedMode();
 		_raiseChanged();
@@ -685,6 +689,36 @@ internal sealed class HouseModeRules : IDisposable
 		Reset($"{held} still reading presence as the grace ran out");
 	}
 
+	/// <summary>When the Boost the select stands on ends, or <c>null</c> where it stands on none.</summary>
+	// From the select's own last change, so a restart keeps the end it had.
+	internal DateTimeOffset? BoostEndsAt =>
+		CurrentOption is { Kind: ModeKind.Boost } ? ActivatedAt + TimeSpan.FromMinutes(_global.BoostMinutes) : null;
+
+	/// <summary>Schedules the one look a Boost's end is owed.</summary>
+	internal void ArmBoostEnd()
+	{
+		_boostEnds.Disposable = Disposable.Empty;
+
+		if (HouseModeIsHomeAssistants || BoostEndsAt is not { } ends)
+			return;
+
+		TimeSpan wait = ends - _scheduler.Now;
+
+		_boostEnds.Disposable = _scheduler.Schedule(
+			wait > TimeSpan.Zero ? wait : TimeSpan.Zero,
+			() => EndBoostIfDue(_scheduler.Now));
+	}
+
+	/// <summary>Returns the house to Normal once a Boost has run its length.</summary>
+	// Asked on every tick too, so a write refused under the master switch is tried again.
+	internal void EndBoostIfDue(DateTimeOffset now)
+	{
+		if (_isDisposed() || BoostEndsAt is not { } ends || now < ends)
+			return;
+
+		Reset($"Boost ran its {_global.BoostMinutes} min");
+	}
+
 	/// <summary>Returns the select to the single Normal option, logging which trigger fired.</summary>
 	internal void Reset(string trigger)
 	{
@@ -709,5 +743,9 @@ internal sealed class HouseModeRules : IDisposable
 	}
 
 	/// <inheritdoc/>
-	public void Dispose() => _graceEnds.Dispose();
+	public void Dispose()
+	{
+		_graceEnds.Dispose();
+		_boostEnds.Dispose();
+	}
 }

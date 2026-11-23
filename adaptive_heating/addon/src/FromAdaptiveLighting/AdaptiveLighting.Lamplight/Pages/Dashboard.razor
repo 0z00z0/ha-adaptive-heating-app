@@ -9,6 +9,8 @@
 @inject HaCatalog Catalog
 @inject TheHouseholdClock Household
 @inject ILogger<Dashboard> Logger
+@inject ISettingsStore Store
+@inject ITemperatureHistory History
 
 <PageTitle>Dashboard &mdash; Adaptive Heating</PageTitle>
 
@@ -39,7 +41,7 @@ else
 	/// <inheritdoc/>
 	protected override void OnInitialized()
 	{
-		_model = new DashboardPageModel(Cache, Log, Engine, Service, Catalog, Household.Zone, Logger, work => InvokeAsync(work));
+		_model = new DashboardPageModel(Cache, Log, Engine, Service, Catalog, Household.Zone, Logger, work => InvokeAsync(work), Store, History);
 		_model.Changed += StateHasChanged;
 		_model.Start();
 	}
