@@ -523,6 +523,11 @@ internal sealed class HouseModeRules : IDisposable
 		if (latched)
 			return;
 
+		// Only a house at Normal is switched. A quiet house is what Away looks like, so any other mode would be
+		// overwritten by the first option with a no-motion span.
+		if (CurrentOption is { Kind: not ModeKind.Normal })
+			return;
+
 		foreach (HouseModeOptionConfig option in houseMode.Options
 			.Where(candidate => candidate.Kind != ModeKind.Normal && candidate.ActivateAfterNoMotionMinutes is > 0))
 		{

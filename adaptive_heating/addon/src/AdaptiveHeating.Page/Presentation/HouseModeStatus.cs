@@ -48,12 +48,9 @@ public static class HouseModeStuck
 			period.SetsModeId?.Trim() is { Length: > 0 } target
 			&& !string.Equals(target, option.Key, StringComparison.OrdinalIgnoreCase));
 
-		bool quietSetsAnother = motionSensors > 0
-			&& mode.Options.Any(other =>
-				!ReferenceEquals(other, option) && other.Kind != ModeKind.Normal && other.ActivateAfterNoMotionMinutes is > 0);
-
+		// The no-motion rule acts only from Normal, so it never moves the house off this option.
 		bool forcedByAnEntity = mode.Options.Any(other => other.ActivateWhileOn.Count > 0);
 
-		return !(resets || aPeriodSetsAnother || quietSetsAnother || forcedByAnEntity);
+		return !(resets || aPeriodSetsAnother || forcedByAnEntity);
 	}
 }

@@ -76,8 +76,61 @@ public sealed class TheHouseModeWatchesEveryRoomsMotionTests
 		Assert.Contains("Tilstede", JsonSerializer.Serialize(written.Data), StringComparison.Ordinal);
 	}
 
+	[Fact]
+	public void A_quiet_house_on_Away_is_not_switched_to_another_mode_with_a_no_movement_span()
+	{
+		ARecordedHouse recorded = new(
+			[ARecordedHouse.Area("stue")],
+			[
+				ARecordedHouse.Heater("switch.stue", "stue"),
+				new RecordedEntity(Motion, "stue", [], ARecordedHouse.Theirs) { DeviceClass = "motion" }
+			]);
+
+		AHouseUnderTest house = (AHouseUnderTest)recorded.Context;
+		house.Holds(SelectorOn("Borte"), MotionSensor("off"));
+
+		HeatingConfig document = ARecordedHouse.Document();
+		document.Areas.Add(new AreaConfig { AreaId = "stue" });
+		document.Global.HouseMode = new HouseModeConfig
+		{
+			Entity = Selector,
+			Options =
+			[
+				new HouseModeOptionConfig { Value = "Tilstede", Kind = ModeKind.Normal },
+				new HouseModeOptionConfig { Value = "Borte", Kind = ModeKind.Away },
+				new HouseModeOptionConfig
+				{
+					Value = "Midlertidig borte",
+					Kind = ModeKind.TemporarilyAway,
+					ActivateAfterNoMotionMinutes = 60
+				}
+			]
+		};
+
+		HistoricalScheduler scheduler = new(DateTimeOffset.UtcNow);
+
+		using TheHouseMode mode = new(
+			() => house,
+			recorded,
+			recorded,
+			() => document,
+			scheduler,
+			defaultGate: null,
+			NullLoggerFactory.Instance,
+			() => new SunTimes(null, null),
+			lastPeriod: null,
+			TimeZoneInfo.Utc);
+
+		mode.Now();
+		house.Calls.Clear();
+
+		scheduler.AdvanceBy(TimeSpan.FromMinutes(61));
+
+		Assert.DoesNotContain(house.Calls, call => call.Service == "select_option");
+	}
+
 	private static EntityState SelectorOn(string option) =>
-		CoreUnderTest.State(Selector, option, """{ "options": ["Tilstede", "Midlertidig borte"] }""");
+		CoreUnderTest.State(Selector, option, """{ "options": ["Tilstede", "Borte", "Midlertidig borte"] }""");
 
 	private static EntityState MotionSensor(string state) =>
 		CoreUnderTest.State(Motion, state, """{ "device_class": "motion" }""");
