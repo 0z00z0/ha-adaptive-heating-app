@@ -1,4 +1,4 @@
-# Adaptive Heating — the add-on
+# Adaptive Heating — the app
 
 Planning, learning and the pages. Each room's thermostat comes from the [Adaptive Heating integration](https://github.com/0z00z0/ha-adaptive-heating), which is installed
 separately from the Marketplace and runs on its own.
@@ -7,12 +7,12 @@ separately from the Marketplace and runs on its own.
 
 A dashboard, an activity page, a page per room and the settings, reached from **Heating** in Home Assistant's
 sidebar. Home Assistant's own sign-in guards them, and only administrator accounts see the entry. The manifest maps
-no port, so the add-on has no address of its own on the box.
+no port, so the app has no address of its own on the box.
 
 ## Installing
 
 Add `https://github.com/0z00z0/ha-adaptive-heating-app` under **Settings → Apps → Install app → ⋮ → Repositories**,
-then install **Adaptive Heating**. The manifest names no image, so the Supervisor builds the add-on on the box and
+then install **Adaptive Heating**. The manifest names no image, so the Supervisor builds the app on the box and
 the install is not instant. The integration's README walks every step.
 
 Supported boards are `aarch64` and `amd64`. A 32-bit board is not covered.
@@ -23,11 +23,11 @@ Supported boards are `aarch64` and `amd64`. A 32-bit board is not covered.
 2. Reload the store. **Adaptive Heating** appears in the section for local apps.
 3. Install and start it, and carry on from step 6 of the integration's README.
 
-To update, replace the folder's contents and rebuild the add-on from its own page.
+To update, replace the folder's contents and rebuild the app from its own page.
 
 ## Building the image off the box
 
-This folder is the build context, as it is for the Supervisor. The add-on's source sits in `addon/` inside it.
+This folder is the build context, as it is for the Supervisor. The app's source sits in `addon/` inside it.
 
 `docker buildx build --platform linux/arm64,linux/amd64 -t <image>:<version> adaptive_heating`
 
@@ -35,7 +35,7 @@ The publish carries no runtime identifier, so one compile serves every board and
 
 ## What survives an update
 
-`/data` is the add-on's own persistent directory, and an update does not replace it. It holds:
+`/data` is the app's own persistent directory, and an update does not replace it. It holds:
 
 - the settings document, `/data/AdaptiveHeating.yaml`, and its one backup beside it;
 - the notes in `/data/state/`: each room's learnt numbers and stamps, the activity record, the room history and the
