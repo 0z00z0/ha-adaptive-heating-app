@@ -188,12 +188,12 @@ internal sealed class ConnectionToTheIntegration : BackgroundService
 		AreaEntityResolver resolver = new(
 			context, _areas, document.Global, _areas, HeatingActions.Domain, NullLogger<AreaEntityResolver>.Instance);
 
-		if (_discovery.ScanIfNeeded(opened, _areas, resolver, context).Count > 0)
-			document = _document.Current;
-
-		// Before the merge, which would hand the moved thermostat's old area to whatever is in it now.
+		// Before the merge, which would hand the moved thermostat's old area to whatever is in it now, and before the
+		// scan, which would otherwise add the moved room's new area as a room of its own.
 		if (_movedInHomeAssistant is not null)
 			await _movedInHomeAssistant.FollowAsync(states, _time.GetUtcNow(), token).ConfigureAwait(false);
+
+		_discovery.ScanIfNeeded(opened, _areas, resolver, context, RoomsFromTheAreas.NewOnTheIntegration(_store.Read(), states));
 
 		MergedRooms merged = RoomsFromTheAreas.MergeInto(_store, _document, states, _areas, resolver);
 		document = _document.Current;

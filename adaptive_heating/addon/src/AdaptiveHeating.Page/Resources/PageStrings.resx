@@ -150,7 +150,7 @@
   <data name="NotRunningHelp"><value>Edits here are saved either way, and take effect when it starts.</value></data>
   <data name="WaitingForHomeAssistant"><value>Waiting for Home Assistant</value></data>
   <data name="WaitingLabel"><value>Waiting</value></data>
-  <data name="WaitingHelp"><value>The add-on cannot reach Home Assistant. This page clears by itself once it can.</value></data>
+  <data name="WaitingHelp"><value>The app cannot reach Home Assistant. This page clears by itself once it can.</value></data>
   <data name="HomeAssistantIsStarting"><value>Home Assistant is starting</value></data>
   <data name="StartingHelp"><value>Home Assistant is up and has not finished starting. This page clears by itself once it has.</value></data>
   <data name="FixBeforeSaving"><value>Fix before saving</value></data>

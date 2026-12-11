@@ -34,6 +34,17 @@ internal static class RoomsFromTheAreas
 		return rooms;
 	}
 
+	/// <summary>Areas whose card names a room id no room here holds: a room the integration has just made.</summary>
+	// A moved room keeps its room id, so its new area is never among these.
+	public static IReadOnlyList<string> NewOnTheIntegration(HeatingDocument held, IReadOnlyList<EntityState> states)
+	{
+		ArgumentNullException.ThrowIfNull(held);
+
+		HashSet<string> known = new(held.Rooms.Select(room => room.Id), StringComparer.Ordinal);
+
+		return [.. RoomInEachArea(states).Where(card => !known.Contains(card.Value)).Select(card => card.Key)];
+	}
+
 	/// <summary>One pass's fold of the rooms into the store, against the document as the host holds it.</summary>
 	public static MergedRooms MergeInto(
 		ISettingsStore store,

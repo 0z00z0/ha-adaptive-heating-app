@@ -72,7 +72,12 @@ public static class RoomWrite
 		}
 
 		if (area is null)
+		{
 			document.Areas.RemoveAt(index);
+
+			if (!document.Global.RemovedAreas.Contains(areaId!, StringComparer.Ordinal))
+				document.Global.RemovedAreas.Add(areaId!);
+		}
 		else
 			document.Areas[index] = area;
 	}

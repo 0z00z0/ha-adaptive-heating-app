@@ -87,7 +87,7 @@ public static class ActivityView
 		new(ActivityCategory.ManualChange, "Manual changes",
 			"Somebody or another automation set a thermostat, and what happened when that ran out."),
 		new(ActivityCategory.Declined, "Could not",
-			"Something the add-on could not do — with the reason."),
+			"Something the app could not do — with the reason."),
 		new(ActivityCategory.Mode, "Mode changes", "The house moved to a different mode."),
 		new(ActivityCategory.Background, "Background tasks",
 			"Start-up, saves, learnt numbers and finished warm-ups. Starts hidden — the highest volume, the lowest signal.")

@@ -249,7 +249,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	/// <summary>What the adaptive-heating switch promises.</summary>
 	public string SwitchTitle => IsEnabled
-		? "On — the add-on heats this room by its modes and schedule. Switching it off leaves the thermostat where it is."
+		? "On — the app heats this room by its modes and schedule. Switching it off leaves the thermostat where it is."
 		: "Off — this room is watched, but its thermostat is never changed. Its settings are kept and take effect the moment it is enabled again.";
 
 	/// <summary>The advice raised by switching the room on, until it is put away.</summary>

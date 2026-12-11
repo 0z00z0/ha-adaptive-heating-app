@@ -2,7 +2,7 @@ using Adaptive.Settings;
 
 namespace Adaptive.Engine;
 
-/// <summary>Proposes rooms from the Home Assistant area registry, once, on a house that has none.</summary>
+/// <summary>Sets the rooms up from the Home Assistant area registry on a house that has none, then adds each new one.</summary>
 /// <remarks>The rules live in <see cref="AreaSetupService"/>; the timing and the once-only part live here.</remarks>
 public sealed class AreaDiscoveryScheduler
 {
@@ -13,6 +13,8 @@ public sealed class AreaDiscoveryScheduler
 	// without this a house whose Areas hold no labelled heater would propose nothing once a minute for ever.
 	private int _scannedOnConnection = -1;
 
+	private int _warnedOnConnection = -1;
+
 	public AreaDiscoveryScheduler(HeatingDocumentHost host, ILogger<AreaDiscoveryScheduler> logger)
 	{
 		_host = host ?? throw new ArgumentNullException(nameof(host));
@@ -22,25 +24,44 @@ public sealed class AreaDiscoveryScheduler
 	/// <summary>Lets the next pass scan again on this connection, after the label it scans by was picked.</summary>
 	public void LookAgain() => _scannedOnConnection = -1;
 
-	/// <summary>Scans where the document has no room and has never been scanned, and writes what it proposes.</summary>
-	/// <param name="timesOpened">Which connection this is, so one connection gets one scan.</param>
+	/// <summary>Sets the rooms up on a document that has none, or adds the new ones to one that has, and writes them.</summary>
+	/// <param name="timesOpened">Which connection this is, so one connection gets one first scan.</param>
+	/// <param name="registry">The house's Areas.</param>
+	/// <param name="resolver">What each Area holds.</param>
+	/// <param name="ha">The house's entities, which name the people the first scan seeds.</param>
+	/// <param name="newOnTheIntegration">Areas the integration has a room in that this app holds no room for.</param>
 	/// <returns>The rooms proposed and written, empty where nothing was.</returns>
 	// Never throws: the caller is a hosted service whose death would take the Home Assistant connection with it.
-	/// <param name="ha">The house's entities, which name the people the first scan seeds.</param>
-	public IReadOnlyList<string> ScanIfNeeded(int timesOpened, IAreaRegistry registry, AreaEntityResolver resolver, IHaContext? ha = null)
+	public IReadOnlyList<string> ScanIfNeeded(
+		int timesOpened,
+		IAreaRegistry registry,
+		AreaEntityResolver resolver,
+		IHaContext? ha = null,
+		IReadOnlyCollection<string>? newOnTheIntegration = null)
 	{
 		ArgumentNullException.ThrowIfNull(registry);
 		ArgumentNullException.ThrowIfNull(resolver);
 
-		if (_scannedOnConnection == timesOpened)
-			return [];
-
 		try
 		{
+			HeatingConfig held = _host.Current;
+
+			if (held.Global.AreasAutoDiscovered || held.Areas.Count > 0)
+				return AddNew(timesOpened, registry, resolver, newOnTheIntegration ?? []);
+
+			if (_scannedOnConnection == timesOpened)
+				return [];
+
 			return Scan(timesOpened, registry, resolver, ha);
 		}
 		catch (Exception failure) when (failure is not (OutOfMemoryException or StackOverflowException))
 		{
+			// The pass runs every minute; one warning per connection.
+			if (_warnedOnConnection == timesOpened)
+				return [];
+
+			_warnedOnConnection = timesOpened;
+
 			_logger.LogWarning(
 				failure,
 				"Room discovery failed and was abandoned; the document is unchanged and the rooms are proposed again on the next connection.");
@@ -122,6 +143,56 @@ public sealed class AreaDiscoveryScheduler
 
 		return proposed;
 	}
+
+	// Waits for the integration's own room, so a heater moved to another Area moves its room instead of adding one.
+	private IReadOnlyList<string> AddNew(
+		int timesOpened,
+		IAreaRegistry registry,
+		AreaEntityResolver resolver,
+		IReadOnlyCollection<string> newOnTheIntegration)
+	{
+		if (newOnTheIntegration.Count == 0)
+			return [];
+
+		// Against the held document first, so a pass with nothing new reads no file and writes nothing.
+		if (NotHeld(_host.Current, AreaSetupService.Plan(_host.Current, registry, resolver, []), newOnTheIntegration).Count == 0)
+			return [];
+
+		HeatingConfig config = _host.Store.Load();
+		List<AreaConfig> adding = NotHeld(config, AreaSetupService.Plan(config, registry, resolver, []), newOnTheIntegration);
+
+		if (adding.Count == 0)
+			return [];
+
+		// The plan "set up rooms again" carries out, holding only the new rooms and rebuilding none.
+		AreaSetupService.Apply(config, new SetupPlan(adding, [], []));
+
+		SaveResult saved = _host.Save(config);
+
+		if (!saved.Written)
+		{
+			if (_warnedOnConnection != timesOpened)
+			{
+				_warnedOnConnection = timesOpened;
+				_logger.LogWarning("The {Count} new rooms were not written: {Message}", adding.Count, saved.Message);
+			}
+
+			return [];
+		}
+
+		IReadOnlyList<string> added = [.. adding.Select(area => area.AreaId!)];
+
+		_logger.LogInformation(
+			"Added {Count} new rooms ({Rooms}), switched off.", added.Count, string.Join(", ", added.Select(Described)));
+
+		return added;
+	}
+
+	// A room a person removed stays removed.
+	private static List<AreaConfig> NotHeld(HeatingConfig config, SetupPlan plan, IReadOnlyCollection<string> newOnTheIntegration) =>
+		[.. plan.NewAreas.Where(area =>
+			newOnTheIntegration.Contains(area.AreaId!)
+			&& !config.Global.RemovedAreas.Contains(area.AreaId!, StringComparer.Ordinal))];
 
 	private static string Described(string areaId) =>
 		AreaAutoDiscovery.RoleOf(areaId) is { } role ? $"{areaId} ({role})" : areaId;

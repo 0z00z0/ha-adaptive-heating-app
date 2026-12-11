@@ -101,9 +101,9 @@
 			</ChildContent>
 		</Row>
 		<Row Label="Which switch" Value="@(Model.EffectiveKillSwitchEntity ?? "not connected yet")" IsWide="true">
-			<Help>Which Home Assistant switch pauses everything. Left unset it uses this add-on's own switch.</Help>
+			<Help>Which Home Assistant switch pauses everything. Left unset it uses this app's own switch.</Help>
 			<ChildContent>
-				<EntityPicker Value="@Model.KillSwitchEntity" ValueChanged="@Model.SetKillSwitchEntity" Options="@Model.Switches" NoneLabel="(default — this add-on's own enable switch)" EmptyNote="@Model.EmptyNote("No switches — type an id")" Placeholder="input_boolean.adaptive_heating" />
+				<EntityPicker Value="@Model.KillSwitchEntity" ValueChanged="@Model.SetKillSwitchEntity" Options="@Model.Switches" NoneLabel="(default — this app's own enable switch)" EmptyNote="@Model.EmptyNote("No switches — type an id")" Placeholder="input_boolean.adaptive_heating" />
 			</ChildContent>
 		</Row>
 		@if (!Model.UsesBuiltInKillSwitch)
@@ -127,7 +127,7 @@
 			<ChildContent><Stepper Value="@Model.PassCadenceSeconds" Text="@($"{Model.PassCadenceSeconds} s")" Label="Re-check the rooms every" Step="5" Min="1" ValueChanged="@(value => Model.PassCadenceSeconds = (int)value)" /></ChildContent>
 		</Row>
 		<Row Label="Recognise own changes for" Value="@($"{Model.SelfEchoWindowSeconds} s")" IsEditing="@(_editingRow == "own-changes")" OnToggleEdit="@(() => ToggleRow("own-changes"))">
-			<Help>A thermostat that changes within this many seconds of one of the add-on's own commands is read as its echo, not as somebody at the thermostat. 8 s suits most houses.</Help>
+			<Help>A thermostat that changes within this many seconds of one of the app's own commands is read as its echo, not as somebody at the thermostat. 8 s suits most houses.</Help>
 			<ChildContent><Stepper Value="@Model.SelfEchoWindowSeconds" Text="@($"{Model.SelfEchoWindowSeconds} s")" Label="Recognise own changes for" Step="1" Min="0" ValueChanged="@(value => Model.SelfEchoWindowSeconds = (int)value)" /></ChildContent>
 		</Row>
 		<Row Label="Other automations count as manual changes" Value="@(Model.TreatAutomationsAsManual ? "Yes" : "No")" IsEditing="@(_editingRow == "automations-manual")" OnToggleEdit="@(() => ToggleRow("automations-manual"))">
@@ -144,7 +144,7 @@
 <Fold Id="logging" Title="Logging" Summary="@LoggingSummary" Open="@IsOpen("logging")" OpenChanged="@(open => SetOpen("logging", open))">
 	<div class="rows">
 		<Row Label="Log level" Value="@Model.LogLevelText" IsEditing="@(_editingRow == "log-level")" OnToggleEdit="@(() => ToggleRow("log-level"))">
-			<Help>Takes effect while the add-on runs, without a restart.</Help>
+			<Help>Takes effect while the app runs, without a restart.</Help>
 			<ChildContent>
 				<select class="cell" disabled="@(!Model.CanSetLogLevel)" aria-label="Log level" @bind:get="Model.LogLevelValue" @bind:set="SetLogLevel">
 					<option value="">As the host sets it</option>
@@ -305,7 +305,7 @@
 
 	private string MasterSummary => Model.MasterSwitch is { IsAvailable: true } master
 		? (master.AdaptiveLightingOn ? "on" : "off")
-		: Model.UsesBuiltInKillSwitch ? "this add-on's own switch" : Model.KillSwitchEntity ?? "not connected yet";
+		: Model.UsesBuiltInKillSwitch ? "this app's own switch" : Model.KillSwitchEntity ?? "not connected yet";
 
 	private string MasterValue => Model.MasterSwitch is { IsAvailable: true } master
 		? (master.AdaptiveLightingOn ? "On" : "Off")

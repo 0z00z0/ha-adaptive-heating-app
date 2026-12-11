@@ -196,7 +196,7 @@ public static class RoomFacts
 		facts.Add(card.TargetSetAt is { } changed
 			? ChangedBy(verdict, changed) is { } by
 				? new RoomFact("Last changed", Stamp(changed, now), $"The temperature was last set at {Clock(changed)}.", by)
-				: new RoomFact("Last changed", Stamp(changed, now), $"The temperature was last set at {Clock(changed)}, by something the add-on could not name.")
+				: new RoomFact("Last changed", Stamp(changed, now), $"The temperature was last set at {Clock(changed)}, by something the app could not name.")
 			: new RoomFact("Last changed", "not yet", "Nothing has set this room's temperature since it was set up."));
 
 		facts.Add(new RoomFact(

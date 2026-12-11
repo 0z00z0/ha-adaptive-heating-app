@@ -125,8 +125,11 @@ public class GlobalConfig
 	public List<string> EmbedFrom { get; set; } = [];
 
 	/// <summary>Whether the rooms have ever been proposed from the area registry.</summary>
-	// Once set, never scanned again: a household that removes every room must find them still gone next start.
+	// Once set, the first setup never runs again; later passes only add new rooms.
 	public bool AreasAutoDiscovered { get; set; }
+
+	/// <summary>Area ids of rooms a person removed, which are never added again by themselves.</summary>
+	public List<string> RemovedAreas { get; set; } = [];
 
 	public int AwayDebounceMinutes { get; set; } = 5;
 
