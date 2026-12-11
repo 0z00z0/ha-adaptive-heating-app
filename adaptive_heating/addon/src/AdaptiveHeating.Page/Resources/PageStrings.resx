@@ -74,6 +74,7 @@
   <data name="Brand"><value>Adaptive Heating</value></data>
   <data name="NotFound"><value>Not found</value></data>
   <data name="NotFoundBody"><value>There is no page at this address.</value></data>
+  <data name="RoomCardMissing"><value>Room not found</value></data>
 
   <data name="Theme"><value>Theme</value></data>
   <data name="ThemeFollowsDevice"><value>Follow the device</value></data>

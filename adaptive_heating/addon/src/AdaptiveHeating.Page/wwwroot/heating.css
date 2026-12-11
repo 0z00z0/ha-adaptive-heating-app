@@ -228,3 +228,11 @@
 .rt-x { position: relative; display: block; height: 13px; margin: 3px 0 0 38px; }
 .rt-x span { position: absolute; top: 0; transform: translateX(-50%); font-size: 10.5px; line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* ==== end Room tile graph ==== */
+
+/* ==== Dashboard card ==== */
+/* The page is as tall as the tile, which the card sizes its frame to; Home Assistant's card draws the edge. */
+html:has(.room-card), html:has(.room-card) body { min-height: 0; background: transparent; }
+.app.room-card { min-height: 0; background: transparent; }
+.room-card .tile { border-radius: 0; box-shadow: none; }
+.room-card-missing { margin: 0; padding: 16px; color: var(--ink-2); }
+/* ==== end Dashboard card ==== */

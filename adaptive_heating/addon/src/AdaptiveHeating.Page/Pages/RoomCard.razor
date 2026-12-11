@@ -1,0 +1,51 @@
+@page "/room/{AreaId}/card"
+@layout CardLayout
+@implements IDisposable
+@using AdaptiveLighting.Web.Components
+@inject AreaSnapshotCache Cache
+@inject IActivityRecord Log
+@inject HeatingDocumentHost Engine
+@inject ModeService Service
+@inject HaCatalog Catalog
+@inject TheHouseholdClock Household
+@inject ILogger<RoomCard> Logger
+@inject ISettingsStore Store
+@inject ITemperatureHistory History
+@inject IStringLocalizer<AdaptiveHeating.Page.Resources.PageStrings> Words
+
+@* The dashboard's own tile for one room, for Home Assistant's dashboard card. The dashboard's model feeds it. *@
+
+<PageTitle>@Words["PageTitle"]</PageTitle>
+
+<TickRegion Clock="@_model">
+	@if (_model.Rooms.FirstOrDefault(room => string.Equals(room.AreaId, AreaId, StringComparison.Ordinal)) is { } tile)
+	{
+		<RoomTileView Room="tile" />
+	}
+	else
+	{
+		<p class="room-card-missing">@Words["RoomCardMissing"]</p>
+	}
+</TickRegion>
+
+@code {
+	[Parameter]
+	public string AreaId { get; set; } = "";
+
+	private DashboardPageModel _model = default!;
+
+	/// <inheritdoc/>
+	protected override void OnInitialized()
+	{
+		_model = new DashboardPageModel(Cache, Log, Engine, Service, Catalog, Household.Zone, Logger, work => InvokeAsync(work), Store, History);
+		_model.Changed += StateHasChanged;
+		_model.Start();
+	}
+
+	/// <inheritdoc/>
+	public void Dispose()
+	{
+		_model.Changed -= StateHasChanged;
+		_model.Dispose();
+	}
+}

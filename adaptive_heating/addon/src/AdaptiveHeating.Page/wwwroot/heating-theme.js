@@ -58,12 +58,15 @@
 	/* Follow the device only while nothing is stored: a chosen theme never moves under a person who did not
 	   ask it to, but "Follow the device" itself has to keep following after the system flips mid-session. */
 	function onDeviceChange() {
-		if (!read()) {
+		if (!read() && !handed) {
 			paint(null);
 		}
 	}
 
-	paint(read());
+	/* The dashboard card hands over Home Assistant's own light or dark, and nothing is stored. */
+	var handed = /[?&]theme=(light|dark)(&|$)/.exec(window.location.search);
+
+	paint(handed ? (handed[1] === 'light' ? lightDefault : darkDefault) : read());
 
 	if (media) {
 		if (media.addEventListener) {
