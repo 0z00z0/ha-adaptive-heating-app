@@ -306,6 +306,8 @@ body { color: var(--ink); font-family: var(--font-body); font-size: var(--t-md);
 .lc-pairs { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The way into adaptive lighting stands beside the light pair, so it takes the pill's shape and height. */
 .lc-pairs .btn { min-height: 44px; padding: 6px 16px; border-radius: var(--r-pill); }
+/* The status lines take a row of their own under the switch. */
+.lc-pairs .lede { flex-basis: 100%; color: var(--lit-ink-2); }
 
 .d2-now { display: flex; flex-direction: column; gap: 16px; }
 

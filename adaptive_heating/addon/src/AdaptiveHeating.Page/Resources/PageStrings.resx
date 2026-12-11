@@ -92,6 +92,7 @@
   <data name="ThemePaper"><value>Paper</value></data>
   <data name="ThemeFern"><value>Fern</value></data>
 
+  <data name="RoomsTitle"><value>Rooms</value></data>
   <data name="HouseTitle"><value>House</value></data>
   <data name="ScheduleTitle"><value>Schedule</value></data>
   <data name="CalendarsTitle"><value>Calendars</value></data>
@@ -156,6 +157,7 @@
   <data name="StartingHelp"><value>Home Assistant is up and has not finished starting. This page clears by itself once it has.</value></data>
   <data name="FixBeforeSaving"><value>Fix before saving</value></data>
   <data name="SkippedRooms"><value>Skipped rooms</value></data>
+  <data name="OpenRoom"><value>Open room</value></data>
   <data name="SkippedRoomsHelp"><value>Everything else still works, and can still be saved.</value></data>
   <data name="WorthKnowing"><value>Worth knowing</value></data>
   <data name="WorthKnowingHelp"><value>None of these stops anything.</value></data>

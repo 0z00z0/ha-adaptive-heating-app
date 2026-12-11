@@ -1,0 +1,19 @@
+@namespace Adaptive.UI
+@* The one rendering of SetupAgainEffects, used by the confirmation and by every (i) about setting up again. *@
+
+<span class="setup-effects">
+	<span class="setup-effects-head">Reset</span>
+	<ul>
+		@foreach (SetupAgainEffect effect in SetupAgainEffects.Reset)
+		{
+			<li>@effect.Label</li>
+		}
+	</ul>
+	<span class="setup-effects-head">Not changed</span>
+	<ul>
+		@foreach (SetupAgainEffect effect in SetupAgainEffects.Unchanged)
+		{
+			<li>@effect.Label</li>
+		}
+	</ul>
+</span>

@@ -226,17 +226,24 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	public string? NextLine => Card is { } card ? RoomFacts.NextLine(card, Verdict, Now, NameOf) : null;
 
-	public string? NotResponding => Card is { } card ? RoomFacts.NotResponding(card) : null;
+	/// <summary>Whether the headline and next line are shown under the switch.</summary>
+	public bool ShowsStatus => Card is { } card && RoomFacts.HasNews(card, Verdict, Now);
+
+	/// <summary>Why this switched-on room is not running, or <c>null</c> while it runs or is switched off.</summary>
+	public string? RoomFailure { get; private set; }
+
+	public string? NotResponding => IsEnabled && Card is { } card ? RoomFacts.NotResponding(card) : null;
 
 	public string? Fault => Card is { } card ? RoomFacts.Fault(card) : null;
 
-	public IReadOnlyList<SensorWarning> SensorWarnings => Card is { } card ? RoomFacts.SensorWarnings(card, NameOf) : [];
+	// A room switched off may be off because its sensors are gone, so it warns about none.
+	public IReadOnlyList<SensorWarning> SensorWarnings => IsEnabled && Card is { } card ? RoomFacts.SensorWarnings(card, NameOf) : [];
 
 	/// <summary>The temperature sensors with a low battery, read live off each sensor's own device.</summary>
 	public IReadOnlyList<SensorBattery> LowBatteryReadings { get; private set; } = [];
 
 	/// <summary>One sentence per temperature sensor with a low battery.</summary>
-	public IReadOnlyList<string> LowBatteries => RoomFacts.LowBatteries(LowBatteryReadings, NameOf);
+	public IReadOnlyList<string> LowBatteries => IsEnabled ? RoomFacts.LowBatteries(LowBatteryReadings, NameOf) : [];
 
 	/// <summary>The facts table beside the header.</summary>
 	public IReadOnlyList<RoomFact> Facts =>
@@ -317,8 +324,14 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	public AreaError? AreaError =>
 		Validation is { } validation && Area is { } room
 			? validation.AreaErrors.FirstOrDefault(error =>
-				string.Equals(error.AreaName, room.DisplayName, StringComparison.OrdinalIgnoreCase))
+				string.Equals(error.AreaId, room.AreaId, StringComparison.Ordinal))
 			: null;
+
+	/// <summary>The validator's warnings about this room, which still runs.</summary>
+	public IReadOnlyList<AreaWarning> AreaWarnings =>
+		Validation is { } validation && Area is { } room
+			? [.. validation.AreaWarnings.Where(warning => string.Equals(warning.AreaId, room.AreaId, StringComparison.Ordinal))]
+			: [];
 
 	/// <summary>Records that the document has moved ahead of the file, and starts the timer that catches it up.</summary>
 	public Task MarkDirty()
@@ -855,7 +868,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 		Commit();
 
 		if (Failure is null)
-			Navigated?.Invoke("settings?section=house");
+			Navigated?.Invoke("settings?section=rooms");
 		else
 		{
 			_removed = false;
@@ -1017,7 +1030,10 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 		EntityState? reason = _catalog.StateOf(_reasonSensor);
 
 		Card = RoomCard.From(thermostat, reason, Now);
-		_still = $"{thermostat?.LastUpdated:O}|{reason?.State}|{Verdict}";
+		RoomFailure = IsEnabled && _engine.RoomRunOf(Area.AreaId) is { Run: RoomRun.Failed } failed
+			? failed.Reason ?? "It could not be set up."
+			: null;
+		_still = $"{thermostat?.LastUpdated:O}|{reason?.State}|{Verdict}|{RoomFailure}";
 
 		// The select is read only when it is allowed to decide. Under the default authority InForceNow discards
 		// the value, so an unguarded read on the one-second ticker is a Home Assistant lookup per second, thrown away.

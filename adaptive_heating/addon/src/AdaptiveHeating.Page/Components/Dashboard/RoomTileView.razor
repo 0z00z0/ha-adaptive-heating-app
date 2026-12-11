@@ -1,6 +1,13 @@
 @* One room's tile, as the dashboard's grid and the dashboard card both draw it. *@
 
-@if (Room.Target is { } target)
+@if (Room.Failure is not null)
+{
+	<a class="tile dark" href="@HouseView.RoomHref(Room.AreaId)">
+		<b>@Room.Name</b>
+		<span class="pct"><Bang Kind="bad" Title="Failed" />failed</span>
+	</a>
+}
+else if (Room.Target is { } target)
 {
 	<a class="tile lit lamp-glow" href="@HouseView.RoomHref(Room.AreaId)" style="@Paint(target)">
 		<b>@Room.Name</b>

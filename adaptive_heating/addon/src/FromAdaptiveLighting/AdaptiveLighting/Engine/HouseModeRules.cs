@@ -499,6 +499,14 @@ internal sealed class HouseModeRules : IDisposable
 		if (_areaMotionSensors.Count == 0)
 			return;
 
+		// Every sensor unavailable, after a power cut say, is nothing watching either: the spell starts when one answers.
+		if (!_areaMotionSensors.Any(sensor => _ha.GetState(sensor).AsUsableState() is not null))
+		{
+			lock (_gate)
+				_lastMotionAt = now;
+			return;
+		}
+
 		// Motion in progress keeps the clock at now and re-arms, so "no motion for X" counts only quiet time.
 		if (AnyMotionOn())
 		{

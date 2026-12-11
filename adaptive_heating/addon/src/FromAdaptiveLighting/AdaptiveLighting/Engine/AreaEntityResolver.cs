@@ -424,7 +424,18 @@ public sealed class AreaEntityResolver
 		if (areaId is null)
 			return [];
 
-		return [.. MotionCandidates(areaId).Where(IsLive)];
+		return [.. MotionCandidates(areaId).Where(HasState)];
+	}
+
+	// A disabled registry row has no state. Unavailable stays: the house mode is built once per save or connection,
+	// so dropping a sensor offline then leaves it unwatched until the next one.
+	private bool HasState(string entityId)
+	{
+		if (_ha.GetState(entityId) is not null)
+			return true;
+
+		_logger.LogDebug("Ignoring {EntityId}: a registry entry with no state is not a device.", entityId);
+		return false;
 	}
 
 	// Everything discovery would take as a motion source, before the live check.

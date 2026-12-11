@@ -101,17 +101,33 @@ else if (ReadsTheDocument)
 						<span class="info-para">@Words["SkippedRoomsHelp"]</span>
 						@foreach (AreaError areaError in validation.AreaErrors)
 						{
-							<span class="info-para"><strong>@areaError.AreaName</strong>: @ValidationWording.Plain(areaError.Message)</span>
+							<span class="info-para">
+								<strong>@areaError.AreaName</strong>: @ValidationWording.Plain(areaError.Message)
+								@if (HouseView.RoomHref(areaError.AreaId) is { } href)
+								{
+									<a href="@href">@Words["OpenRoom"]</a>
+								}
+							</span>
 						}
 					</Info>
 				</span>
 			}
-			@if (validation.Warnings.Count > 0)
+			@if (validation.WarningCount > 0)
 			{
 				<span class="info-line">
-					<strong>@ValidationHeadline.Warnings(validation.Warnings.Count)</strong>
+					<strong>@ValidationHeadline.Warnings(validation.WarningCount)</strong>
 					<Info Label="@WorthKnowingLabel" Severity="InfoSeverity.Warn">
 						<span class="info-para">@Words["WorthKnowingHelp"]</span>
+						@foreach (AreaWarning areaWarning in validation.AreaWarnings)
+						{
+							<span class="info-para">
+								<strong>@areaWarning.AreaName</strong>: @ValidationWording.Plain(areaWarning.Message)
+								@if (HouseView.RoomHref(areaWarning.AreaId) is { } href)
+								{
+									<a href="@href">@Words["OpenRoom"]</a>
+								}
+							</span>
+						}
 						@foreach (string warning in validation.Warnings)
 						{
 							<span class="info-para">@ValidationWording.Plain(warning)</span>
@@ -132,6 +148,8 @@ else if (ReadsTheDocument)
 }
 
 <nav class="subnav" aria-label="@NavLabel">
+	<a href="settings?section=rooms" class="@Cur(SettingsSection.Rooms)"
+	   @onclick="() => Model.Show(SettingsSection.Rooms)" @onclick:preventDefault="true">@Words["RoomsTitle"]</a>
 	<a href="settings?section=house" class="@Cur(SettingsSection.House)"
 	   @onclick="() => Model.Show(SettingsSection.House)" @onclick:preventDefault="true">@Words["HouseTitle"]</a>
 	<a href="settings?section=schedule" class="@Cur(SettingsSection.Schedule)"
@@ -150,7 +168,11 @@ else
 {
 	@* Lighting's tab over lighting's page model, which writes the document through its host. The save bar is
 	   lighting's settings page's, since that page and not the tab carries it. *@
-	@if (Model.IsActive(SettingsSection.House))
+	@if (Model.IsActive(SettingsSection.Rooms))
+	{
+		<Adaptive.UI.RoomsTab Model="@HouseModes" />
+	}
+	else if (Model.IsActive(SettingsSection.House))
 	{
 		<Adaptive.UI.HouseOverview Model="@HouseModes" />
 	}

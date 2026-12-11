@@ -41,8 +41,32 @@ internal sealed class RoomsThatCannotBeSetUp
 		ArgumentNullException.ThrowIfNull(held);
 		ArgumentNullException.ThrowIfNull(resolver);
 
-		List<AreaSetupFault> faults = [];
+		return
+		[
+			.. Failing(document, resolver).Select(failing => new AreaSetupFault(
+				failing.Area.AreaId is { Length: > 0 } areaId ? held.RoomIn(areaId)?.Id ?? areaId : failing.Area.DisplayName,
+				failing.Area.DisplayName,
+				failing.Problem))
+		];
+	}
 
+	/// <summary>The same rooms by area id, for the dashboard and the room page to show as failed.</summary>
+	public static IReadOnlyDictionary<string, string> FailedAreas(HeatingConfig document, AreaEntityResolver resolver)
+	{
+		ArgumentNullException.ThrowIfNull(document);
+		ArgumentNullException.ThrowIfNull(resolver);
+
+		Dictionary<string, string> failed = new(StringComparer.Ordinal);
+
+		foreach ((AreaConfig area, string problem) in Failing(document, resolver))
+			if (area.AreaId is { Length: > 0 } areaId)
+				failed[areaId] = problem;
+
+		return failed;
+	}
+
+	private static IEnumerable<(AreaConfig Area, string Problem)> Failing(HeatingConfig document, AreaEntityResolver resolver)
+	{
 		foreach (AreaConfig area in document.Areas)
 		{
 			if (resolver.TryResolve(area, document.Defaults, out _, out string? error))
@@ -52,13 +76,8 @@ internal sealed class RoomsThatCannotBeSetUp
 			if (resolver.IsExcludedArea(area.AreaId) || !area.Effective(document.Defaults).Enabled)
 				continue;
 
-			faults.Add(new AreaSetupFault(
-				area.AreaId is { Length: > 0 } areaId ? held.RoomIn(areaId)?.Id ?? areaId : area.DisplayName,
-				area.DisplayName,
-				error ?? "It could not be set up."));
+			yield return (area, error ?? "It could not be set up.");
 		}
-
-		return faults;
 	}
 
 	/// <summary>Raises one card naming every standing fault, the first time each is seen.</summary>

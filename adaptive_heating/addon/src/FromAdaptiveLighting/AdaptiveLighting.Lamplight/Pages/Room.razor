@@ -44,7 +44,7 @@ else if (_model.Area is null)
 			<strong>No room @AreaId</strong>
 			<Info Label="No such room">The room may have been removed, or its Home Assistant area may have been changed.</Info>
 		</span>
-		<p><a href="">Dashboard</a><AdminOnly> &middot; <a href="settings?section=areas">Every room</a></AdminOnly></p>
+		<p><a href="">Dashboard</a><AdminOnly> &middot; <a href="settings?section=rooms">Every room</a></AdminOnly></p>
 	</div>
 }
 else
@@ -52,6 +52,16 @@ else
 	<a class="back" href="">&lsaquo; Dashboard</a>
 
 	<RoomHero Model="@_model" />
+
+	@if (_model.RoomFailure is { } broken)
+	{
+		<div class="notice bad">
+			<span class="info-line">
+				<strong>This room failed</strong>
+				<Info Label="Failed" Severity="InfoSeverity.Bad">@broken</Info>
+			</span>
+		</div>
+	}
 
 	<SlowRoomNotice Model="@_model" />
 

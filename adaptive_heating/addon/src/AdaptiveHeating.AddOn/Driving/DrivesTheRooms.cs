@@ -221,19 +221,30 @@ internal sealed class DrivesTheRooms
 				continue;
 			}
 
-			if ((boundary || cardBoostEnded) && thermostat.TakesAPreset)
-				sent += await WriteThePresetAsync(room, house.ActiveKind, token).ConfigureAwait(false);
+			// One room that throws costs that room this pass; the room is kept as it was, and the rest are driven.
+			try
+			{
+				if ((boundary || cardBoostEnded) && thermostat.TakesAPreset)
+					sent += await WriteThePresetAsync(room, house.ActiveKind, token).ConfigureAwait(false);
 
-			driven++;
-			RoomOutcome outcome = await DriveAsync(
-					room, thermostat, gate is HouseGate.EntityOn ? HeatingMode.Away : roomMode, applied, since, now, outdoor, arrival, told,
-					new Tonight(area, area?.Effective(config.Defaults) ?? config.Defaults, document, gate is HouseGate.EntityOn), token)
-				.ConfigureAwait(false);
-			verdicts[room.Id] = VerdictOf(room, applied, house, driving) with { BoostUntil = boostUntil };
-			rooms.Add(outcome.Room);
-			Publish(room, thermostat, gate, applied, house, roomMode, document.PeriodInForce, document.PeriodKeyInForce, byId, now);
-			moved |= outcome.Moved;
-			sent += outcome.Sent;
+				driven++;
+				RoomOutcome outcome = await DriveAsync(
+						room, thermostat, gate is HouseGate.EntityOn ? HeatingMode.Away : roomMode, applied, since, now, outdoor, arrival, told,
+						new Tonight(area, area?.Effective(config.Defaults) ?? config.Defaults, document, gate is HouseGate.EntityOn), token)
+					.ConfigureAwait(false);
+				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with { BoostUntil = boostUntil };
+				rooms.Add(outcome.Room);
+				Publish(room, thermostat, gate, applied, house, roomMode, document.PeriodInForce, document.PeriodKeyInForce, byId, now);
+				moved |= outcome.Moved;
+				sent += outcome.Sent;
+			}
+			catch (Exception exception) when (exception is not (OperationCanceledException or OutOfMemoryException or StackOverflowException))
+			{
+				_logger.LogError(exception, "Room {Room} threw on this pass; it is tried again on the next.", room.Name);
+
+				if (!rooms.Any(kept => string.Equals(kept.Id, room.Id, StringComparison.Ordinal)))
+					rooms.Add(room);
+			}
 		}
 
 		if (moved)

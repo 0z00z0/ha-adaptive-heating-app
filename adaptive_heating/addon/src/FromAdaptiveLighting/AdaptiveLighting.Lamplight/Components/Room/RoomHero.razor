@@ -2,8 +2,9 @@
 @using AdaptiveLighting.Lamplight.Components.Kit
 @using AdaptiveLighting.Web.Components
 
-@* The room page's head: the room card and the "right now" card, then the headline as prose. The card glows in
-   the colour of the room's own reading, from the temperature scale the rest of the page paints with. *@
+@* The room page's head: the room card, with the headline under its switch while something is happening, and
+   the "right now" card. The card glows in the colour of the room's own reading, from the temperature scale the
+   rest of the page paints with. *@
 
 <TickRegion Clock="@Model">
 	<div class="d2-hero">
@@ -19,6 +20,16 @@
 				  OnSelect="OnEnableSelect">
 				<Help>@Model.SwitchTitle</Help>
 			</Pair>
+
+			@if (Model.ShowsStatus)
+			{
+				<p class="lede">@Model.Headline <span class="since">@Model.Since</span></p>
+
+				@if (Model.NextLine is { Length: > 0 } next)
+				{
+					<p class="lede">@next</p>
+				}
+			}
 		</LampCard>
 
 		<NowCard Warnings="@Warnings" Facts="@Facts" />
@@ -37,16 +48,6 @@
 		</div>
 	}
 
-	@if (Model.HasReport)
-	{
-		<p class="lede">@Model.Headline <span class="since">@Model.Since</span></p>
-
-		@if (Model.NextLine is { Length: > 0 } next)
-		{
-			<p class="lede">@next</p>
-		}
-	}
-
 	@if (Model.SwitchOnNote is { } note)
 	{
 		<SwitchOnNoteView Note="@note" AdviceHref="@($"room/{Model.RequestedAreaId}#sensors")" Dismissed="@Model.DismissSwitchOnNote" />
@@ -63,13 +64,11 @@
 		? $"--lampc: {AdaptiveHeating.Page.Presentation.TemperatureColour.Css(reading)}; --lvl: 1"
 		: null;
 
-	// The room's reading where there is one, and what it holds beside it.
+	// The room's reading where there is one, and what it holds beside it. No on or off word: the facts say it.
 	private string Big => Model.Card?.Temperature is { } reading ? Celsius(reading) : Model.HasReport ? "no reading" : "—";
 
 	private string BigSub => Model.Card switch
 	{
-		{ NoReadingAtAll: true, Switched: "on" } => "on",
-		{ NoReadingAtAll: true } => "off",
 		{ Target: { } target } => $"holding {Celsius(target)}",
 		_ => ""
 	};

@@ -207,9 +207,22 @@ public sealed class ModeMonitor : IDisposable
 
 		_subscriptions.Add(_scheduler.SchedulePeriodic(
 			TimeSpan.FromSeconds(_global.PassCadenceSeconds),
-			OnTick));
+			TickGuarded));
 
 		_boundary.Arm();
+	}
+
+	// NetDaemon's scheduler never runs a periodic job again once it has thrown, so one bad tick would stop the house's.
+	private void TickGuarded()
+	{
+		try
+		{
+			OnTick();
+		}
+		catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
+		{
+			_logger.LogError(exception, "The house-mode check threw; it runs again at the next tick.");
+		}
 	}
 
 	/// <summary>The period select moved, so the period may have changed without the clock crossing anything.</summary>

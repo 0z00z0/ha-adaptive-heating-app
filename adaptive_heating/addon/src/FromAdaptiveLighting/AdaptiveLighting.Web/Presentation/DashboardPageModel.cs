@@ -8,7 +8,7 @@ using AdaptiveLighting.Web.Services;
 namespace AdaptiveLighting.Web.Presentation;
 
 /// <summary>A room as the grid draws it; Target is null before it has reported one, Rate null unless it is heating up.</summary>
-public sealed record RoomTile(string Name, string? AreaId, double? Target, bool IsHandHeld, double? Measured = null, double? Rate = null, RoomGraph? Graph = null);
+public sealed record RoomTile(string Name, string? AreaId, double? Target, bool IsHandHeld, double? Measured = null, double? Rate = null, RoomGraph? Graph = null, string? Failure = null);
 
 /// <summary>Everything the dashboard holds, decides and says; it never writes the document.</summary>
 public sealed class DashboardPageModel : IPageClock, IDisposable
@@ -156,6 +156,12 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 
 	public string? EngineFault => _engine.Fault;
 
+	/// <summary>The switched-on rooms that should be running and are not, each with its reason.</summary>
+	public IReadOnlyList<RoomTile> FailedRooms { get; private set; } = [];
+
+	private string? FailureOf(string? areaId) =>
+		_engine.RoomRunOf(areaId) is { Run: RoomRun.Failed } failed ? failed.Reason ?? "It could not be set up." : null;
+
 	/// <summary>Whether any room has reported at all.</summary>
 	public bool HasData => _cache.HasData;
 
@@ -282,7 +288,9 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 				.Select(room => _cache.Find(room.AreaId, room.Name) is { } snapshot
 					? TileOf(room, snapshot, held, sun)
 					: new RoomTile(room.Name, room.AreaId, null, false))
+				.Select(tile => tile with { Failure = FailureOf(tile.AreaId) })
 		];
+		FailedRooms = [.. _roomTiles.Where(tile => tile.Failure is not null)];
 		Window = BoardWindow.Around(Now, BoardView.LookBack, BoardView.LookAhead);
 		Ticks = Window.Ticks;
 		NowPercent = Math.Clamp(Window.PercentAt(Now), 0, 100);

@@ -96,6 +96,13 @@
 .setup-losses, .setup-not-qualifying { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
 .setup-losses li, .setup-not-qualifying li { margin-bottom: 0.3rem; }
 .setup-losses .hint { display: block; }
+/* Only the confirmation is modal; the pick step stays inline. */
+.setup-dialog-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.45); }
+.setup-dialog { position: fixed; z-index: 61; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(32rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); overflow-y: auto; margin: 0; border-left: 3px solid var(--accent); box-shadow: var(--shadow-pop); }
+.setup-dialog:focus { outline: none; }
+.setup-effects { display: block; }
+.setup-effects-head { display: block; font-weight: var(--w-semi); margin-top: 0.4rem; }
+.setup-effects ul { margin: 0.15rem 0 0.4rem; padding-left: 1.2rem; }
 .area-slug { padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--inset); font-family: var(--font-num); font-size: 0.75rem; color: var(--ink-3); }
 .group-fold { padding: 0; margin-bottom: 10px; }
 .group-summary { display: flex; align-items: center; gap: 0.35rem 0.75rem; flex-wrap: wrap; padding: 0.6rem 0; cursor: pointer; list-style: none; }

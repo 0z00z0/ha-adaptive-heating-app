@@ -129,6 +129,94 @@ public sealed class TheHouseModeWatchesEveryRoomsMotionTests
 		Assert.DoesNotContain(house.Calls, call => call.Service == "select_option");
 	}
 
+	[Fact]
+	public void A_sensor_unavailable_when_the_house_mode_starts_is_still_watched()
+	{
+		(AHouseUnderTest house, HistoricalScheduler scheduler, TheHouseMode mode) = Started(
+			"Midlertidig borte",
+			"unavailable",
+			new HouseModeOptionConfig
+			{
+				Value = "Midlertidig borte",
+				Kind = ModeKind.TemporarilyAway,
+				ResetOnPresence = true,
+				ResetPresenceGraceMinutes = 0
+			});
+
+		using (mode)
+		{
+			house.Reports(MotionSensor("on"));
+			scheduler.AdvanceBy(TimeSpan.FromSeconds(5));
+
+			ModelCall written = Assert.Single(house.Calls, call => call.Service == "select_option");
+			Assert.Contains("Tilstede", JsonSerializer.Serialize(written.Data), StringComparison.Ordinal);
+		}
+	}
+
+	[Fact]
+	public void Every_sensor_unavailable_counts_no_quiet_time()
+	{
+		(AHouseUnderTest house, HistoricalScheduler scheduler, TheHouseMode mode) = Started(
+			"Tilstede",
+			"unavailable",
+			new HouseModeOptionConfig
+			{
+				Value = "Midlertidig borte",
+				Kind = ModeKind.TemporarilyAway,
+				ActivateAfterNoMotionMinutes = 60
+			});
+
+		using (mode)
+		{
+			scheduler.AdvanceBy(TimeSpan.FromMinutes(61));
+
+			Assert.DoesNotContain(house.Calls, call => call.Service == "select_option");
+		}
+	}
+
+	private static (AHouseUnderTest House, HistoricalScheduler Scheduler, TheHouseMode Mode) Started(
+		string selected,
+		string motion,
+		HouseModeOptionConfig rule)
+	{
+		ARecordedHouse recorded = new(
+			[ARecordedHouse.Area("stue")],
+			[
+				ARecordedHouse.Heater("switch.stue", "stue"),
+				new RecordedEntity(Motion, "stue", [], ARecordedHouse.Theirs) { DeviceClass = "motion" }
+			]);
+
+		AHouseUnderTest house = (AHouseUnderTest)recorded.Context;
+		house.Holds(SelectorOn(selected), MotionSensor(motion));
+
+		HeatingConfig document = ARecordedHouse.Document();
+		document.Areas.Add(new AreaConfig { AreaId = "stue" });
+		document.Global.HouseMode = new HouseModeConfig
+		{
+			Entity = Selector,
+			Options = [new HouseModeOptionConfig { Value = "Tilstede", Kind = ModeKind.Normal }, rule]
+		};
+
+		HistoricalScheduler scheduler = new(DateTimeOffset.UtcNow);
+
+		TheHouseMode mode = new(
+			() => house,
+			recorded,
+			recorded,
+			() => document,
+			scheduler,
+			defaultGate: null,
+			NullLoggerFactory.Instance,
+			() => new SunTimes(null, null),
+			lastPeriod: null,
+			TimeZoneInfo.Utc);
+
+		mode.Now();
+		house.Calls.Clear();
+
+		return (house, scheduler, mode);
+	}
+
 	private static EntityState SelectorOn(string option) =>
 		CoreUnderTest.State(Selector, option, """{ "options": ["Tilstede", "Borte", "Midlertidig borte"] }""");
 

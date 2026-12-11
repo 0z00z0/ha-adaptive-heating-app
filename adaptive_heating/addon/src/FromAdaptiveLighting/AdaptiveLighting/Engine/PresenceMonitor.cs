@@ -70,7 +70,7 @@ public sealed class PresenceMonitor : IDisposable
 
 		lock (_gate)
 		{
-			_isAnyoneHome = _personEntityIds.Any(IsHome);
+			_isAnyoneHome = AnyoneHome();
 
 			// The opening publication tells every area the house is away, so an empty start counts as announced.
 			// Left false, the first arrival is swallowed as a return inside a debounce that never ran, and an
@@ -95,12 +95,29 @@ public sealed class PresenceMonitor : IDisposable
 		return _ha.EntityIdsInDomain(PersonDomain);
 	}
 
-	private bool IsHome(string entityId) => _ha.StateIs(entityId, HomeState);
+	// A person Home Assistant does not know is no evidence of leaving; with nobody known the house counts as home.
+	private bool AnyoneHome()
+	{
+		bool anyKnown = false;
+
+		foreach (string entityId in _personEntityIds)
+		{
+			if (_ha.GetState(entityId) is not { } state)
+				continue;
+
+			if (state.StateIs(HomeState))
+				return true;
+
+			anyKnown = true;
+		}
+
+		return !anyKnown;
+	}
 
 	// Both of these decide under _gate and publish outside it. Subscribers run arbitrary code.
 	private void Reevaluate()
 	{
-		bool anyoneHome = _personEntityIds.Any(IsHome);
+		bool anyoneHome = AnyoneHome();
 		bool announceArrival = false;
 
 		lock (_gate)

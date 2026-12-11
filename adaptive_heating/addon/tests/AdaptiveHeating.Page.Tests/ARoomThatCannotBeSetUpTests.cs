@@ -46,6 +46,22 @@ public sealed class ARoomThatCannotBeSetUpTests
 	}
 
 	[Fact]
+	public void A_switched_on_room_that_cannot_be_set_up_reads_as_failed_and_a_switched_off_one_does_not()
+	{
+		HeatingDocumentHost host = AHostedDocument.Runnable().Host;
+
+		host.FoundFailedRooms(RoomsThatCannotBeSetUp.FailedAreas(Document(loftEnabled: true), House.Resolver()));
+
+		Assert.Equal(RoomRun.Failed, host.RoomRunOf("loft").Run);
+		Assert.NotNull(host.RoomRunOf("loft").Reason);
+		Assert.Equal(RoomRun.Running, host.RoomRunOf("stue").Run);
+
+		host.FoundFailedRooms(RoomsThatCannotBeSetUp.FailedAreas(Document(loftEnabled: false), House.Resolver()));
+
+		Assert.Equal(RoomRun.Running, host.RoomRunOf("loft").Run);
+	}
+
+	[Fact]
 	public void A_fault_is_kept_under_the_room_id_and_under_the_area_where_the_room_has_none()
 	{
 		HeatingDocument held = new(

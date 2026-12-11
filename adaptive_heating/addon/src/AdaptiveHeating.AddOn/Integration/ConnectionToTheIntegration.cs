@@ -112,9 +112,21 @@ internal sealed class ConnectionToTheIntegration : BackgroundService
 					break;
 				}
 
-				_clock.Check();
+				// One pass that throws costs that pass, never the loop: nothing restarts a background service.
+				try
+				{
+					_clock.Check();
 
-				await OnePassAsync(stoppingToken).ConfigureAwait(false);
+					await OnePassAsync(stoppingToken).ConfigureAwait(false);
+				}
+				catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+				{
+					break;
+				}
+				catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
+				{
+					_logger.LogError(exception, "The pass over the rooms threw; the next pass runs as usual.");
+				}
 			}
 		}
 		finally
@@ -210,6 +222,7 @@ internal sealed class ConnectionToTheIntegration : BackgroundService
 
 		_powerSensorsToPick.Check(document, resolver);
 
+		_document.FoundFailedRooms(RoomsThatCannotBeSetUp.FailedAreas(document, resolver));
 		await _cannotBeSetUp.ReportAsync(document, _store.Read(), resolver, token).ConfigureAwait(false);
 		await _cannotBeSetUp.ReportTheFileAsync(_document, opened, token).ConfigureAwait(false);
 

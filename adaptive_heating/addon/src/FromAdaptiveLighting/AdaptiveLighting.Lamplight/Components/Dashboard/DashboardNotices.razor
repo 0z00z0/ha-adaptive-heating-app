@@ -23,6 +23,15 @@
 		</span>
 	</div>
 }
+@foreach (RoomTile failed in Model.FailedRooms)
+{
+	<div class="notice bad" @key="failed.AreaId">
+		<span class="info-line">
+			<strong><a href="@HouseView.RoomHref(failed.AreaId)">@failed.Name</a> failed</strong>
+			<Info Label="Failed" Severity="InfoSeverity.Bad">@failed.Failure</Info>
+		</span>
+	</div>
+}
 @if (!Model.HasData)
 {
 	<div class="notice">

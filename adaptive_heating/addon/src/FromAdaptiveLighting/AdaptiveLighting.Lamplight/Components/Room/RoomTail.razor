@@ -72,6 +72,7 @@
 			@if (Model.AreaId is { Length: > 0 })
 			{
 				<button type="button" @onclick="Model.OpenSetup" disabled="@(!Model.HomeAssistantIsAnswering)">Set this room up again</button>
+				<Info Label="Set this room up again"><SetupAgainEffectsList /></Info>
 			}
 			<button type="button" class="danger" @onclick="Model.AskRemove">Remove this room</button>
 		</div>

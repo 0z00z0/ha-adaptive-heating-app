@@ -141,7 +141,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 	/// <summary>Whether the validator has anything at all to show above the section rail.</summary>
 	public bool HasValidationNotice => Validation is { } validation
-		&& (validation.Errors.Count > 0 || validation.AreaErrors.Count > 0 || validation.Warnings.Count > 0);
+		&& (validation.Errors.Count > 0 || validation.AreaErrors.Count > 0 || validation.WarningCount > 0);
 
 	public void Reload()
 	{

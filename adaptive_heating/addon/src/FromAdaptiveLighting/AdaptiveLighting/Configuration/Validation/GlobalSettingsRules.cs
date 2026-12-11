@@ -35,9 +35,12 @@ internal static class GlobalSettingsRules
 		if (knownEntityIds is null)
 			return;
 
-		foreach ((string? label, string? entityId) in EnumerateGlobalEntities(global))
-			if (!knownEntityIds.Contains(entityId))
-				result.AddError($"Global.{label} refers to '{entityId}', which Home Assistant does not know.");
+		// The select stays an error: unreadable from the start, the house would run as Normal whatever mode it is in.
+		if (global.HouseMode?.Entity is { Length: > 0 } houseMode && !knownEntityIds.Contains(houseMode))
+			result.AddError($"Global.HouseMode.Entity refers to '{houseMode}', which Home Assistant does not know.");
+
+		foreach (string person in global.Persons.Where(person => !knownEntityIds.Contains(person)))
+			result.AddWarning($"Global.Persons names '{person}', which Home Assistant does not know. It is left out of who is home; with nobody known, the house counts as home.");
 
 		// Never an error: the engine fails open on an unreadable gate, so a missing one cannot leave a cabin cold,
 		// and the built-in switch may simply not have been created in Home Assistant yet.
@@ -132,14 +135,5 @@ internal static class GlobalSettingsRules
 			result.AddWarning(
 				$"Global.IncludeLabel is '{include}', which nothing in Home Assistant carries — with it set and unmatched, "
 				+ "no room finds a heater to manage. Clear it to manage every heater discovery finds, or label the heaters in Home Assistant.");
-	}
-
-	private static IEnumerable<(string Label, string EntityId)> EnumerateGlobalEntities(GlobalConfig global)
-	{
-		foreach (string person in global.Persons)
-			yield return (nameof(GlobalConfig.Persons), person);
-
-		if (global.HouseMode?.Entity is { Length: > 0 } houseMode)
-			yield return ($"{nameof(GlobalConfig.HouseMode)}.{nameof(HouseModeConfig.Entity)}", houseMode);
 	}
 }

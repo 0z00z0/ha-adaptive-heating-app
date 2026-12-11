@@ -1,3 +1,5 @@
+@using Adaptive.Settings
+@using AdaptiveLighting.Lamplight.Components.Kit
 @using AdaptiveLighting.Web.Components
 
 @* The save line at the foot of the page: what SaveState is saying, in words, plus a refused save's detail and
@@ -28,10 +30,28 @@
 			</div>
 		</div>
 	}
-	else if (Model.AreaError is { } mine)
+	else if (Model.AreaError is { } mine && Model.RoomFailure is null)
 	{
 		<div class="notice warn">
-			<strong>This room will be skipped.</strong> @mine.Message
+			<span class="info-line">
+				<strong>This room will be skipped</strong>
+				<Info Label="Skipped" Severity="InfoSeverity.Warn">@ValidationWording.Plain(mine.Message)</Info>
+			</span>
+		</div>
+	}
+
+	@if (Model.AreaWarnings is { Count: > 0 } warnings)
+	{
+		<div class="notice warn">
+			<span class="info-line">
+				<strong>@ValidationHeadline.Warnings(warnings.Count)</strong>
+				<Info Label="Worth knowing" Severity="InfoSeverity.Warn">
+					@foreach (AreaWarning warning in warnings)
+					{
+						<span class="info-para">@ValidationWording.Plain(warning.Message)</span>
+					}
+				</Info>
+			</span>
 		</div>
 	}
 

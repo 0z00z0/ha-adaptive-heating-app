@@ -28,9 +28,15 @@ internal static class AreaRules
 
 		foreach (AreaConfig area in config.Areas)
 		{
-			ValidateSettings(area.DisplayName, area.Effective(config.Defaults), result);
-			ValidateReferences(area, known, result);
-			ValidateNeighbour(config, area, result);
+			AreaSettings effective = area.Effective(config.Defaults);
+			ValidateSettings(area.DisplayName, effective, result);
+
+			// A room switched off may be off because what it names is gone, so it is never called skipped or warned about.
+			if (effective.Enabled)
+			{
+				ValidateReferences(area, known, result);
+				ValidateNeighbour(config, area, result);
+			}
 			ValidateLevelRows(config.Periods, $"[{area.DisplayName}]", area.PeriodTemperatures, result);
 		}
 	}
@@ -127,16 +133,16 @@ internal static class AreaRules
 
 		if (string.Equals(neighbour, area.AreaId, StringComparison.Ordinal))
 		{
-			result.AddAreaError(area.DisplayName, "Borrows its reading from itself. Pick another room, or none.");
+			result.AddAreaError(area, "Borrows its reading from itself. Pick another room, or none.");
 			return;
 		}
 
 		AreaConfig? lender = config.Areas.FirstOrDefault(other => string.Equals(other.AreaId, neighbour, StringComparison.Ordinal));
 
 		if (lender is null)
-			result.AddAreaError(area.DisplayName, $"Borrows its reading from '{neighbour}', which is not a room. Pick another room, or none.");
+			result.AddAreaError(area, $"Borrows its reading from '{neighbour}', which is not a room. Pick another room, or none.");
 		else if (lender.Neighbour is { Length: > 0 })
-			result.AddAreaError(area.DisplayName, $"Borrows its reading from {lender.DisplayName}, which borrows its own. Pick a room with a sensor.");
+			result.AddAreaError(area, $"Borrows its reading from {lender.DisplayName}, which borrows its own. Pick a room with a sensor.");
 	}
 
 	private static void ValidateReferences(AreaConfig area, ValidationContext known, ValidationResult result)
@@ -146,7 +152,7 @@ internal static class AreaRules
 		if (string.IsNullOrWhiteSpace(area.AreaId) && !hasNamedHeaters)
 		{
 			result.AddAreaError(
-				area.DisplayName,
+				area,
 				"Names no Home Assistant area and no heaters, so nothing can be found for it. Pick an area, or name its heaters manually.");
 
 			return;
@@ -154,7 +160,7 @@ internal static class AreaRules
 
 		if (known.KnownAreaIds is { } areaIds && area.AreaId is { Length: > 0 } areaId && !areaIds.Contains(areaId))
 			result.AddAreaError(
-				area.DisplayName,
+				area,
 				$"AreaId '{areaId}' is not a registry area id. AreaId is the slug, not the display name. Known area ids: {string.Join(", ", areaIds.Order(StringComparer.Ordinal))}.");
 
 		ValidateHeatersAreNotOurs(area, known, result);
@@ -162,9 +168,29 @@ internal static class AreaRules
 		if (known.KnownEntityIds is not { } entityIds)
 			return;
 
-		foreach (string entityId in EnumerateAreaEntities(area))
+		foreach ((string field, string entityId) in EnumerateAreaEntities(area))
 			if (!entityIds.Contains(entityId))
-				result.AddAreaError(area.DisplayName, $"Names '{entityId}', which Home Assistant does not know. Check it for typos, or remove it.");
+				result.AddAreaError(area, $"“{field}” names '{entityId}', which Home Assistant does not know. Check it for typos, or remove it.");
+
+		// A sensor or helper here may come and go. Unknown reads as no reading, and as neither on nor off, so the room
+		// keeps running.
+		WarnUnknown(area, "Temperature sensors", area.TemperatureSensors, entityIds, result);
+		WarnUnknown(area, "Window sensor", area.WindowSensor is { Length: > 0 } window ? [window] : null, entityIds, result);
+		WarnUnknown(area, "Power sensor", area.PowerSensor is { Length: > 0 } power ? [power] : null, entityIds, result);
+		WarnUnknown(area, "Pause while", area.PauseWhenOn, entityIds, result);
+		WarnUnknown(area, "Hold while", area.HoldWhenOn, entityIds, result);
+	}
+
+	private static void WarnUnknown(
+		AreaConfig area,
+		string field,
+		IReadOnlyList<string>? entities,
+		IReadOnlyCollection<string> knownEntityIds,
+		ValidationResult result)
+	{
+		foreach (string entityId in entities ?? [])
+			if (!knownEntityIds.Contains(entityId))
+				result.AddAreaWarning(area, $"“{field}” names '{entityId}', which Home Assistant does not know. Remove it there, or fix the id.");
 	}
 
 	/// <summary>A room cannot name itself as its heater: this integration's own thermostat is a room.</summary>
@@ -177,25 +203,14 @@ internal static class AreaRules
 
 		foreach (string heater in heaters.Where(ours.Contains))
 			result.AddAreaError(
-				area.DisplayName,
+				area,
 				$"Names '{heater}' as a heater, which is this room's own thermostat. Name the heater it switches instead.");
 	}
 
-	private static IEnumerable<string> EnumerateAreaEntities(AreaConfig area)
+	/// <summary>The entities whose absence counts against the room, each with its field's label on the room page.</summary>
+	private static IEnumerable<(string Field, string EntityId)> EnumerateAreaEntities(AreaConfig area)
 	{
 		foreach (string heater in area.Heaters ?? [])
-			yield return heater;
-
-		foreach (string sensor in area.TemperatureSensors ?? [])
-			yield return sensor;
-
-		if (area.WindowSensor is { Length: > 0 } window)
-			yield return window;
-
-		if (area.PowerSensor is { Length: > 0 } power)
-			yield return power;
-
-		foreach (string gate in (area.PauseWhenOn ?? []).Concat(area.HoldWhenOn ?? []))
-			yield return gate;
+			yield return ("Heaters", heater);
 	}
 }

@@ -164,10 +164,14 @@ public static class RoomFacts
 				"Adaptive Heating is switched off for the whole house."));
 		}
 
-		facts.Add(new RoomFact(
-			"Heating now?",
-			card.HeatingNow ? "yes" : card.Reason is { Length: > 0 } reason ? $"no — {ReasonWords(reason).ToLowerInvariant()}" : "no",
-			"Whether the room's heaters are on, and the room's own reason where they are not."));
+		// Without a reading the mode decides, and "Holding" already says on or off.
+		if (!card.NoReadingAtAll)
+		{
+			facts.Add(new RoomFact(
+				"Heating now?",
+				card.HeatingNow ? "yes" : card.Reason is { Length: > 0 } reason ? $"no — {ReasonWords(reason).ToLowerInvariant()}" : "no",
+				"Whether the room's heaters are on, and the room's own reason where they are not."));
+		}
 
 		if (verdict?.PausedBy is { Length: > 0 } pausedBy)
 		{
@@ -217,6 +221,19 @@ public static class RoomFacts
 
 	// Lighting's default echo window: the integration stamps the target when the add-on's command arrives.
 	private static readonly TimeSpan OwnCommandLands = TimeSpan.FromSeconds(8);
+
+	/// <summary>Whether something is happening that <see cref="Headline"/> and <see cref="NextLine"/> are worth showing for.</summary>
+	// Heating, holding and the mode's on or off are the steady state; the facts table already says which.
+	public static bool HasNews(RoomCard card, RoomVerdict? verdict, DateTimeOffset now)
+	{
+		ArgumentNullException.ThrowIfNull(card);
+
+		return verdict is { Enabled: true }
+			&& (verdict.MasterSwitchOff
+				|| verdict.PausedBy is { Length: > 0 }
+				|| NextLine(card, verdict, now) is not null
+				|| card.Reason is "window_is_open" or "no_temperature_reading" or "the_heater_is_not_answering");
+	}
 
 	/// <summary>The room's present tense: what the heaters are doing and why.</summary>
 	public static string Headline(RoomCard card, RoomVerdict? verdict)

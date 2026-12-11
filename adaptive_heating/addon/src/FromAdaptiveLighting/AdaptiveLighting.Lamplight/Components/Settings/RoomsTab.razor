@@ -1,0 +1,121 @@
+@namespace Adaptive.UI
+@* Lamplight's "Rooms" tab: every room by floor, each with its switch and the way into its page. *@
+@using AdaptiveLighting.Configuration
+@using AdaptiveLighting.Engine
+@using AdaptiveLighting.Lamplight.Components.Kit
+@using AdaptiveLighting.Web.Components
+
+<h1 class="pagetitle info-line">
+	Rooms
+	<span class="fold-count">@Model.Areas.Count</span>
+</h1>
+
+<section class="glass">
+	<div class="panel-actions">
+		<button type="button" @onclick="Model.ToggleAddRoom">@(Model.AddingRoom ? "Cancel" : "Add a room")</button>
+		<button type="button" @onclick="Model.ReloadFromHomeAssistant" disabled="@(!Model.CanReloadFromHomeAssistant)">Reload from Home Assistant</button>
+		<Info Label="Reload from Home Assistant">
+			Rebuilds every room's heaters and sensors from what Home Assistant reports right now, the same rebuild a
+			save or a restart already does. Refused while an edit here sits unsaved, since it rebuilds from the
+			file on disk and not from what is on screen.
+		</Info>
+		<button type="button" @onclick="Model.OpenSetupForEveryRoom" disabled="@(!Model.CanSetUpAgain)">Set up again</button>
+		<Info Label="Set up again"><SetupAgainEffectsList /></Info>
+	</div>
+
+	@if (Model.ReloadOutcome is { Length: > 0 } reloadOutcome)
+	{
+		<p class="hint">@reloadOutcome</p>
+	}
+
+	@if (Model.AddingRoom)
+	{
+		<div class="rows one">
+			<Row Label="Which room?" Value="@(Model.AddAreaId ?? "pick one")" IsWide="true">
+				<ChildContent><AreaPicker Value="@Model.AddAreaId" ValueChanged="@Model.AddRoom" Areas="@Model.AddableAreas" NoneLabel="(pick a room)" EmptyNote="@Model.AddEmptyNote" /></ChildContent>
+			</Row>
+		</div>
+	}
+
+	@if (Model.SetupScope is { } setupScope)
+	{
+		<SetupAgainPanel Config="@Model.Config"
+						 PreTicked="@setupScope"
+						 PlanFor="@Model.PlanSetup"
+						 NameOf="@Model.AreaName"
+						 Confirmed="@Model.ApplySetup"
+						 Cancelled="@Model.CloseSetup" />
+	}
+
+	@if (Model.SetupNote is { Length: > 0 } setupNote)
+	{
+		<p class="hint ok">@setupNote</p>
+	}
+
+	<div class="areas">
+		@foreach (FloorGroup<AreaConfig> floor in Model.AreaGroups)
+		{
+			FloorGroup<AreaConfig> current = floor;
+
+			@if (Model.ShowsFloorHeader(current))
+			{
+				<div class="floor-row">@HousePageModel.FloorTitle(current) <button type="button" class="add" @onclick="() => Model.SwitchFloor(current)">@Model.FloorAction(current)</button></div>
+			}
+
+			@foreach (AreaConfig area in current.Items)
+			{
+				AreaConfig room = area;
+				bool enabled = Model.IsEnabled(room);
+
+				<div class="area @(enabled ? "" : "off")">
+					<button type="button" class="toggle @(enabled ? "on" : null)" role="switch" aria-checked="@(enabled ? "true" : "false")" aria-label="@Model.ToggleLabel(room)" @onclick="() => Model.ToggleEnabled(room)"><span class="knob"></span></button>
+					@if (Model.RoomLink(room) is { Length: > 0 } href)
+					{
+						<a href="@href">
+							<b>@Model.RoomName(room)</b>
+							@if (Model.IsHeldByHand(room))
+							{
+								<Chip Kind="hand" Word="manual" />
+							}
+							@if (Model.LowBatteryTitle(room) is { Length: > 0 } battery)
+							{
+								<Bang Kind="warn" Title="@battery" />
+							}
+							<span class="area-sum">@HousePageModel.RoomSummary(room)</span>
+						</a>
+					}
+					else
+					{
+						<span class="area-shut"><b>@Model.RoomName(room)</b><span class="area-sum">save to open this room</span></span>
+					}
+					@* At the tail of the row, outside the link, as the switch is outside it at the head. *@
+					<RoomOrder Model="@Model" Area="@room" />
+				</div>
+			}
+		}
+	</div>
+
+	@if (Model.HasNoRooms)
+	{
+		<div class="empty info-host">
+			<span class="info-line">
+				No rooms yet
+				<InfoPopover Label="No rooms yet">
+					First set up the integration and tick the heaters and sensors there, which gives them the heating
+					label, or label them manually in Home Assistant. Then pick that same label under Heaters and
+					sensors. Rooms appear on their own.
+				</InfoPopover>
+			</span>
+		</div>
+	}
+
+	@if (Model.SwitchedOffLine is { Length: > 0 } switchedOff)
+	{
+		<p class="hint">@switchedOff</p>
+	}
+</section>
+
+@code {
+	[Parameter, EditorRequired]
+	public HousePageModel Model { get; set; } = null!;
+}

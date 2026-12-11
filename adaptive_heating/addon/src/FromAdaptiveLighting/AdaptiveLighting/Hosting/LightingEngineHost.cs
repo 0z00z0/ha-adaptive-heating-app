@@ -52,6 +52,20 @@ public sealed record SaveResult(SaveStatus Status, ValidationResult Validation, 
 /// </remarks>
 public sealed record StampCheck(string Expected, Func<HeatingConfig, string> Of);
 
+/// <summary>Whether a room is running, failed, or neither.</summary>
+public enum RoomRun
+{
+	Running,
+	Failed,
+	NotRunning
+}
+
+/// <summary>A room's <see cref="RoomRun"/>, with the reason when it failed.</summary>
+public sealed record RoomRunState(RoomRun Run, string? Reason = null)
+{
+	public static readonly RoomRunState NotRunning = new(RoomRun.NotRunning);
+}
+
 /// <summary>The one way the heating document reaches the disk.</summary>
 /// <remarks>
 ///     A bad document never throws out of here: the caller is either a hosted service whose death would take the
@@ -110,6 +124,18 @@ public sealed class HeatingDocumentHost
 
 	/// <summary>What the pass over the rooms found shared, for the House tab to show.</summary>
 	public void FoundSharedLights(IReadOnlyList<SuspectLight> shared) => SharedLights = shared ?? [];
+
+	private IReadOnlyDictionary<string, string> _failed = new Dictionary<string, string>(StringComparer.Ordinal);
+
+	/// <summary>The switched-on rooms the last pass could not set up, by area id, each with its reason.</summary>
+	public void FoundFailedRooms(IReadOnlyDictionary<string, string> failed) =>
+		_failed = failed ?? new Dictionary<string, string>(StringComparer.Ordinal);
+
+	/// <summary>Whether the room in <paramref name="areaId"/> failed at the last pass, with the reason.</summary>
+	public RoomRunState RoomRunOf(string? areaId) =>
+		areaId is { Length: > 0 } key && _failed.TryGetValue(key, out string? reason)
+			? new RoomRunState(RoomRun.Failed, reason)
+			: new RoomRunState(RoomRun.Running);
 
 	/// <summary>Whether the document's log level takes effect; <c>false</c> where the host sets it.</summary>
 	public bool CanSetLogLevel => _logLevel.IsSupported;

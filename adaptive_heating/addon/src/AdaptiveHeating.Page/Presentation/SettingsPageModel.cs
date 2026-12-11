@@ -6,6 +6,7 @@ namespace AdaptiveHeating.Page.Presentation;
 /// <summary>Which part of the settings the page is showing.</summary>
 public enum SettingsSection
 {
+	Rooms,
 	House,
 	Schedule,
 	Calendars,
@@ -68,8 +69,8 @@ public sealed class SettingsPageModel : IDisposable
 	{
 		Section = sectionQuery?.ToLowerInvariant() switch
 		{
-			// The room list is on the House tab, so lighting's links asking for the rooms land there.
-			"house" or "areas" or "rooms" => SettingsSection.House,
+			"areas" or "rooms" => SettingsSection.Rooms,
+			"house" => SettingsSection.House,
 			"schedule" => SettingsSection.Schedule,
 			"calendars" => SettingsSection.Calendars,
 			"housemodes" => SettingsSection.HouseModes,
