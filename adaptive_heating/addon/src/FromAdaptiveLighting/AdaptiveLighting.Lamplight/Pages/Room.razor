@@ -33,7 +33,7 @@
 				<span class="info-para">Every room is in that one file, so nothing can be shown or changed until it parses.</span>
 			</Info>
 		</span>
-		<a href="settings">Repair it</a>
+		<AdminOnly><a href="settings">Repair it</a></AdminOnly>
 	</div>
 }
 else if (_model.Area is null)
@@ -44,7 +44,7 @@ else if (_model.Area is null)
 			<strong>No room @AreaId</strong>
 			<Info Label="No such room">The room may have been removed, or its Home Assistant area may have been changed.</Info>
 		</span>
-		<p><a href="">Dashboard</a> &middot; <a href="settings?section=areas">Every room</a></p>
+		<p><a href="">Dashboard</a><AdminOnly> &middot; <a href="settings?section=areas">Every room</a></AdminOnly></p>
 	</div>
 }
 else

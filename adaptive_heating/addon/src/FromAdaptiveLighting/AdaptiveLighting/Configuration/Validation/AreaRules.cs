@@ -147,7 +147,7 @@ internal static class AreaRules
 		{
 			result.AddAreaError(
 				area.DisplayName,
-				"Names no Home Assistant area and no heaters, so nothing can be found for it. Pick an area, or name its heaters by hand.");
+				"Names no Home Assistant area and no heaters, so nothing can be found for it. Pick an area, or name its heaters manually.");
 
 			return;
 		}

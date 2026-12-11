@@ -16,7 +16,7 @@ public static class StateGlyph
 		AreaState.WarmingUp => new StateMark("state-machine", "warming up", false),
 
 		// The human states share one family: a person decided, and the word says which.
-		AreaState.OverriddenOn => new StateMark("state-human", "set by hand", false),
+		AreaState.OverriddenOn => new StateMark("state-human", "set manually", false),
 		AreaState.SceneHold => new StateMark("state-human", "held", false),
 
 		AreaState.NotReporting => new StateMark("state-warn", "not reporting", false),

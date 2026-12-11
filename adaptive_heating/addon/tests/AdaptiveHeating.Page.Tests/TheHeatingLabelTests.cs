@@ -39,5 +39,5 @@ public sealed class TheHeatingLabelTests
 		CoreUnderTest.State(
 			"climate.stue",
 			"heat",
-			$$"""{ "room_id": "room_001", "area_id": "stue", "integration_version": "0.6.4", "include_label": "{{label}}" }""");
+			$$"""{ "room_id": "room_001", "area_id": "stue", "integration_version": "0.6.5", "include_label": "{{label}}" }""");
 }

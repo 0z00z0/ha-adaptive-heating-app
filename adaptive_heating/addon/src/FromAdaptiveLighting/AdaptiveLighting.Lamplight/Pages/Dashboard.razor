@@ -21,7 +21,7 @@
 @if (_model.AwaitingRoomChoice)
 {
 	@* Heating's first-run board, where lighting's dashboard says rooms are chosen. *@
-	<CommissioningBoard People="@_model.People" Committed="@_model.OnCommissioned" />
+	<AdminOnly><ChildContent><CommissioningBoard People="@_model.People" Committed="@_model.OnCommissioned" /></ChildContent><Otherwise><p class="lede">No rooms yet</p></Otherwise></AdminOnly>
 }
 else
 {

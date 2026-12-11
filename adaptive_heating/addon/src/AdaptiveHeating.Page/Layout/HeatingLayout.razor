@@ -14,8 +14,10 @@
 		</div>
 		<nav class="nav" aria-label="@Words["NavLabel"]">
 			<a href="" class="@TabClass(Tab.Dashboard)" aria-current="@Current(Tab.Dashboard)">@Words["NavDashboard"]</a>
-			<a href="activity" class="@TabClass(Tab.Activity)" aria-current="@Current(Tab.Activity)">@Words["NavActivity"]</a>
-			<a href="settings" class="@TabClass(Tab.Settings)" aria-current="@Current(Tab.Settings)">@Words["NavSettings"]</a>
+			<AdminOnly>
+				<a href="activity" class="@TabClass(Tab.Activity)" aria-current="@Current(Tab.Activity)">@Words["NavActivity"]</a>
+				<a href="settings" class="@TabClass(Tab.Settings)" aria-current="@Current(Tab.Settings)">@Words["NavSettings"]</a>
+			</AdminOnly>
 		</nav>
 		<div class="top-end">
 			<ThemeSelect />
@@ -38,14 +40,16 @@
 			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M4 12h16M4 17h7" /></svg>
 			<span>@Words["NavDashboard"]</span>
 		</a>
-		<a href="activity" class="@TabClass(Tab.Activity)" aria-current="@Current(Tab.Activity)">
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>
-			<span>@Words["NavActivity"]</span>
-		</a>
-		<a href="settings" class="@TabClass(Tab.Settings)" aria-current="@Current(Tab.Settings)">
-			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></svg>
-			<span>@Words["NavSettings"]</span>
-		</a>
+		<AdminOnly>
+			<a href="activity" class="@TabClass(Tab.Activity)" aria-current="@Current(Tab.Activity)">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>
+				<span>@Words["NavActivity"]</span>
+			</a>
+			<a href="settings" class="@TabClass(Tab.Settings)" aria-current="@Current(Tab.Settings)">
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></svg>
+				<span>@Words["NavSettings"]</span>
+			</a>
+		</AdminOnly>
 	</nav>
 </div>
 

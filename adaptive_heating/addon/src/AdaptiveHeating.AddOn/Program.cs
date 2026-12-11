@@ -510,10 +510,33 @@ builder.Services.Configure<RequestLocalizationOptions>(options =>
 	options.ApplyCurrentCultureToResponseHeaders = true;
 });
 
+// Who is a Home Assistant administrator, asked over the same connection. Settings and Activity are theirs alone.
+builder.Services.AddSingleton(services =>
+{
+	CoreConnection core = services.GetRequiredService<CoreConnection>();
+	ILogger<Administrators> logger = services.GetRequiredService<ILogger<Administrators>>();
+
+	return new Administrators(
+		async token =>
+		{
+			ReplyFromTheCore reply = await core.AskAsync(Administrators.Command, token).ConfigureAwait(false);
+
+			if (reply.Succeeded && reply.Result is { } users)
+				return users;
+
+			logger.LogInformation("The user list was not read ({Code}): {Said}", reply.Code, reply.Said);
+
+			return null;
+		},
+		services.GetRequiredService<TimeProvider>(),
+		logger);
+});
+
 builder.Services.AddAuthentication(IngressIdentity.Scheme)
 	.AddScheme<AuthenticationSchemeOptions, IngressAuthenticationHandler>(IngressIdentity.Scheme, configureOptions: null);
 
 builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
 
 // Named after the page rather than taking the framework's default: cookies are not scoped by port, so two
 // applications on one host holding the default name overwrite each other's.

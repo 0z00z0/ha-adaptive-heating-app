@@ -1,0 +1,26 @@
+@* Nothing until the account is known, so a page never flashes what it then takes away. *@
+@if (_administrator is true)
+{
+	@ChildContent
+}
+else if (_administrator is false)
+{
+	@Otherwise
+}
+
+@code {
+	[CascadingParameter]
+	private Task<AuthenticationState>? Account { get; set; }
+
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[Parameter]
+	public RenderFragment? Otherwise { get; set; }
+
+	private bool? _administrator;
+
+	/// <inheritdoc/>
+	protected override async Task OnParametersSetAsync() =>
+		_administrator = Account is not null && Administrator.Is((await Account).User);
+}

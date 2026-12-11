@@ -943,7 +943,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		? "The engine reads this dropdown and never writes it. It still applies what each option means, but nothing "
 			+ "here moves the house between them."
 		: "The engine may set this dropdown itself, from a period, a switch you name, or a quiet house, and applies "
-			+ "what the option means either way. Moving it by hand still works.";
+			+ "what the option means either way. Moving it manually still works.";
 
 	private string HouseModeUnavailableNote => HouseModeIsHomeAssistants
 		? "Until it appears, the house stays in everyday heating and nothing can change the mode. Check the id for a typo."

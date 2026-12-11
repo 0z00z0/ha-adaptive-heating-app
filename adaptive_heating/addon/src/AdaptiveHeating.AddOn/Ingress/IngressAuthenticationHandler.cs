@@ -4,6 +4,8 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
+using AdaptiveHeating.Page.Presentation;
+
 namespace AdaptiveHeating.AddOn.Ingress;
 
 /// <summary>
@@ -13,27 +15,36 @@ namespace AdaptiveHeating.AddOn.Ingress;
 public sealed class IngressAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
 	private readonly WayIn _wayIn;
+	private readonly Administrators _administrators;
 
 	public IngressAuthenticationHandler(
 		IOptionsMonitor<AuthenticationSchemeOptions> options,
 		ILoggerFactory logger,
 		UrlEncoder encoder,
-		WayIn wayIn)
-		: base(options, logger, encoder) =>
+		WayIn wayIn,
+		Administrators administrators)
+		: base(options, logger, encoder)
+	{
 		_wayIn = wayIn ?? throw new ArgumentNullException(nameof(wayIn));
+		_administrators = administrators ?? throw new ArgumentNullException(nameof(administrators));
+	}
 
 	/// <inheritdoc/>
-	protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+	protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
 	{
 		// The socket first, always. The identity headers are worth nothing on any other listener, because
 		// only Home Assistant's gateway strips incoming copies of them before it sets its own.
 		if (!_wayIn.IsIngress(Context))
-			return Task.FromResult(AuthenticateResult.NoResult());
+			return AuthenticateResult.NoResult();
 
 		if (IngressIdentity.Read(Context.Request) is not { } principal)
-			return Task.FromResult(AuthenticateResult.NoResult());
+			return AuthenticateResult.NoResult();
 
-		return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name)));
+		if (principal.FindFirst(ClaimTypes.NameIdentifier)?.Value is { } id
+			&& await _administrators.IsAdministratorAsync(id, Context.RequestAborted).ConfigureAwait(false))
+			((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(ClaimTypes.Role, Administrator.Role));
+
+		return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
 	}
 }
 

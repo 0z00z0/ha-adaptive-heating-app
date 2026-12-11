@@ -49,7 +49,7 @@
 				No heater here
 				<InfoPopover Label="No heater" Severity="InfoSeverity.Bad">
 					No heater found in this room, so it can't run. Assign heaters to the area in Home Assistant, or pick
-					them by hand on the room's page.
+					them manually on the room's page.
 				</InfoPopover>
 			</span>
 		</span>
@@ -71,7 +71,7 @@
 	public IReadOnlyList<AreaOption> Areas { get; set; } = [];
 
 	[Parameter]
-	public string NoneLabel { get; set; } = "(none — list entities by hand)";
+	public string NoneLabel { get; set; } = "(none — list entities manually)";
 
 	/// <summary>Why there is nothing to pick, worded so it never blames the connection: a disconnected Home
 	/// Assistant and a house with no areas look the same here.</summary>

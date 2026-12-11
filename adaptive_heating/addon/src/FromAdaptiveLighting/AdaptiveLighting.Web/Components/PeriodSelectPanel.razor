@@ -281,7 +281,7 @@
 	private string AuthorityNote => Authority is PeriodAuthority.HomeAssistant
 		? "The engine reads this helper and never writes it. Start times in the schedule above are kept, but they "
 			+ "stop deciding anything until you hand the time of day back."
-		: "The engine writes this helper to match whatever its schedule resolved. Moving the helper by hand changes "
+		: "The engine writes this helper to match whatever its schedule resolved. Moving the helper manually changes "
 			+ "nothing — it is put back on the next re-check.";
 
 	private string UnavailableNote => Authority is PeriodAuthority.HomeAssistant

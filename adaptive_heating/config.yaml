@@ -2,7 +2,7 @@
 # developers.home-assistant.io/docs/add-ons, as it stands for Supervisor 2026.04.0: add-ons are called apps
 # there, arch is aarch64 and amd64 only, and build.yaml is no longer read.
 name: Adaptive Heating
-version: 0.6.4
+version: 0.6.5
 slug: adaptive_heating
 description: Planning, learning and the settings page for room-by-room cabin heating.
 url: https://github.com/0z00z0/ha-adaptive-heating-app
@@ -17,8 +17,9 @@ ingress: true
 ingress_port: 8099
 panel_title: Heating
 panel_icon: mdi:radiator
-# The page sets how a cabin heats, so a household or guest account has no business on it.
-panel_admin: true
+# Every account gets the entry; the app hides Settings and Activity from anyone not an administrator.
+# An installed app keeps its sidebar entry admin-only after the update until Home Assistant restarts.
+panel_admin: false
 
 # No ports key: nothing maps out of the container, so no address of the add-on's own answers on the box.
 

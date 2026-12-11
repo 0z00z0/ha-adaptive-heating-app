@@ -231,8 +231,8 @@ public static class BoardView
 		return snapshot.State switch
 		{
 			AreaState.OverriddenOn => snapshot.NextChangeAt is { } resumes
-				? $"set by hand — until {Clock(resumes)}"
-				: "set by hand — until resumed",
+				? $"set manually — until {Clock(resumes)}"
+				: "set manually — until resumed",
 
 			AreaState.SceneHold => "held",
 

@@ -117,7 +117,7 @@ internal static class ReportWords
 		source switch
 		{
 			TargetSource.ModeTemperature => "the mode's temperature",
-			TargetSource.HandChange => "a change by hand",
+			TargetSource.HandChange => "a manual change",
 			TargetSource.TimedHold => "a timed hold",
 			TargetSource.WarmUp => "a warm-up",
 			_ => null

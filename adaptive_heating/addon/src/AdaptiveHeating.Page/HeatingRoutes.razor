@@ -3,8 +3,24 @@
 @* Pages from this library only. The add-on and the render host serve the same set. *@
 <Router AppAssembly="@typeof(HeatingRoutes).Assembly">
 	<Found Context="routeData">
-		<RouteView RouteData="@routeData" DefaultLayout="@typeof(HeatingLayout)" />
-		<FocusOnNavigate RouteData="@routeData" Selector="h1" />
+		@* Checked here and not by a link: a typed address and a live circuit both come through the router. *@
+		@if (IsForAdministrators(routeData.PageType))
+		{
+			<AdminOnly>
+				<ChildContent>
+					<RouteView RouteData="@routeData" DefaultLayout="@typeof(HeatingLayout)" />
+					<FocusOnNavigate RouteData="@routeData" Selector="h1" />
+				</ChildContent>
+				<Otherwise>
+					<ToTheDashboard />
+				</Otherwise>
+			</AdminOnly>
+		}
+		else
+		{
+			<RouteView RouteData="@routeData" DefaultLayout="@typeof(HeatingLayout)" />
+			<FocusOnNavigate RouteData="@routeData" Selector="h1" />
+		}
 	</Found>
 	<NotFound>
 		<LayoutView Layout="@typeof(HeatingLayout)">
@@ -13,3 +29,16 @@
 		</LayoutView>
 	</NotFound>
 </Router>
+
+@code {
+	/// <summary>The addresses an account that is not a Home Assistant administrator never reaches.</summary>
+	public static readonly IReadOnlySet<string> AdministratorsOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+	{
+		"/settings",
+		"/activity"
+	};
+
+	public static bool IsForAdministrators(Type page) =>
+		page.GetCustomAttributes(typeof(RouteAttribute), inherit: false)
+			.Any(route => AdministratorsOnly.Contains(((RouteAttribute)route).Template));
+}

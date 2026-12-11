@@ -27,9 +27,9 @@ public static class HouseView
 		return (changed, pinned.Length) switch
 		{
 			(0, 0) => "all automatic",
-			(0, _) => $"{pinned} picked by hand",
+			(0, _) => $"{pinned} picked manually",
 			(_, 0) => $"{changed} of {AreaView.OverridableSettingCount} changed",
-			_ => $"{pinned} picked by hand · {changed} of {AreaView.OverridableSettingCount} changed"
+			_ => $"{pinned} picked manually · {changed} of {AreaView.OverridableSettingCount} changed"
 		};
 	}
 

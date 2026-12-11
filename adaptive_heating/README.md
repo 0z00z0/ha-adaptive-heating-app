@@ -6,8 +6,8 @@ separately from the Marketplace and runs on its own.
 ## What it serves
 
 A dashboard, an activity page, a page per room and the settings, reached from **Heating** in Home Assistant's
-sidebar. Home Assistant's own sign-in guards them, and only administrator accounts see the entry. The manifest maps
-no port, so the app has no address of its own on the box.
+sidebar. Home Assistant's own sign-in guards them. Every account sees the dashboard and the rooms; the activity page
+and the settings are for administrator accounts only. The manifest maps no port, so the app has no address of its own on the box.
 
 ## Installing
 
@@ -17,7 +17,7 @@ the install is not instant. The integration's README walks every step.
 
 Supported boards are `aarch64` and `amd64`. A 32-bit board is not covered.
 
-## Installing by hand
+## Installing manually
 
 1. Copy this folder, `adaptive_heating/`, with everything in it, to `/addons/adaptive_heating/` on the box.
 2. Reload the store. **Adaptive Heating** appears in the section for local apps.

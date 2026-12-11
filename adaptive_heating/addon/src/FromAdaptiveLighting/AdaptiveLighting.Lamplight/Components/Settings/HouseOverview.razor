@@ -23,7 +23,7 @@
 
 	<div class="rows">
 		<Row Label="Only manage heaters with (label)" Value="@(Model.IncludeLabel is null ? "not picked" : Model.LabelText(Model.IncludeLabel))" IsWide="true">
-			<Help>Rooms are found by this label, here and in the integration. Until one is picked, the label chosen when the integration was set up is taken. Heaters named by hand in a room are managed either way.</Help>
+			<Help>Rooms are found by this label, here and in the integration. Until one is picked, the label chosen when the integration was set up is taken. Heaters named manually in a room are managed either way.</Help>
 			<ChildContent>
 				<LabelPicker Value="@Model.IncludeLabel" ValueChanged="@Model.SetIncludeLabel" Options="@Model.LabelOptions" NoneLabel="(not picked)" />
 			</ChildContent>
@@ -251,7 +251,7 @@
 							<b>@Model.RoomName(room)</b>
 							@if (Model.IsHeldByHand(room))
 							{
-								<Chip Kind="hand" Word="by hand" />
+								<Chip Kind="hand" Word="manual" />
 							}
 							@if (Model.LowBatteryTitle(room) is { Length: > 0 } battery)
 							{
@@ -278,7 +278,7 @@
 				No rooms yet
 				<InfoPopover Label="No rooms yet">
 					First set up the integration and tick the heaters and sensors there, which gives them the heating
-					label, or label them by hand in Home Assistant. Then pick that same label under Heaters and
+					label, or label them manually in Home Assistant. Then pick that same label under Heaters and
 					sensors. Rooms appear on their own.
 				</InfoPopover>
 			</span>

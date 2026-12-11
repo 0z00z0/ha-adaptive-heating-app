@@ -12,7 +12,7 @@
 
 	@if (Hidden is { } hidden)
 	{
-		<p class="d2-hidden">@hidden.Lead <a href="settings?section=areas">@hidden.LinkText</a>.</p>
+		<AdminOnly><p class="d2-hidden">@hidden.Lead <a href="settings?section=areas">@hidden.LinkText</a>.</p></AdminOnly>
 	}
 </section>
 

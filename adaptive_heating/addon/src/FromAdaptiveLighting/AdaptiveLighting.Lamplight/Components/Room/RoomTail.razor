@@ -38,6 +38,7 @@
 	</div>
 
 	@* The first design's room gear card carries these; Lamplight's room page has no other place for them. *@
+	<AdminOnly>
 	@if (Model.SetupOpen)
 	{
 		<SetupAgainPanel Config="@Model.Document"
@@ -75,6 +76,7 @@
 			<button type="button" class="danger" @onclick="Model.AskRemove">Remove this room</button>
 		</div>
 	}
+	</AdminOnly>
 </Fold>
 
 <Fold Id="log" Title="What happened here" Summary="@LogSummary" Open="@LogOpen" OpenChanged="@LogOpenChanged">
@@ -99,7 +101,7 @@
 	{
 		<p class="lede">Nothing recorded here yet.</p>
 	}
-	<a class="morelink" href="activity">All activity &rsaquo;</a>
+	<AdminOnly><a class="morelink" href="activity">All activity &rsaquo;</a></AdminOnly>
 </Fold>
 
 @code {

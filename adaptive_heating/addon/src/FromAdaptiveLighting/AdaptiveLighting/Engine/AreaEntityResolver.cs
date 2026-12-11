@@ -309,7 +309,7 @@ public sealed class AreaEntityResolver
 				? $"No heater in '{areaId}' carries the label '{LabelText(include)}'. Pick another label, or label the heaters in Home Assistant."
 				: "No heating label is picked yet. Pick one on the House tab.";
 
-		return $"No heater discovered in area '{areaId}'. Assign heaters to the area in Home Assistant, or list them by hand.";
+		return $"No heater discovered in area '{areaId}'. Assign heaters to the area in Home Assistant, or list them manually.";
 	}
 
 	private List<string> DiscoverHeaters(string? areaId) => DiscoverHeaters(areaId, respectIncludeLabel: true);

@@ -128,7 +128,7 @@
 	<p class="comm-caveat info-host"><span class="info-line">@noSensor <InfoPopover Label="@noSensor" Severity="InfoSeverity.Warn">@CommissioningVerdicts.NoSensorWhy</InfoPopover></span></p>
 }
 
-<p class="comm-escape">Or <a href="settings?section=house">switch rooms on under House</a></p>
+<AdminOnly><p class="comm-escape">Or <a href="settings?section=house">switch rooms on under House</a></p></AdminOnly>
 
 @code {
 	/// <summary>The proposed rooms, already grouped by floor in display order.</summary>

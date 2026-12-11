@@ -111,7 +111,7 @@
 
   <data name="Save"><value>Save</value></data>
   <data name="SaveRefused"><value>Not saved</value></data>
-  <data name="StandingOffThePlan"><value>Rooms set by hand</value></data>
+  <data name="StandingOffThePlan"><value>Rooms set manually</value></data>
 
 
 
@@ -126,7 +126,7 @@
   <data name="BandHelp"><value>How far the room may drift before the heat returns. It errs narrow.</value></data>
   <data name="NotMeasured"><value>Not measured</value></data>
   <data name="RestingOn"><value>Resting on {0} measurements.</value></data>
-  <data name="Locked"><value>Set by hand</value></data>
+  <data name="Locked"><value>Set manually</value></data>
   <data name="Unlock"><value>Use the system's</value></data>
   <data name="Reset"><value>Reset</value></data>
 
@@ -143,7 +143,7 @@
   <data name="SettingsUnreadable"><value>Settings file unreadable</value></data>
   <data name="SettingsFile"><value>Settings file</value></data>
   <data name="TheFileIs"><value>The file is</value></data>
-  <data name="FixOrStartFromScratch"><value>Fix it by hand, or press Start from scratch — the old file is kept as</value></data>
+  <data name="FixOrStartFromScratch"><value>Fix it manually, or press Start from scratch — the old file is kept as</value></data>
   <data name="StartFromScratch"><value>Start from scratch</value></data>
   <data name="UpdateOverwrites"><value>An update overwrites these edits</value></data>
   <data name="NotRunning"><value>Adaptive Heating isn’t running</value></data>
