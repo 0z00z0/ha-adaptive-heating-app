@@ -254,17 +254,30 @@ html:has(.room-card), html:has(.room-card) body { min-height: 0; background: tra
 .room-card-missing { margin: 0; padding: 16px; color: var(--ink-2); }
 /* ==== end Dashboard card ==== */
 
-/* ==== Room page head: graph beside the cards, manual temperature ==== */
-.room-head { display: grid; gap: 16px; margin-bottom: 16px; }
-.room-head .d2-hero { display: grid; gap: 16px; align-content: start; }
-.room-head-graph { padding: 16px 18px; border-radius: var(--r-big); background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-line); }
+/* ==== Room page head: graph inside the status panel, manual temperature ==== */
+.d2-hero { display: grid; gap: 16px; align-content: start; margin-bottom: 16px; }
 .room-head-graph .rt-plot { height: 220px; }
+/* Warnings across the top, facts left, graph right; the facts column keeps its content width. */
 @media (min-width: 721px) {
-	.room-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; }
+	.d2-now:has(.room-head-graph) { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+	.d2-now:has(.room-head-graph) .warns { grid-column: 1 / -1; }
+	.d2-now:has(.room-head-graph) .room-head-graph { grid-column: 2; grid-row: 2; }
+}
+/* Name and reading left, the manual temperature right; narrow, the card's own column stacks them. */
+@media (min-width: 721px) {
+	.d2-hero .lampcard:has(.manual-temp) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 32px; align-items: start; }
+	.d2-hero .lampcard:has(.manual-temp) .lc-pairs { display: contents; }
+	.d2-hero .lampcard:has(.manual-temp) :is(.lc-top, .lede) { grid-column: 1; }
+	.d2-hero .lampcard .manual-temp { grid-column: 2; grid-row: 1 / span 3; }
+}
+@media (max-width: 720px) {
+	.d2-hero .lampcard .lede { order: -1; }
 }
 .manual-temp { display: grid; gap: 8px; width: 100%; }
 .manual-temp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.manual-temp-value { font-size: 17px; font-weight: var(--w-black); font-variant-numeric: tabular-nums; }
-.manual-temp-hold { font-size: 13px; color: var(--ink-2); }
+.manual-temp-value { font-size: 28px; font-weight: var(--w-black); font-variant-numeric: tabular-nums; }
+.manual-temp-hold { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.manual-temp-hold a { color: inherit; text-decoration: underline; }
 .manual-temp-slider { width: 100%; accent-color: var(--accent); }
+.manual-temp .manual-temp-auto { justify-self: start; }
 /* ==== end Room page head ==== */

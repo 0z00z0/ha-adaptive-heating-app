@@ -786,8 +786,22 @@ internal sealed class DrivesTheRooms
 		if (thermostat.Target is not { } holding)
 			return 0;
 
+		// Automatic on the room page ends any hand change now; the pass below commands the plan.
+		if (_picked.TakeAutomatic(room.Id))
+		{
+			if (driving.HandChange is not null)
+			{
+				driving.HandChange = null;
+				driving.ReleasedAt = now;
+				Release(room.Id);
+
+				await _reports
+					.ReportAsync(HeatingReport.About(WhatHappened.HandChangeEnded, now, room.Id), token)
+					.ConfigureAwait(false);
+			}
+		}
 		// A room page pick is held as a hand change at the thermostat is; the pass below commands it.
-		if (_picked.Take(room.Id) is { } picked)
+		else if (_picked.Take(room.Id) is { } picked)
 		{
 			driving.HandChange = new Stamped<double>(picked, Stamp.Certain(now), ChangeOrigin.SettingsPage)
 			{
@@ -1195,6 +1209,9 @@ internal sealed class DrivesTheRooms
 			&& setAt < commandedAt)
 			return null;
 
+		if (driving.ReleasedAt is { } released && thermostat.TargetSetAt is { } targetSetAt && targetSetAt <= released)
+			return null;
+
 		// What the mode asks moves nothing whoever set it, so the room is back on the plan; without this every start
 		// reads a steady room's standing target as somebody's.
 		if (Math.Abs(holding - asked) <= SameTemperature)
@@ -1301,6 +1318,9 @@ internal sealed class DrivesTheRooms
 		public bool? LastSwitched { get; set; }
 
 		public Stamped<double>? HandChange { get; set; }
+
+		/// <summary>When Automatic last ended a hand change; a target set before it is that change, not a new one.</summary>
+		public DateTimeOffset? ReleasedAt { get; set; }
 
 		/// <summary>The arrival this room's warm-up was last asked for, so the same one is not asked for twice.</summary>
 		public DateTimeOffset? ArrivalAsked { get; set; }

@@ -51,12 +51,69 @@ public sealed class TheRoomPageSliderTests
 		Assert.Equal(Morning.AddMinutes(1).AddMinutes(90), held.NextChangeAt);
 	}
 
+	[Fact]
+	public async Task Automatic_ends_the_hold_and_the_next_pass_commands_the_plan_once()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", Morning)]);
+		Published events = new();
+		ManualSetPoints picks = new();
+		DrivesTheRooms driver = ADrivenCabin.Over(
+			open,
+			new InMemorySettingsStore(ACabin.WithOneRoom(away: 4, home: 20)),
+			new AReporter().Reports,
+			outdoor: OutdoorChoice.Nothing,
+			houseMode: TheRoomsFollowTheHouseModeTests.Cabin(),
+			startsAt: Morning,
+			publisher: events,
+			picked: picks,
+			rooms: new AreaConfig { AreaId = ACabin.RoomId, OverrideDurationMinutes = 90 }).Driver;
+
+		await driver.RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
+		picks.Pick(ACabin.RoomId, 23.5);
+		await driver.RunAsync(States(Thermostat(20.0)), Morning.AddMinutes(1), CancellationToken.None);
+		await driver.RunAsync(States(Thermostat(23.5, Morning.AddMinutes(1).AddSeconds(2))), Morning.AddMinutes(2), CancellationToken.None);
+		Assert.Equal(AreaState.OverriddenOn, events.Seen[^1].State);
+		int before = open.Core.Calls.Count;
+
+		picks.Automatic(ACabin.RoomId);
+
+		// The pass that takes Automatic still reads the released 23.5.
+		await driver.RunAsync(States(Thermostat(23.5, Morning.AddMinutes(1).AddSeconds(2))), Morning.AddMinutes(3), CancellationToken.None);
+
+		SentCall called = Assert.Single(SetTemperatures(open, before));
+		Assert.Matches("\"temperature\":20(\\.0)?[,}]", called.Json);
+		Assert.NotEqual(AreaState.OverriddenOn, events.Seen[^1].State);
+
+		// A later pass reading the released 23.5 again must not hold it as a new manual change.
+		await driver.RunAsync(States(Thermostat(23.5, Morning.AddMinutes(1).AddSeconds(2))), Morning.AddMinutes(4), CancellationToken.None);
+		Assert.NotEqual(AreaState.OverriddenOn, events.Seen[^1].State);
+		int sent = SetTemperatures(open, before).Count;
+
+		await driver.RunAsync(States(Thermostat(20.0, Morning.AddMinutes(3).AddSeconds(2))), Morning.AddMinutes(5), CancellationToken.None);
+		await driver.RunAsync(States(Thermostat(20.0, Morning.AddMinutes(3).AddSeconds(2))), Morning.AddMinutes(6), CancellationToken.None);
+
+		Assert.Equal(sent, SetTemperatures(open, before).Count);
+		Assert.NotEqual(AreaState.OverriddenOn, events.Seen[^1].State);
+	}
+
+	private static List<SentCall> SetTemperatures(AnOpenConnection open, int skip) =>
+		[.. open.Core.Calls.Skip(skip).Where(call => call.Action.EndsWith(HeatingActions.SetTemperature, StringComparison.Ordinal))];
+
 	[Theory]
-	[InlineData(120, "Holds for 2 hours")]
-	[InlineData(90, "Holds for 1 hour 30 minutes")]
-	[InlineData(45, "Holds for 45 minutes")]
-	public void The_hold_text_names_the_configured_hold(int minutes, string words) =>
-		Assert.Equal(words, ManualHold.Words(minutes));
+	[InlineData(120, "2 hours")]
+	[InlineData(90, "1 hour 30 minutes")]
+	[InlineData(45, "45 minutes")]
+	public void The_idle_hold_text_names_the_configured_hold_and_links_to_the_rooms_setting(int minutes, string duration)
+	{
+		Assert.Equal($"A changed temperature holds for {duration}", $"{ManualHold.IdleLead} {ManualHold.Duration(minutes)}");
+		Assert.Equal("room/stue#settings", ManualHold.SettingHref("stue"));
+	}
+
+	[Fact]
+	public void The_held_text_names_when_the_hold_ends() =>
+		Assert.Equal(
+			"Held until 10:30",
+			ManualHold.Until(new DateTimeOffset(2026, 12, 12, 9, 30, 0, TimeSpan.Zero), TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo")));
 
 	private sealed class Published : IStatePublisher
 	{

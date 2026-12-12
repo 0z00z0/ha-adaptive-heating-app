@@ -7,11 +7,10 @@
    rest of the page paints with. *@
 
 <TickRegion Clock="@Model">
-	<div class="room-head">
 	<div class="d2-hero">
 		<LampCard Name="@Model.PageName" LampStyle="@LampStyle" Big="@Big" BigSub="@BigSub">
 			@* The room's on and off lives in the identity fold. *@
-			<AdaptiveHeating.Page.Components.Room.ManualTemperature Model="@Model" />
+			<AdaptiveHeating.Page.Components.Room.ManualTemperature Model="@Model" OnHoldSetting="@OnHoldSetting" />
 
 			@if (Model.ShowsStatus)
 			{
@@ -24,9 +23,9 @@
 			}
 		</LampCard>
 
-		<NowCard Warnings="@Warnings" Facts="@Facts" />
-	</div>
-	<AdaptiveHeating.Page.Components.Room.RoomHeadGraph AreaId="@Model.RequestedAreaId" />
+		<NowCard Warnings="@Warnings" Facts="@Facts">
+			<AdaptiveHeating.Page.Components.Room.RoomHeadGraph AreaId="@Model.RequestedAreaId" />
+		</NowCard>
 	</div>
 
 	@if (!Model.IsEnabled)
@@ -51,6 +50,9 @@
 @code {
 	[Parameter, EditorRequired]
 	public RoomPageModel Model { get; set; } = default!;
+
+	[Parameter]
+	public EventCallback OnHoldSetting { get; set; }
 
 	private string? LampStyle => Model.Card?.Temperature is { } reading
 		? $"--lampc: {AdaptiveHeating.Page.Presentation.TemperatureColour.Css(reading)}; --lvl: 1"

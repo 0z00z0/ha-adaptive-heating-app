@@ -51,7 +51,7 @@ else
 {
 	<a class="back" href="">&lsaquo; Dashboard</a>
 
-	<RoomHero Model="@_model" />
+	<RoomHero Model="@_model" OnHoldSetting="@(() => JumpTo(SettingsId))" />
 
 	@if (_model.RoomFailure is { } broken)
 	{

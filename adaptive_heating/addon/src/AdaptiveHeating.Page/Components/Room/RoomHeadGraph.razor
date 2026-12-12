@@ -10,7 +10,7 @@
 @inject ISettingsStore Store
 @inject ITemperatureHistory History
 
-@* The room's graph beside the room page's head, built by the dashboard's own model as the card's is. *@
+@* The room's graph inside the room page's status panel, built by the dashboard's own model as the card's is. *@
 
 @if (_model.Rooms.FirstOrDefault(room => string.Equals(room.AreaId, AreaId, StringComparison.Ordinal))?.Graph is { } graph)
 {

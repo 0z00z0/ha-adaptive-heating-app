@@ -16,20 +16,29 @@
 	<div class="manual-temp">
 		<div class="manual-temp-head">
 			<span class="manual-temp-value">@Celsius(Shown ?? lowest)</span>
-			@if (HeldUntil is { } until)
+			@if (HeldUntil is not null)
 			{
 				<Chip Kind="hand" Word="manual" />
-				<span class="manual-temp-hold">@ManualHold.Until(until, Household.Zone)</span>
 			}
-			else
-			{
-				<span class="manual-temp-hold">@ManualHold.Words(Model.HoldMinutes)</span>
-			}
-			<Info Label="Manual temperature">The room holds it for this time, then follows the plan again.</Info>
 		</div>
 		<input type="range" class="manual-temp-slider" aria-label="Temperature"
 			   min="@N(lowest)" max="@N(highest)" step="0.5" value="@N(Shown ?? lowest)"
 			   @oninput="Dragging" @onchange="args => Commit(slice.Id, args)" />
+		<div class="manual-temp-hold">
+			@if (HeldUntil is { } until)
+			{
+				<span>@ManualHold.Until(until, Household.Zone)</span>
+			}
+			else
+			{
+				<span>@ManualHold.IdleLead <a href="@ManualHold.SettingHref(Model.RequestedAreaId)" @onclick="OnHoldSetting" @onclick:preventDefault>@ManualHold.Duration(Model.HoldMinutes)</a></span>
+			}
+			<Info Label="Manual temperature">The plan takes the room back after this time. Automatic returns to the plan now.</Info>
+		</div>
+		@if (HeldUntil is { } held)
+		{
+			<button type="button" class="btn manual-temp-auto" @onclick="() => Automatic(slice.Id, held)">Automatic</button>
+		}
 	</div>
 }
 
@@ -37,14 +46,21 @@
 	[Parameter, EditorRequired]
 	public RoomPageModel Model { get; set; } = default!;
 
+	/// <summary>Opens the room's settings fold, where the hold time is set.</summary>
+	[Parameter]
+	public EventCallback OnHoldSetting { get; set; }
+
 	private double? _dragging;
 	private double? _picked;
+	private DateTimeOffset? _released;
 
 	private bool Shows => Model.IsEnabled && Model.RoomFailure is null && Model.ShowLevelsCard && Model.Slice is { Thermostat.Length: > 0 };
 
 	private AreaSnapshot? Snapshot => Cache.Find(Model.RequestedAreaId, Model.RoomName);
 
-	private DateTimeOffset? HeldUntil => Snapshot is { State: AreaState.OverriddenOn, NextChangeAt: { } until } ? until : null;
+	// A released hold reads as ended until the pass publishes; a new hold carries another end and shows.
+	private DateTimeOffset? HeldUntil =>
+		Snapshot is { State: AreaState.OverriddenOn, NextChangeAt: { } until } && until != _released ? until : null;
 
 	// The pick stands until the thermostat reports it, so the slider does not jump back while the pass runs.
 	private double? Shown
@@ -78,6 +94,14 @@
 
 		_picked = celsius;
 		Picks.Pick(roomId, celsius);
+	}
+
+	private void Automatic(string roomId, DateTimeOffset held)
+	{
+		_dragging = null;
+		_picked = null;
+		_released = held;
+		Picks.Automatic(roomId);
 	}
 
 	private static double? Read(ChangeEventArgs args) =>
