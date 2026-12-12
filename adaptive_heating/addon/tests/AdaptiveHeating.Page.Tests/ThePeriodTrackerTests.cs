@@ -54,6 +54,49 @@ public sealed class ThePeriodTrackerTests
 			log.Lines.Count(line => line.Level == LogLevel.Warning && line.Said.Contains("Ukjent", StringComparison.Ordinal)));
 	}
 
+	// Something else sets the dropdown back after every write; unbounded, each echo is a fresh write.
+	[Fact]
+	public void A_dropdown_set_back_by_something_else_gets_three_writes_then_none_for_five_minutes()
+	{
+		const string Ours = "Natt";
+		const string Theirs = "Morgen";
+
+		AHouseUnderTest house = new(
+			CoreUnderTest.State(HouseMode, "Hjemme", """{ "options": ["Hjemme", "Sover", "Borte"] }"""),
+			CoreUnderTest.State(Dropdown, Theirs, """{ "options": ["Morgen", "Natt"] }"""));
+
+		DateTimeOffset start = Day + TimeSpan.FromHours(23.5);
+		HistoricalScheduler scheduler = new(start);
+		LogUnderTest<ModeMonitor> log = new();
+
+		// Drained here, not inside the call, so an unbounded loop ends the test instead of the stack.
+		int answered = 0;
+		void SetBackEveryWrite()
+		{
+			for (int round = 0; round < 500 && WritesOf(house, Ours) > answered; round++)
+			{
+				answered++;
+				house.Reports(CoreUnderTest.State(Dropdown, Ours, "{}"));
+				house.Reports(CoreUnderTest.State(Dropdown, Theirs, "{}"));
+			}
+		}
+
+		using ModeMonitor monitor = Monitor(house, scheduler, PeriodAuthority.AdaptiveLighting, NullLogger.Instance, log);
+		monitor.Start();
+		SetBackEveryWrite();
+
+		Assert.Equal(3, WritesOf(house, Ours));
+		Assert.Single(log.Lines, line => line.Level == LogLevel.Warning && line.Said.Contains(Dropdown, StringComparison.Ordinal));
+
+		scheduler.AdvanceTo(start + TimeSpan.FromMinutes(4.9));
+		SetBackEveryWrite();
+		Assert.Equal(3, WritesOf(house, Ours));
+
+		scheduler.AdvanceTo(start + TimeSpan.FromMinutes(5.1));
+		SetBackEveryWrite();
+		Assert.Equal(6, WritesOf(house, Ours));
+	}
+
 	private static void RunAcrossTheBoundary(
 		AHouseUnderTest house,
 		PeriodAuthority authority,
@@ -63,6 +106,19 @@ public sealed class ThePeriodTrackerTests
 		TimeSpan start = TimeSpan.Parse(startsAt, System.Globalization.CultureInfo.InvariantCulture);
 		HistoricalScheduler scheduler = new(Day + start);
 
+		using ModeMonitor monitor = Monitor(house, scheduler, authority, log ?? NullLogger.Instance, NullLogger.Instance);
+
+		monitor.Start();
+		scheduler.AdvanceTo(Day + start + TimeSpan.FromMinutes(5));
+	}
+
+	private static ModeMonitor Monitor(
+		AHouseUnderTest house,
+		HistoricalScheduler scheduler,
+		PeriodAuthority authority,
+		ILogger readerLog,
+		ILogger monitorLog)
+	{
 		GlobalConfig global = new()
 		{
 			HouseMode = new HouseModeConfig
@@ -93,20 +149,23 @@ public sealed class ThePeriodTrackerTests
 			new TimePeriodConfig { Id = "period_002", Name = "Night", Start = "23:00", SetsModeId = "Sover" }
 		];
 
-		using ModeMonitor monitor = new(
+		return new ModeMonitor(
 			house,
 			global,
-			NullLogger.Instance,
+			monitorLog,
 			scheduler,
 			periods,
 			() => new SunTimes(null, null),
 			areaMotionSensors: [],
-			periodSelect: PeriodSelectReader.For(house, global, log ?? NullLogger.Instance),
+			periodSelect: PeriodSelectReader.For(house, global, readerLog),
 			zone: TimeZoneInfo.Utc);
-
-		monitor.Start();
-		scheduler.AdvanceTo(Day + start + TimeSpan.FromMinutes(5));
 	}
+
+	private static int WritesOf(AHouseUnderTest house, string option) =>
+		house.Calls.Count(call =>
+			call.Service == "select_option"
+			&& call.Target?.EntityIds?.Contains(Dropdown) == true
+			&& JsonSerializer.SerializeToElement(call.Data).GetProperty("option").GetString() == option);
 
 	private static string[] OptionsWrittenTo(AHouseUnderTest house, string entityId) =>
 	[

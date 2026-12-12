@@ -18,6 +18,10 @@
 					}
 				</InfoPopover>
 			}
+			@if (PausedNote is { Length: > 0 } pausedNote)
+			{
+				<InfoPopover Label="Paused" Severity="InfoSeverity.Warn">@pausedNote</InfoPopover>
+			}
 		</span>
 	</div>
 	<div class="field-control">
@@ -100,6 +104,10 @@
 	/// <summary>What an id is called and whether Home Assistant knows it, handed on to the picker.</summary>
 	[Parameter]
 	public EntityLookup? Lookup { get; set; }
+
+	/// <summary>The sentence behind a yellow (i) beside the label while the engine leaves the select alone; <c>null</c> draws no icon.</summary>
+	[Parameter]
+	public string? PausedNote { get; set; }
 
 	/// <summary>The radio group's name; two panels sharing one would make a single pair of radios.</summary>
 	[Parameter, EditorRequired]

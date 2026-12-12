@@ -23,6 +23,7 @@
 						   HomeAssistantChanged="@Model.SetHouseModeAuthority"
 						   IsAvailable="@Model.HouseModeEntityIsAvailable"
 						   IsReady="@Model.HomeAssistantIsAnswering"
+						   PausedNote="@Model.HouseModePausedNote"
 						   LiveOptions="@Model.LiveSelectOptions">
 		<Body Context="state">
 			<HouseModeStatusLine Now="@Model.Now" />

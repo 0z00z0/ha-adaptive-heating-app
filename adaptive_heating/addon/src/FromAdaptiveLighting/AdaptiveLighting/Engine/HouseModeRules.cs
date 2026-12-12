@@ -95,7 +95,7 @@ internal sealed class HouseModeRules : IDisposable
 		_isDisposed = isDisposed;
 		_raiseChanged = raiseChanged;
 
-		_modeSelect = new SelectMirror(ha, global.HouseMode?.Entity, !HouseModeIsHomeAssistants);
+		_modeSelect = new SelectMirror(ha, global.HouseMode?.Entity, !HouseModeIsHomeAssistants, logger, () => scheduler.Now);
 	}
 
 	/// <summary>Whether the engine is currently forbidden from commanding anything.</summary>

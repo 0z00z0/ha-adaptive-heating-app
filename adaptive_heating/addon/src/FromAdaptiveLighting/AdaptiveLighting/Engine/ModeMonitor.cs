@@ -97,7 +97,7 @@ public sealed class ModeMonitor : IDisposable
 
 		_periodTracker = new PeriodTracker(
 			_ha, _logger, _periods, _circadian, lastPeriod, periodSelect, _modes, _gate, () => IsDisposed, RaiseChanged,
-			afterSave);
+			afterSave, () => _scheduler.Now);
 
 		_boundary = new BoundaryTimer(_scheduler, () => _circadian.NextBoundary(_scheduler.Now), OnTick, _logger);
 	}

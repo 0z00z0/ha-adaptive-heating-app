@@ -12,6 +12,7 @@
 						  HomeAssistantChanged="@SetAuthority"
 						  IsAvailable="@IsAvailable"
 						  IsReady="@IsReady"
+						  PausedNote="@PausedNote"
 						  LiveOptions="@LiveOptions">
 		<Body Context="state">
 			@if (!state.ShowsUnavailable && CurrentIsUnmapped)
@@ -161,6 +162,10 @@
 	/// <summary>Whether Home Assistant is answering, so an empty option list can say which of the two it is.</summary>
 	[Parameter]
 	public bool IsReady { get; set; } = true;
+
+	/// <summary>Why the engine is leaving the helper alone, or <c>null</c> when it is not.</summary>
+	[Parameter]
+	public string? PausedNote { get; set; }
 
 	[Parameter]
 	public string EmptyNote { get; set; } = "Nothing to pick — type an id";

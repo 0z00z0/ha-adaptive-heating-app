@@ -918,6 +918,18 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 	public bool HasHouseModeEntity => _config.Global.HouseMode?.Entity is { Length: > 0 };
 
+	/// <summary>The sentence behind the yellow (i) beside the time-of-day select, or <c>null</c> when the engine is writing it.</summary>
+	public string? PeriodSelectPausedNote => PausedNote(_config.Global.PeriodSelect?.EntityId);
+
+	/// <summary>The same for the house-mode select.</summary>
+	public string? HouseModePausedNote => PausedNote(_config.Global.HouseMode?.EntityId);
+
+	// Read when the page draws, like the mode line: a pause that starts while the page is open shows on its next draw.
+	private string? PausedNote(string? entity) =>
+		entity is not null && SelectWrites.IsPaused(entity, DateTimeOffset.Now)
+			? $"Something else keeps changing {_catalog.FriendlyNameOrId(entity)}, so Adaptive Heating waits and tries again later."
+			: null;
+
 	public bool HouseModeEntityIsAvailable => _catalog.Knows(_config.Global.HouseMode?.EntityId);
 
 	/// <summary>Whether the document hands the mode to Home Assistant.</summary>

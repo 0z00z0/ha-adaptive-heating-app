@@ -2,7 +2,7 @@
 # developers.home-assistant.io/docs/add-ons, as it stands for Supervisor 2026.04.0: add-ons are called apps
 # there, arch is aarch64 and amd64 only, and build.yaml is no longer read.
 name: Adaptive Heating
-version: 0.6.6
+version: 0.6.7
 slug: adaptive_heating
 description: Planning, learning and the settings page for room-by-room cabin heating.
 url: https://github.com/0z00z0/ha-adaptive-heating-app

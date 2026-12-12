@@ -11,14 +11,29 @@ internal sealed class SelectMirror
 	private const string SelectDomain = "input_select";
 	private const string SelectOptionService = "select_option";
 
+	// Another writer setting the select back turns every echo into a fresh write, at Home Assistant's round-trip
+	// speed. A retry per tick (5 s or slower) never reaches the limit.
+	internal const int BurstLimit = 3;
+	internal static readonly TimeSpan BurstWindow = TimeSpan.FromSeconds(10);
+	internal static readonly TimeSpan Pause = TimeSpan.FromMinutes(5);
+
 	private readonly IHaContext _ha;
 	private readonly bool _ours;
+	private readonly ILogger _logger;
+	private readonly Func<DateTimeOffset> _now;
 
-	internal SelectMirror(IHaContext ha, string? entity, bool ours)
+	// What the burst limit counts and until when it holds; touched from Home Assistant's thread and the tick's.
+	private readonly Lock _gate = new();
+	private readonly Queue<DateTimeOffset> _recentWrites = new();
+	private DateTimeOffset _pausedUntil = DateTimeOffset.MinValue;
+
+	internal SelectMirror(IHaContext ha, string? entity, bool ours, ILogger logger, Func<DateTimeOffset> now)
 	{
 		_ha = ha ?? throw new ArgumentNullException(nameof(ha));
 		Entity = entity?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
 		_ours = ours;
+		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
+		_now = now ?? throw new ArgumentNullException(nameof(now));
 	}
 
 	/// <summary>The select's entity id, or <c>null</c> when the document names none.</summary>
@@ -42,11 +57,48 @@ internal sealed class SelectMirror
 		if (!Writes || option?.Trim() is not { Length: > 0 } wanted || AlreadyShows(wanted))
 			return false;
 
+		if (!MayWriteNow(wanted))
+			return false;
+
 		announce?.Invoke(Entity!);
+		SelectWrites.Record(Entity!, wanted, DateTimeOffset.UtcNow);
 
 		_ha.CallService(SelectDomain, SelectOptionService,
 			new ServiceTarget { EntityIds = [Entity!] }, new { option = wanted });
 
 		return true;
+	}
+
+	// Counts this write, or starts a pause when the burst limit is already spent. Warns once per pause.
+	private bool MayWriteNow(string wanted)
+	{
+		DateTimeOffset now = _now();
+
+		lock (_gate)
+		{
+			if (now < _pausedUntil)
+				return false;
+
+			while (_recentWrites.TryPeek(out DateTimeOffset oldest) && now - oldest >= BurstWindow)
+				_recentWrites.Dequeue();
+
+			if (_recentWrites.Count < BurstLimit)
+			{
+				_recentWrites.Enqueue(now);
+				return true;
+			}
+
+			_recentWrites.Clear();
+			_pausedUntil = now + Pause;
+		}
+
+		SelectWrites.Pause(Entity!, now + Pause);
+
+		_logger.LogWarning(
+			"Something else is writing {Select}: it reads '{Reads}' after {Writes} writes of '{Wanted}' within {Window} s. "
+			+ "Leaving it alone for {Pause} min.",
+			Entity, CurrentValue() ?? "(nothing)", BurstLimit, wanted, BurstWindow.TotalSeconds, Pause.TotalMinutes);
+
+		return false;
 	}
 }
