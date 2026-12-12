@@ -464,7 +464,11 @@ builder.Services.AddSingleton(services =>
 		services.GetRequiredService<ILogger<DrivesTheRooms>>(),
 		services.GetRequiredService<RoomHistory>(),
 		services.GetRequiredService<IEntityLastSeen>(),
-		services.GetRequiredService<ChangesAtTheThermostats>()));
+		services.GetRequiredService<ChangesAtTheThermostats>(),
+		services.GetRequiredService<ManualSetPoints>()));
+
+builder.Services.AddSingleton(services =>
+	new ManualSetPoints(() => services.GetRequiredService<ConnectionToTheIntegration>().OnePassPlease()));
 
 // A switched-on room that cannot be set up is told once, remembered across a restart in a note beside the settings.
 builder.Services.AddSingleton(services =>

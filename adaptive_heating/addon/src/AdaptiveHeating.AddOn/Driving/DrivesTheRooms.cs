@@ -49,6 +49,8 @@ internal sealed class DrivesTheRooms
 	/// <summary>What holds every room while the house is in a guest mode.</summary>
 	internal const string GuestHold = "guest mode";
 
+	internal const string OnTheRoomPage = "On the room page";
+
 	private readonly ISettingsStore _store;
 	private readonly Thermostats _thermostats;
 	private readonly CoreApi _api;
@@ -63,6 +65,7 @@ internal sealed class DrivesTheRooms
 	private readonly RoomHistory _history;
 	private readonly IEntityLastSeen? _lastSeen;
 	private readonly IStatePublisher? _publisher;
+	private readonly ManualSetPoints _picked;
 	private readonly ILogger _logger;
 	private readonly Dictionary<string, RoomDriving> _driving = new(StringComparer.Ordinal);
 
@@ -97,9 +100,11 @@ internal sealed class DrivesTheRooms
 		ILogger<DrivesTheRooms> logger,
 		RoomHistory? history = null,
 		IEntityLastSeen? lastSeen = null,
-		IStatePublisher? publisher = null)
+		IStatePublisher? publisher = null,
+		ManualSetPoints? picked = null)
 	{
 		_publisher = publisher;
+		_picked = picked ?? new ManualSetPoints();
 		_store = store ?? throw new ArgumentNullException(nameof(store));
 		_thermostats = thermostats ?? throw new ArgumentNullException(nameof(thermostats));
 		_api = api ?? throw new ArgumentNullException(nameof(api));
@@ -781,7 +786,23 @@ internal sealed class DrivesTheRooms
 		if (thermostat.Target is not { } holding)
 			return 0;
 
-		if (NoteAHandChange(thermostat, holding, asked.Value.Temperature, driving, gates.AutomationsCountAsHand, now) is { } noted)
+		// A room page pick is held as a hand change at the thermostat is; the pass below commands it.
+		if (_picked.Take(room.Id) is { } picked)
+		{
+			driving.HandChange = new Stamped<double>(picked, Stamp.Certain(now), ChangeOrigin.SettingsPage)
+			{
+				By = new SetBy(null, null, null, OnTheRoomPage, null)
+			};
+
+			_history.Changed(room.Id, now, OnTheRoomPage, null, null);
+
+			await _reports
+				.ReportAsync(
+					HeatingReport.About(WhatHappened.HandChange, now, room.Id) with { Temperature = picked, Named = OnTheRoomPage },
+					token)
+				.ConfigureAwait(false);
+		}
+		else if (NoteAHandChange(thermostat, holding, asked.Value.Temperature, driving, gates.AutomationsCountAsHand, now) is { } noted)
 		{
 			await _reports
 				.ReportAsync(
@@ -858,7 +879,9 @@ internal sealed class DrivesTheRooms
 		driving.LastCommanded = resolved.Temperature;
 		driving.CommandedAt = now;
 		driving.LandedAs = null;
-		driving.HandChange = null;
+
+		if (resolved.Source is not TargetSource.HandChange)
+			driving.HandChange = null;
 
 		Offer(told, room.Id, resolved);
 
@@ -1163,6 +1186,13 @@ internal sealed class DrivesTheRooms
 	{
 		// While a warm-up or a hold runs, the published target is theirs and says nothing about a person.
 		if (thermostat.WarmUpRunning || thermostat.HoldUnexpiredAt(now))
+			return null;
+
+		// A reading from before a room page pick was commanded must not clear the pick as back on the plan.
+		if (driving.HandChange is { Origin: ChangeOrigin.SettingsPage }
+			&& thermostat.TargetSetAt is { } setAt
+			&& driving.CommandedAt is { } commandedAt
+			&& setAt < commandedAt)
 			return null;
 
 		// What the mode asks moves nothing whoever set it, so the room is back on the plan; without this every start

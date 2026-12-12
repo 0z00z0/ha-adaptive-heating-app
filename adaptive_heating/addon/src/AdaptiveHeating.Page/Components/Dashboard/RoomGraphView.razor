@@ -1,0 +1,73 @@
+@* One room's graph, as the tile and the room page both draw it. *@
+
+<span class="rt-graph" aria-hidden="true">
+	<span class="rt-plot">
+		<svg viewBox="0 0 100 100" preserveAspectRatio="none">
+			<line class="rt-nowline" x1="@N(Graph.NowX)" x2="@N(Graph.NowX)" y1="0" y2="100" />
+			@foreach (IReadOnlyList<GraphPoint> run in Graph.PlannedBehind)
+			{
+				<polyline class="rt-plan" points="@Points(run)" />
+			}
+			<polyline class="rt-plan rt-ahead" points="@Points(Graph.PlannedAhead)" />
+			<polyline class="rt-est" points="@Points(Graph.Estimate)" />
+			@foreach (IReadOnlyList<GraphPoint> run in Graph.Measured)
+			{
+				@if (run.Count == 1)
+				{
+					<line class="rt-air rt-dot" x1="@N(run[0].X)" x2="@N(run[0].X)" y1="@N(run[0].Y)" y2="@N(run[0].Y)" />
+				}
+				else
+				{
+					<polyline class="rt-air" points="@Points(run)" />
+				}
+			}
+		</svg>
+		@foreach ((GraphSetpoint mark, bool named) in Labelled(Graph))
+		{
+			<span class="rt-sp" style="@Place(mark)"></span>
+			@if (named)
+			{
+				<span class="rt-sp-label @(mark.Y < LabelBelow ? "below" : "above")" style="@Place(mark)">@Degree(mark.Celsius)</span>
+			}
+		}
+		<span class="rt-y rt-top">@Degrees(Graph.Highest)</span>
+		<span class="rt-y rt-bottom">@Degrees(Graph.Lowest)</span>
+	</span>
+	<span class="rt-x">
+		@foreach (GraphTick tick in Graph.Ticks)
+		{
+			<span style="left: @N(tick.X)%">@tick.Label</span>
+		}
+	</span>
+</span>
+
+@code {
+	/// <summary>A mark nearer another than this share of the plot's width gets no label.</summary>
+	public const double LabelApart = 14;
+
+	// A mark in the top fifth of the plot is labelled under its dot; there is no room above it.
+	private const double LabelBelow = 22;
+
+	[Parameter, EditorRequired]
+	public RoomGraph Graph { get; set; } = default!;
+
+	private static string Degrees(double celsius) => $"{celsius.ToString("0", CultureInfo.CurrentCulture)} °C";
+
+	private static string Degree(double celsius) => $"{celsius.ToString("0.#", CultureInfo.CurrentCulture)}°";
+
+	// Attribute values are invariant: under nb-NO a comma would break the list.
+	private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+	private static string Place(GraphSetpoint mark) => $"--x: {N(mark.X)}; --y: {N(mark.Y)}";
+
+	private static string Points(IReadOnlyList<GraphPoint> run) => string.Join(' ', run.Select(point => $"{N(point.X)},{N(point.Y)}"));
+
+	/// <summary>Each mark, and whether it has room for its degrees: neither neighbour closer than <see cref="LabelApart"/>.</summary>
+	public static IReadOnlyList<(GraphSetpoint Mark, bool Named)> Labelled(RoomGraph graph)
+	{
+		List<GraphSetpoint> marks = [.. (graph.Setpoints ?? []).OrderBy(mark => mark.X)];
+
+		return [.. marks.Select((mark, index) =>
+			(mark, (index == 0 || mark.X - marks[index - 1].X >= LabelApart) && (index == marks.Count - 1 || marks[index + 1].X - mark.X >= LabelApart)))];
+	}
+}

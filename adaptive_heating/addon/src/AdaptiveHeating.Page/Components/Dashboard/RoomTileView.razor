@@ -9,20 +9,46 @@
 }
 else if (Room.Target is { } target)
 {
-	<a class="tile lit lamp-glow" href="@HouseView.RoomHref(Room.AreaId)" style="@Paint(target)">
-		<b>@Room.Name</b>
-		@if (Room.IsHandHeld)
+	<a class="tile lit lamp-glow @HeaderClass" href="@HouseView.RoomHref(Room.AreaId)" style="@Paint(target)">
+		@if (Header == TileHeader.Stacked)
 		{
-			<Chip Kind="hand" Word="manual" />
+			<b>@Room.Name</b>
+			@if (Room.IsHandHeld)
+			{
+				<Chip Kind="hand" Word="manual" />
+			}
+			<span class="pct">
+				<i class="lampdot" aria-hidden="true"></i>
+				<span>@Celsius(target)</span>
+				<small>planned</small>
+			</span>
+			@if (Room.Measured is { } measured)
+			{
+				<span class="rt-now">@Celsius(measured) <small>now</small></span>
+			}
 		}
-		<span class="pct">
-			<i class="lampdot" aria-hidden="true"></i>
-			<span>@Celsius(target)</span>
-			<small>planned</small>
-		</span>
-		@if (Room.Measured is { } measured)
+		else
 		{
-			<span class="rt-now">@Celsius(measured) <small>now</small></span>
+			<span class="rt-head">
+				<span class="rt-title">
+					<b>@Room.Name</b>
+					@if (Room.IsHandHeld)
+					{
+						<Chip Kind="hand" Word="manual" />
+					}
+				</span>
+				<span class="rt-figures">
+					<span class="rt-planned">
+						<i class="lampdot" aria-hidden="true"></i>
+						<span>@Celsius(target)</span>
+						<small>planned</small>
+					</span>
+					@if (Room.Measured is { } measured)
+					{
+						<span class="rt-now">@Celsius(measured) <small>now</small></span>
+					}
+				</span>
+			</span>
 		}
 		@if (Room.Rate is { } rate)
 		{
@@ -30,38 +56,7 @@ else if (Room.Target is { } target)
 		}
 		@if (Room.Graph is { } graph)
 		{
-			<span class="rt-graph" aria-hidden="true">
-				<span class="rt-plot">
-					<svg viewBox="0 0 100 100" preserveAspectRatio="none">
-						<line class="rt-nowline" x1="@N(graph.NowX)" x2="@N(graph.NowX)" y1="0" y2="100" />
-						@foreach (IReadOnlyList<GraphPoint> run in graph.PlannedBehind)
-						{
-							<polyline class="rt-plan" points="@Points(run)" />
-						}
-						<polyline class="rt-plan rt-ahead" points="@Points(graph.PlannedAhead)" />
-						<polyline class="rt-est" points="@Points(graph.Estimate)" />
-						@foreach (IReadOnlyList<GraphPoint> run in graph.Measured)
-						{
-							@if (run.Count == 1)
-							{
-								<line class="rt-air rt-dot" x1="@N(run[0].X)" x2="@N(run[0].X)" y1="@N(run[0].Y)" y2="@N(run[0].Y)" />
-							}
-							else
-							{
-								<polyline class="rt-air" points="@Points(run)" />
-							}
-						}
-					</svg>
-					<span class="rt-y rt-top">@Degrees(graph.Highest)</span>
-					<span class="rt-y rt-bottom">@Degrees(graph.Lowest)</span>
-				</span>
-				<span class="rt-x">
-					@foreach (GraphTick tick in graph.Ticks)
-					{
-						<span style="left: @N(tick.X)%">@tick.Label</span>
-					}
-				</span>
-			</span>
+			<RoomGraphView Graph="@graph" />
 		}
 	</a>
 }
@@ -77,15 +72,19 @@ else
 	[Parameter, EditorRequired]
 	public RoomTile Room { get; set; } = default!;
 
+	/// <summary>The dashboard stacks the heading; the dashboard card puts it on one line or two.</summary>
+	[Parameter]
+	public TileHeader Header { get; set; } = TileHeader.Stacked;
+
+	private string HeaderClass => Header switch
+	{
+		TileHeader.OneLine => "head-one",
+		TileHeader.TwoLines => "head-two",
+		_ => ""
+	};
+
 	// A temperature's own colour in place of a lamp's glow; TemperatureColour writes invariant integers.
 	private static string Paint(double celsius) => $"--lampc: {TemperatureColour.Css(celsius)}; --lvl: 1";
 
 	private static string Celsius(double celsius) => $"{celsius.ToString("0.#", CultureInfo.CurrentCulture)} °C";
-
-	private static string Degrees(double celsius) => $"{celsius.ToString("0", CultureInfo.CurrentCulture)} °C";
-
-	// Attribute values are invariant: under nb-NO a comma would break the list.
-	private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
-
-	private static string Points(IReadOnlyList<GraphPoint> run) => string.Join(' ', run.Select(point => $"{N(point.X)},{N(point.Y)}"));
 }

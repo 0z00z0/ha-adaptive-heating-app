@@ -20,6 +20,9 @@ public readonly record struct GraphPoint(double X, double Y);
 
 public sealed record GraphTick(double X, string Label);
 
+/// <summary>A point where the planned set-point changes, with the new set-point in degrees.</summary>
+public sealed record GraphSetpoint(double X, double Y, double Celsius);
+
 /// <summary>A room's last day and next hours, ready to draw. Each list in a list of runs is one unbroken line.</summary>
 public sealed record RoomGraph(
 	IReadOnlyList<IReadOnlyList<GraphPoint>> Measured,
@@ -29,13 +32,20 @@ public sealed record RoomGraph(
 	double NowX,
 	double Lowest,
 	double Highest,
-	IReadOnlyList<GraphTick> Ticks)
+	IReadOnlyList<GraphTick> Ticks,
+	IReadOnlyList<GraphSetpoint>? Setpoints = null)
 {
 	public static readonly TimeSpan Behind = TimeSpan.FromHours(24);
 
 	public static readonly TimeSpan Ahead = TimeSpan.FromHours(6);
 
-	private static readonly TimeSpan TickEvery = TimeSpan.FromHours(12);
+	// Steps a label can be a multiple of, shortest first; the first that leaves at most MostLabels is used.
+	private static readonly int[] TickStepsInHours = [1, 2, 3, 4, 6, 12, 24, 48];
+
+	private const int MostLabels = 3;
+
+	// Labels nearer an edge than this share of the width are left out; they would run into the axis text.
+	private const double EdgeMargin = 6;
 
 	public bool IsEmpty => Measured.Count == 0 && PlannedBehind.Count == 0 && PlannedAhead.Count == 0;
 
@@ -47,14 +57,16 @@ public sealed record RoomGraph(
 		TemperatureSample? live,
 		IReadOnlyList<(DateTimeOffset At, double? Temperature)> ahead,
 		double? rate,
-		TimeZoneInfo zone)
+		TimeZoneInfo zone,
+		GraphSpan? span = null)
 	{
 		ArgumentNullException.ThrowIfNull(history);
 		ArgumentNullException.ThrowIfNull(ahead);
 		ArgumentNullException.ThrowIfNull(zone);
 
-		DateTimeOffset start = now - Behind;
-		DateTimeOffset end = now + Ahead;
+		GraphSpan window = span ?? GraphSpan.Default;
+		DateTimeOffset start = now - window.Behind;
+		DateTimeOffset end = now + window.Ahead;
 
 		List<TemperatureSample> behind = [.. history.Where(sample => sample.At >= start && sample.At <= now).OrderBy(sample => sample.At)];
 
@@ -117,7 +129,18 @@ public sealed record RoomGraph(
 			Percent(now, start, end),
 			lowest,
 			highest,
-			ClockTicks(start, end, zone));
+			ClockTicks(start, end, zone),
+			window.Setpoints ? [.. planned.SelectMany(Changes).Concat(Changes(forward)).Select(point => new GraphSetpoint(At(point).X, At(point).Y, point.Value))] : []);
+	}
+
+	// A step is two points at one moment with two values; the second is the new set-point.
+	private static IEnumerable<(DateTimeOffset At, double Value)> Changes(IReadOnlyList<(DateTimeOffset At, double Value)> line)
+	{
+		for (int index = 1; index < line.Count; index++)
+		{
+			if (line[index].At == line[index - 1].At && line[index].Value != line[index - 1].Value)
+				yield return line[index];
+		}
 	}
 
 	// A gap ends a run and the next value starts a new one; nothing is drawn across it.
@@ -161,17 +184,40 @@ public sealed record RoomGraph(
 	private static double Percent(DateTimeOffset at, DateTimeOffset start, DateTimeOffset end) =>
 		Math.Clamp((at - start) / (end - start) * 100, 0, 100);
 
-	// On the household's own midnight and noon, so the labels read as the clock on the wall.
+	// On the household's own clock, so the labels read as the wall does; the step is the shortest that leaves few enough labels.
 	private static List<GraphTick> ClockTicks(DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone)
 	{
-		DateTimeOffset local = TimeZoneInfo.ConvertTime(start, zone);
-		DateTimeOffset tick = new(local.Year, local.Month, local.Day, local.Hour < 12 ? 0 : 12, 0, 0, local.Offset);
 		List<GraphTick> ticks = [];
 
-		for (tick += TickEvery; tick < end; tick += TickEvery)
+		foreach (int hours in TickStepsInHours)
 		{
+			ticks = ClockTicksEvery(TimeSpan.FromHours(hours), start, end, zone);
+
+			if (ticks.Count <= MostLabels)
+				break;
+		}
+
+		return ticks;
+	}
+
+	private static List<GraphTick> ClockTicksEvery(TimeSpan step, DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone)
+	{
+		DateTimeOffset local = TimeZoneInfo.ConvertTime(start, zone);
+		DateTimeOffset midnight = new(local.Year, local.Month, local.Day, 0, 0, 0, local.Offset);
+		DateTimeOffset tick = midnight + (step * Math.Floor((local - midnight) / step));
+		List<GraphTick> ticks = [];
+
+		for (tick += step; tick < end; tick += step)
+		{
+			double x = Percent(tick, start, end);
+
+			if (x < EdgeMargin || x > 100 - EdgeMargin)
+				continue;
+
 			DateTimeOffset onTheWall = TimeZoneInfo.ConvertTime(tick, zone);
-			ticks.Add(new GraphTick(Percent(tick, start, end), onTheWall.ToString("HH:mm", CultureInfo.CurrentCulture)));
+
+			// A whole-day step names the day; the clock would read 00:00 every time.
+			ticks.Add(new GraphTick(x, onTheWall.ToString(step >= TimeSpan.FromHours(24) ? "ddd" : "HH:mm", CultureInfo.CurrentCulture)));
 		}
 
 		return ticks;

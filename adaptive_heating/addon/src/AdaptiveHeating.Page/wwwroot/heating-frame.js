@@ -6,6 +6,10 @@
 	Every other page asks Home Assistant's app panel for its route and goes to the tail it is handed, so a link to
 	/app/<slug>/room/<area_id> opens that room, also when the panel is already open. Only a tail that changed
 	moves the page: the panel repeats the same one whenever it resizes.
+
+	The first move replaces the frame's history entry instead of adding one, so one Back from the room returns to
+	Home Assistant's previous page. Adding one left the app's start page between the two, and going back to it
+	made the panel hand the tail again.
 */
 (function () {
 	'use strict';
@@ -26,6 +30,7 @@
 	}
 
 	var last = null;
+	var moved = false;
 
 	window.addEventListener('message', function (event) {
 		var data = event.data;
@@ -48,8 +53,14 @@
 
 		var target = new URL(tail, document.baseURI).href;
 
+		var replace = !moved;
+
+		moved = true;
+
 		if (window.Blazor && window.Blazor.navigateTo) {
-			window.Blazor.navigateTo(target);
+			window.Blazor.navigateTo(target, { replaceHistoryEntry: replace });
+		} else if (replace) {
+			window.location.replace(target);
 		} else {
 			window.location.assign(target);
 		}

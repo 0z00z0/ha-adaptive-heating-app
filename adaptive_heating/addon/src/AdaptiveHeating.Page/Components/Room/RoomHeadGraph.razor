@@ -1,0 +1,45 @@
+@implements IDisposable
+@using AdaptiveLighting.Web.Services
+@inject AreaSnapshotCache Cache
+@inject IActivityRecord Log
+@inject HeatingDocumentHost Engine
+@inject ModeService Service
+@inject HaCatalog Catalog
+@inject TheHouseholdClock Household
+@inject ILogger<RoomHeadGraph> Logger
+@inject ISettingsStore Store
+@inject ITemperatureHistory History
+
+@* The room's graph beside the room page's head, built by the dashboard's own model as the card's is. *@
+
+@if (_model.Rooms.FirstOrDefault(room => string.Equals(room.AreaId, AreaId, StringComparison.Ordinal))?.Graph is { } graph)
+{
+	<div class="room-head-graph">
+		<RoomGraphView Graph="@graph" />
+	</div>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public string AreaId { get; set; } = "";
+
+	private DashboardPageModel _model = default!;
+
+	protected override void OnInitialized()
+	{
+		_model = new DashboardPageModel(Cache, Log, Engine, Service, Catalog, Household.Zone, Logger, work => InvokeAsync(work), Store, History)
+		{
+			Span = GraphSpan.Default with { Setpoints = true }
+		};
+		_model.Changed += Refresh;
+		_model.Start();
+	}
+
+	private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+	public void Dispose()
+	{
+		_model.Changed -= Refresh;
+		_model.Dispose();
+	}
+}

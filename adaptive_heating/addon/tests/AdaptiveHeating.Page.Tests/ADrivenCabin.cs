@@ -66,6 +66,7 @@ internal sealed class ADrivenCabin
 		AdaptiveLighting.Abstractions.IStatePublisher? publisher = null,
 		ILogger<DrivesTheRooms>? logger = null,
 		AreaSettings? defaults = null,
+		ManualSetPoints? picked = null,
 		params AreaConfig[] rooms)
 	{
 		ArgumentNullException.ThrowIfNull(open);
@@ -119,7 +120,8 @@ internal sealed class ADrivenCabin
 			record,
 			houseModeRules,
 			logger ?? NullLogger<DrivesTheRooms>.Instance,
-			publisher: publisher);
+			publisher: publisher,
+			picked: picked);
 
 		return new ADrivenCabin(driver, arrivals, record, calendars, () => document = Read());
 	}

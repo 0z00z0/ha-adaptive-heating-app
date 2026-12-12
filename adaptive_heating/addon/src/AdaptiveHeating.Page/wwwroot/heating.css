@@ -220,7 +220,7 @@
 .rt-now small { font-weight: var(--w-body); color: var(--ink-3); }
 .rt-rate { font-size: var(--t-xs); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .rt-graph { display: block; width: 100%; }
-.rt-plot { position: relative; display: block; height: 64px; padding-left: 38px; }
+.rt-plot { position: relative; display: block; height: 104px; padding-left: 38px; }
 .rt-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .rt-plot polyline, .rt-plot line { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
 .rt-air { stroke: var(--ink); stroke-width: 1.75; }
@@ -234,6 +234,16 @@
 .rt-bottom { bottom: 0; }
 .rt-x { position: relative; display: block; height: 13px; margin: 3px 0 0 38px; }
 .rt-x span { position: absolute; top: 0; transform: translateX(-50%); font-size: 10.5px; line-height: 1; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rt-head { display: flex; width: 100%; gap: 2px 12px; }
+.head-one .rt-head { flex-wrap: wrap; align-items: center; }
+.head-two .rt-head { flex-direction: column; gap: 4px; }
+.rt-title, .rt-figures { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; }
+.rt-figures { gap: 2px 12px; }
+.rt-planned { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; font-weight: var(--w-black); font-variant-numeric: tabular-nums; }
+.rt-planned small { font-size: 12px; font-weight: var(--w-med); color: var(--lit-ink-2); }
+.rt-sp { position: absolute; left: calc(38px + (100% - 38px) * var(--x) / 100); top: calc(var(--y) * 1%); width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--ink-inverse, #fff); }
+.rt-sp-label { position: absolute; left: calc(38px + (100% - 38px) * var(--x) / 100); top: calc(var(--y) * 1%); font-size: 10px; line-height: 1; color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; transform: translate(6px, -135%); }
+.rt-sp-label.below { transform: translate(6px, 35%); }
 /* ==== end Room tile graph ==== */
 
 /* ==== Dashboard card ==== */
@@ -243,3 +253,18 @@ html:has(.room-card), html:has(.room-card) body { min-height: 0; background: tra
 .room-card .tile { border-radius: 0; box-shadow: none; }
 .room-card-missing { margin: 0; padding: 16px; color: var(--ink-2); }
 /* ==== end Dashboard card ==== */
+
+/* ==== Room page head: graph beside the cards, manual temperature ==== */
+.room-head { display: grid; gap: 16px; margin-bottom: 16px; }
+.room-head .d2-hero { display: grid; gap: 16px; align-content: start; }
+.room-head-graph { padding: 16px 18px; border-radius: var(--r-big); background: var(--surface); box-shadow: inset 0 0 0 1px var(--card-line); }
+.room-head-graph .rt-plot { height: 220px; }
+@media (min-width: 721px) {
+	.room-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: start; }
+}
+.manual-temp { display: grid; gap: 8px; width: 100%; }
+.manual-temp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.manual-temp-value { font-size: 17px; font-weight: var(--w-black); font-variant-numeric: tabular-nums; }
+.manual-temp-hold { font-size: 13px; color: var(--ink-2); }
+.manual-temp-slider { width: 100%; accent-color: var(--accent); }
+/* ==== end Room page head ==== */

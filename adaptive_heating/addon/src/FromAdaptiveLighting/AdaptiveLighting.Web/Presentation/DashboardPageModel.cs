@@ -27,6 +27,9 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	private readonly ISettingsStore _store;
 	private readonly ITemperatureHistory _history;
 
+	/// <summary>The hours the room graphs cover; the card page narrows or widens it.</summary>
+	public GraphSpan Span { get; init; } = GraphSpan.Default;
+
 	private IReadOnlyList<AreaSnapshot> _snapshots = [];
 	private IReadOnlyList<RoomView> _rooms = [];
 	private IReadOnlyList<RoomTile> _roomTiles = [];
@@ -380,12 +383,13 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 		RoomGraph? graph = slice is null
 			? null
 			: RoomGraph.Build(
-				slice.Thermostat is { Length: > 0 } thermostat ? _history.Since(thermostat, Now - RoomGraph.Behind) : [],
+				slice.Thermostat is { Length: > 0 } thermostat ? _history.Since(thermostat, Now - Span.Behind) : [],
 				Now,
 				live is null ? null : new TemperatureSample(live.ReadAt, live.Temperature, live.Target),
-				snapshot.KillSwitchActive ? [] : PlannedAhead.Steps(held, _engine.Current, slice.Id, sun, HouseMode?.CurrentValue, Now, RoomGraph.Ahead, _zone),
+				snapshot.KillSwitchActive ? [] : PlannedAhead.Steps(held, _engine.Current, slice.Id, sun, HouseMode?.CurrentValue, Now, Span.Ahead, _zone),
 				rate,
-				_zone);
+				_zone,
+				Span);
 
 		return new RoomTile(room.Name, room.AreaId, snapshot.Target, snapshot.State is AreaState.OverriddenOn, live?.Temperature, rate, graph is { IsEmpty: false } ? graph : null);
 	}

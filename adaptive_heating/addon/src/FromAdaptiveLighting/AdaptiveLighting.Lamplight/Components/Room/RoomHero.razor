@@ -2,24 +2,16 @@
 @using AdaptiveLighting.Lamplight.Components.Kit
 @using AdaptiveLighting.Web.Components
 
-@* The room page's head: the room card, with the headline under its switch while something is happening, and
+@* The room page's head: the room card, with the headline under its slider while something is happening, and
    the "right now" card. The card glows in the colour of the room's own reading, from the temperature scale the
    rest of the page paints with. *@
 
 <TickRegion Clock="@Model">
+	<div class="room-head">
 	<div class="d2-hero">
 		<LampCard Name="@Model.PageName" LampStyle="@LampStyle" Big="@Big" BigSub="@BigSub">
-			@* The room's switch, in the head where the eye starts. Switching a running room off is rare, so the
-			   identity fold carries it as well. *@
-			<Pair Name="Adaptive Heating"
-				  ShowStatus="false"
-				  Word="@(Model.IsEnabled ? "ON" : "OFF")"
-				  WordKind="@(Model.IsEnabled ? "ok" : "off")"
-				  Options="@EnableOptions"
-				  Current="@(Model.IsEnabled ? 0 : 1)"
-				  OnSelect="OnEnableSelect">
-				<Help>@Model.SwitchTitle</Help>
-			</Pair>
+			@* The room's on and off lives in the identity fold. *@
+			<AdaptiveHeating.Page.Components.Room.ManualTemperature Model="@Model" />
 
 			@if (Model.ShowsStatus)
 			{
@@ -33,6 +25,8 @@
 		</LampCard>
 
 		<NowCard Warnings="@Warnings" Facts="@Facts" />
+	</div>
+	<AdaptiveHeating.Page.Components.Room.RoomHeadGraph AreaId="@Model.RequestedAreaId" />
 	</div>
 
 	@if (!Model.IsEnabled)
@@ -57,8 +51,6 @@
 @code {
 	[Parameter, EditorRequired]
 	public RoomPageModel Model { get; set; } = default!;
-
-	private static readonly IReadOnlyList<string> EnableOptions = ["On", "Off"];
 
 	private string? LampStyle => Model.Card?.Temperature is { } reading
 		? $"--lampc: {AdaptiveHeating.Page.Presentation.TemperatureColour.Css(reading)}; --lvl: 1"
@@ -111,8 +103,4 @@
 
 	private IReadOnlyList<(string Label, string Value)> Facts =>
 		[.. Model.Facts.Select(fact => (fact.Label, fact.Detail is { Length: > 0 } detail ? $"{fact.Value} ({detail})" : fact.Value))];
-
-	// Pressing the side already pressed must do nothing; this is a flip, not a wall switch.
-	private Task OnEnableSelect(int index) =>
-		index == (Model.IsEnabled ? 0 : 1) ? Task.CompletedTask : Model.ToggleEnabled();
 }

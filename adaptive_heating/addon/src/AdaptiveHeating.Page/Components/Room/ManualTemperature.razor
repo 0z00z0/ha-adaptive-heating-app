@@ -1,0 +1,90 @@
+@using AdaptiveLighting.Abstractions
+@using AdaptiveLighting.Engine
+@using AdaptiveLighting.Web.Services
+@using NetDaemon.HassModel.Entities
+@inject ManualSetPoints Picks
+@inject AreaSnapshotCache Cache
+@inject HaCatalog Catalog
+@inject TheHouseholdClock Household
+
+@* The room's temperature, set manually from the room page's head. Not drawn for a room that is not running. *@
+
+@if (Shows && Model.Slice is { } slice)
+{
+	(double lowest, double highest) = Range(slice.Thermostat);
+
+	<div class="manual-temp">
+		<div class="manual-temp-head">
+			<span class="manual-temp-value">@Celsius(Shown ?? lowest)</span>
+			@if (HeldUntil is { } until)
+			{
+				<Chip Kind="hand" Word="manual" />
+				<span class="manual-temp-hold">@ManualHold.Until(until, Household.Zone)</span>
+			}
+			else
+			{
+				<span class="manual-temp-hold">@ManualHold.Words(Model.HoldMinutes)</span>
+			}
+			<Info Label="Manual temperature">The room holds it for this time, then follows the plan again.</Info>
+		</div>
+		<input type="range" class="manual-temp-slider" aria-label="Temperature"
+			   min="@N(lowest)" max="@N(highest)" step="0.5" value="@N(Shown ?? lowest)"
+			   @oninput="Dragging" @onchange="args => Commit(slice.Id, args)" />
+	</div>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomPageModel Model { get; set; } = default!;
+
+	private double? _dragging;
+	private double? _picked;
+
+	private bool Shows => Model.IsEnabled && Model.RoomFailure is null && Model.ShowLevelsCard && Model.Slice is { Thermostat.Length: > 0 };
+
+	private AreaSnapshot? Snapshot => Cache.Find(Model.RequestedAreaId, Model.RoomName);
+
+	private DateTimeOffset? HeldUntil => Snapshot is { State: AreaState.OverriddenOn, NextChangeAt: { } until } ? until : null;
+
+	// The pick stands until the thermostat reports it, so the slider does not jump back while the pass runs.
+	private double? Shown
+	{
+		get
+		{
+			double? holding = HeldUntil is not null ? Snapshot?.Target ?? Model.Card?.Target : Model.Card?.Target ?? Snapshot?.Target;
+
+			if (_picked is { } picked && holding is { } now && Math.Abs(now - picked) < 0.25)
+				_picked = null;
+
+			return _dragging ?? _picked ?? holding;
+		}
+	}
+
+	private (double Lowest, double Highest) Range(string? thermostat)
+	{
+		EntityState? state = Catalog.StateOf(thermostat);
+
+		return ManualHold.Range(state?.AttrDouble("min_temp"), state?.AttrDouble("max_temp"));
+	}
+
+	private void Dragging(ChangeEventArgs args) => _dragging = Read(args);
+
+	private void Commit(string roomId, ChangeEventArgs args)
+	{
+		_dragging = null;
+
+		if (Read(args) is not { } celsius)
+			return;
+
+		_picked = celsius;
+		Picks.Pick(roomId, celsius);
+	}
+
+	private static double? Read(ChangeEventArgs args) =>
+		double.TryParse(args.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double celsius) ? celsius : null;
+
+	private static string Celsius(double celsius) => $"{celsius.ToString("0.0", CultureInfo.CurrentCulture)} °C";
+
+	// Attribute values are invariant: under nb-NO a comma would empty the field.
+	private static string N(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

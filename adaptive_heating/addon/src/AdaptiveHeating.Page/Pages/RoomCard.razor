@@ -20,7 +20,7 @@
 <TickRegion Clock="@_model">
 	@if (_model.Rooms.FirstOrDefault(room => string.Equals(room.AreaId, AreaId, StringComparison.Ordinal)) is { } tile)
 	{
-		<RoomTileView Room="tile" />
+		<RoomTileView Room="tile" Header="_header" />
 	}
 	else
 	{
@@ -32,12 +32,28 @@
 	[Parameter]
 	public string AreaId { get; set; } = "";
 
+	// The card writes these into the address; a missing or unreadable one keeps its default.
+	[SupplyParameterFromQuery(Name = "hours_back")]
+	public string? HoursBack { get; set; }
+
+	[SupplyParameterFromQuery(Name = "hours_ahead")]
+	public string? HoursAhead { get; set; }
+
+	[SupplyParameterFromQuery(Name = "setpoints")]
+	public string? Setpoints { get; set; }
+
+	[SupplyParameterFromQuery(Name = "layout")]
+	public string? Layout { get; set; }
+
+	private TileHeader _header;
+
 	private DashboardPageModel _model = default!;
 
 	/// <inheritdoc/>
 	protected override void OnInitialized()
 	{
-		_model = new DashboardPageModel(Cache, Log, Engine, Service, Catalog, Household.Zone, Logger, work => InvokeAsync(work), Store, History);
+		_header = GraphSpan.HeaderFrom(Layout);
+		_model = new DashboardPageModel(Cache, Log, Engine, Service, Catalog, Household.Zone, Logger, work => InvokeAsync(work), Store, History) { Span = GraphSpan.From(HoursBack, HoursAhead, Setpoints) };
 		_model.Changed += StateHasChanged;
 		_model.Start();
 	}
