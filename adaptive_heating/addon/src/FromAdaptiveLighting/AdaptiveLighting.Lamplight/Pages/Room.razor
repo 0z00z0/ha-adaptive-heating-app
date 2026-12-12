@@ -198,6 +198,7 @@ else
 											 ValueChanged="@(value => _model.SetLearntByHand(capturedKind, value))" />
 							}
 							<button type="button" class="btn danger" @onclick="() => _model.ResetLearnt(capturedKind)">@Words["Reset"]</button>
+							<span class="learnt-facts">@foreach (string part in _model.LearntFacts(kind, number)) { <span>@part</span> }</span>
 						</ChildContent>
 					</Row>
 				}
@@ -350,7 +351,7 @@ else
 	private string RestingOn(LearntNumber number) =>
 		string.Format(CultureInfo.CurrentCulture, Words["RestingOn"].Value, number.MeasurementCount);
 
-	private string LearntSummary(RoomLearntNumbers learnt) => LearntValue(learnt.WarmingRate, Words["UnitDegreesPerHour"]);
+	private string LearntSummary(RoomLearntNumbers learnt) => $"{_model.LearningWord} · {LearntValue(learnt.WarmingRate, Words["UnitDegreesPerHour"])}";
 
 	// Opens the target fold and scrolls it into view; the fold's own id is already on its <section>.
 	private async Task JumpTo(string id)

@@ -214,6 +214,12 @@
 .gear li.left-out { color: var(--ink-3); background: none; border: 1px dashed var(--line); }
 /* ==== end Room sensors ==== */
 
+/* ==== Learnt facts ==== */
+.row-ctl .learnt-facts { flex-basis: 100%; display: flex; flex-wrap: wrap; column-gap: 0.4em; font-size: var(--t-sm); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.learnt-facts > span { white-space: nowrap; }
+.learnt-facts > span + span::before { content: "· "; }
+/* ==== end Learnt facts ==== */
+
 /* ==== Room tile graph ==== */
 .tile .pct small { font-size: 12px; }
 .rt-now { font-size: var(--t-sm); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; }

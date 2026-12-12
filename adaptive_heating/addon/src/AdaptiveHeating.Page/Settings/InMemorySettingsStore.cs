@@ -16,14 +16,21 @@ public sealed class InMemorySettingsStore : ISettingsStore
 
 	private readonly Func<HeatingDocument, HeatingDocument>? _withTheValues;
 
+	private readonly TimeProvider _clock;
+
 	private HeatingDocument _document;
 
 	/// <param name="withTheValues">Fills each room's mode temperatures from the settings document, or <c>null</c>
 	/// where the caller hands them in itself.</param>
-	public InMemorySettingsStore(HeatingDocument document, Func<HeatingDocument, HeatingDocument>? withTheValues = null)
+	/// <param name="clock">Stamps a learnt number a person sets; the system clock where <c>null</c>.</param>
+	public InMemorySettingsStore(
+		HeatingDocument document,
+		Func<HeatingDocument, HeatingDocument>? withTheValues = null,
+		TimeProvider? clock = null)
 	{
 		_document = document ?? throw new ArgumentNullException(nameof(document));
 		_withTheValues = withTheValues;
+		_clock = clock ?? TimeProvider.System;
 	}
 
 	/// <inheritdoc/>
@@ -166,7 +173,7 @@ public sealed class InMemorySettingsStore : ISettingsStore
 	/// <inheritdoc/>
 	public SaveOutcome SetLearntByHand(string roomId, LearntKind kind, double? value) =>
 		Change(roomId, room =>
-			(room with { Learnt = Replace(room.Learnt, kind, held => held with { ValueSetByAPerson = value }) }, SaveOutcome.Ok));
+			(room with { Learnt = Replace(room.Learnt, kind, held => held with { ValueSetByAPerson = value, LastChangedAt = _clock.GetUtcNow() }) }, SaveOutcome.Ok));
 
 	/// <inheritdoc/>
 	public SaveOutcome SaveSlowRoom(string roomId, Func<SlowRoomRecord, SlowRoomRecord> change)

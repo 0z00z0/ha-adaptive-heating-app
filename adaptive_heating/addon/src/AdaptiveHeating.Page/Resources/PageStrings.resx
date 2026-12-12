@@ -124,7 +124,7 @@
   <data name="OutdoorTerm"><value>Outdoor term</value></data>
   <data name="OutdoorTermHelp"><value>How much the outdoor temperature raises the duty the room holds at. It errs high.</value></data>
   <data name="Band"><value>Band</value></data>
-  <data name="BandHelp"><value>How far the room may drift before the heat returns. It errs narrow.</value></data>
+  <data name="BandHelp"><value>How far the room may drift before the heat returns. It errs narrow. The integration learns it and tells the app only the value in force, so its measurements are not shown here.</value></data>
   <data name="NotMeasured"><value>Not measured</value></data>
   <data name="RestingOn"><value>Resting on {0} measurements.</value></data>
   <data name="Locked"><value>Set manually</value></data>
