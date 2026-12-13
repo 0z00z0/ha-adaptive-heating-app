@@ -1088,7 +1088,12 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 	public string? ExcludeLabel => _config.Global.ExcludeLabel;
 
-	public void SetIncludeLabel(string? value) => SetLabel(() => _config.Global.IncludeLabel = value);
+	// Never cleared from the page: with no label no room is managed, and an empty one is retaken from the integration.
+	public void SetIncludeLabel(string? value)
+	{
+		if (value is { Length: > 0 })
+			SetLabel(() => _config.Global.IncludeLabel = value);
+	}
 
 	// Exclude is non-nullable in the model, so "none" is written as an empty string. The resolver reads empty as
 	// no label: no entity can carry a nameless label, so nothing matches.

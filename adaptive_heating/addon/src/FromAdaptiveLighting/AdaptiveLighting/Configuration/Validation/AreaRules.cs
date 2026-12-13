@@ -165,6 +165,9 @@ internal static class AreaRules
 
 		ValidateHeatersAreNotOurs(area, known, result);
 
+		foreach (string left in (area.ExcludeEntities ?? []).Where(id => !IsEntityIdShaped(id)))
+			result.AddAreaWarning(area, $"“Left out” names '{left}', which is not an entity id. Remove it.");
+
 		if (known.KnownEntityIds is not { } entityIds)
 			return;
 
@@ -205,6 +208,17 @@ internal static class AreaRules
 			result.AddAreaError(
 				area,
 				$"Names '{heater}' as a heater, which is this room's own thermostat. Name the heater it switches instead.");
+	}
+
+	/// <summary>A domain and an object id around one dot, which is all the integration's left-out field accepts.</summary>
+	internal static bool IsEntityIdShaped(string? id)
+	{
+		if (id is not { Length: > 0 })
+			return false;
+
+		int dot = id.IndexOf('.', StringComparison.Ordinal);
+
+		return dot > 0 && dot < id.Length - 1 && id.IndexOf('.', dot + 1) < 0;
 	}
 
 	/// <summary>The entities whose absence counts against the room, each with its field's label on the room page.</summary>

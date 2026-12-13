@@ -182,10 +182,18 @@ internal sealed class TheHouseMode : IHouseModeStatus, IDisposable
 			house, _areas, document.Global, _facts, AreaEntityResolver.OurPlatform, NullLogger<AreaEntityResolver>.Instance);
 		HashSet<string> union = new(StringComparer.OrdinalIgnoreCase);
 
-		foreach (AreaConfig area in document.Areas)
+		// The registry cache throws once the connection drops mid-rebuild; the next reconnect rebuilds it.
+		try
 		{
-			if (resolver.TryResolve(area, document.Defaults, out ResolvedRoom? resolved, out _))
-				union.UnionWith(resolved.MotionSensors);
+			foreach (AreaConfig area in document.Areas)
+			{
+				if (resolver.TryResolve(area, document.Defaults, out ResolvedRoom? resolved, out _))
+					union.UnionWith(resolved.MotionSensors);
+			}
+		}
+		catch (InvalidOperationException)
+		{
+			union.Clear();
 		}
 
 		return union;

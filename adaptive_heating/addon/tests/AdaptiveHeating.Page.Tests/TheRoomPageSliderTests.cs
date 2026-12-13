@@ -96,6 +96,28 @@ public sealed class TheRoomPageSliderTests
 		Assert.NotEqual(AreaState.OverriddenOn, events.Seen[^1].State);
 	}
 
+	[Fact]
+	public async Task A_pick_made_while_the_thermostat_is_silent_is_dropped_not_held_later()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", Morning)]);
+		ManualSetPoints picks = new();
+		DrivesTheRooms driver = ADrivenCabin.Over(
+			open,
+			new InMemorySettingsStore(ACabin.WithOneRoom(away: 4, home: 20)),
+			new AReporter().Reports,
+			outdoor: OutdoorChoice.Nothing,
+			houseMode: TheRoomsFollowTheHouseModeTests.Cabin(),
+			startsAt: Morning,
+			picked: picks).Driver;
+
+		await driver.RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
+		picks.Pick(ACabin.RoomId, 23.5);
+		await driver.RunAsync(States(), Morning.AddMinutes(1), CancellationToken.None);
+		await driver.RunAsync(States(Thermostat(20.0)), Morning.AddMinutes(2), CancellationToken.None);
+
+		Assert.DoesNotContain(open.Core.Calls, call => call.Json.Contains("\"temperature\":23.5", StringComparison.Ordinal));
+	}
+
 	private static List<SentCall> SetTemperatures(AnOpenConnection open, int skip) =>
 		[.. open.Core.Calls.Skip(skip).Where(call => call.Action.EndsWith(HeatingActions.SetTemperature, StringComparison.Ordinal))];
 

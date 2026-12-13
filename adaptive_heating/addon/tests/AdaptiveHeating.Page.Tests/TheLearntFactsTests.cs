@@ -51,10 +51,32 @@ public sealed class TheLearntFactsTests
 	public void A_value_set_on_the_page_is_stamped_with_the_time_it_was_set()
 	{
 		ClockUnderTest clock = new(ACabin.Typed.AddDays(2));
-		InMemorySettingsStore store = new(ACabin.WithOneRoom(), clock: clock);
+		InMemorySettingsStore store = new(ACabin.WithOneRoom(), stamps: new CertainStamps(clock));
 
 		Assert.True(store.SetLearntByHand(ACabin.RoomId, LearntKind.OutdoorTerm, 0.02).Written);
 
 		Assert.Equal(ACabin.Typed.AddDays(2), store.Read().Rooms[0].Learnt.OutdoorTerm.LastChangedAt);
+	}
+
+	[Fact]
+	public void A_value_set_before_the_clock_is_set_takes_the_network_time_once_it_is()
+	{
+		DateTimeOffset hardware = ACabin.Typed.AddYears(-3);
+		DateTimeOffset network = ACabin.Typed.AddDays(2);
+		InMemorySettingsStore store = new(ACabin.WithOneRoom(), stamps: new UnsetStamps(hardware));
+
+		Assert.True(store.SetLearntByHand(ACabin.RoomId, LearntKind.OutdoorTerm, 0.02).Written);
+		LearntNumber before = store.Read().Rooms[0].Learnt.OutdoorTerm;
+		store.Receive(store.Read().WhenTheClockIsSet(network));
+		LearntNumber after = store.Read().Rooms[0].Learnt.OutdoorTerm;
+
+		Assert.Contains("changed, time not yet known", LearntFactsLine.Parts(LearntKind.OutdoorTerm, before, TimeZoneInfo.Utc));
+		Assert.Equal(network, after.LastChangedAt);
+		Assert.DoesNotContain("changed, time not yet known", LearntFactsLine.Parts(LearntKind.OutdoorTerm, after, TimeZoneInfo.Utc));
+	}
+
+	private sealed class UnsetStamps(DateTimeOffset at) : IStampSource
+	{
+		public Stamp Take() => Stamp.AgainstAnUnsetClock(at);
 	}
 }

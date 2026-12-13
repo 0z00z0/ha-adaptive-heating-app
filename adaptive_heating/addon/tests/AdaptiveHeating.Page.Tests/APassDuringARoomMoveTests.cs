@@ -146,7 +146,7 @@ public sealed class APassDuringARoomMoveTests
 					work();
 
 					return Task.CompletedTask;
-				});
+				}) { IsAdministrator = true };
 
 			page.Show(Kitchen);
 

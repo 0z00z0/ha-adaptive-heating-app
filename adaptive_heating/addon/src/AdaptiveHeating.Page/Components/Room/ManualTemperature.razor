@@ -23,7 +23,7 @@
 		</div>
 		<input type="range" class="manual-temp-slider" aria-label="Temperature"
 			   min="@N(lowest)" max="@N(highest)" step="0.5" value="@N(Shown ?? lowest)"
-			   @oninput="Dragging" @onchange="args => Commit(slice.Id, args)" />
+			   @oninput="Dragging" @onchange="args => Commit(slice.Id, args, lowest, highest)" />
 		<div class="manual-temp-hold">
 			@if (HeldUntil is { } until)
 			{
@@ -56,7 +56,8 @@
 
 	private bool Shows => Model.IsEnabled && Model.RoomFailure is null && Model.ShowLevelsCard && Model.Slice is { Thermostat.Length: > 0 };
 
-	private AreaSnapshot? Snapshot => Cache.Find(Model.RequestedAreaId, Model.RoomName);
+	// By area id alone: every heating room is an area, and a name could match another room's.
+	private AreaSnapshot? Snapshot => Cache.Find(Model.RequestedAreaId, null);
 
 	// A released hold reads as ended until the pass publishes; a new hold carries another end and shows.
 	private DateTimeOffset? HeldUntil =>
@@ -85,12 +86,15 @@
 
 	private void Dragging(ChangeEventArgs args) => _dragging = Read(args);
 
-	private void Commit(string roomId, ChangeEventArgs args)
+	private void Commit(string roomId, ChangeEventArgs args, double lowest, double highest)
 	{
 		_dragging = null;
 
-		if (Read(args) is not { } celsius)
+		// The browser holds the slider to its range; a crafted event does not.
+		if (Read(args) is not { } read || !double.IsFinite(read))
 			return;
+
+		double celsius = Math.Clamp(read, lowest, highest);
 
 		_picked = celsius;
 		Picks.Pick(roomId, celsius);

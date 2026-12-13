@@ -125,7 +125,7 @@ public sealed class ARoomMovedToAnotherAreaTests
 					work();
 
 					return Task.CompletedTask;
-				});
+				}) { IsAdministrator = true };
 
 			model.Show(ACabin.RoomId);
 

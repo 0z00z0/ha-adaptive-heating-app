@@ -72,11 +72,13 @@ internal sealed class Thermostats
 		double? fullOutputBelow = null,
 		TimeSpan? shortestTimeBetweenRelayChanges = null,
 		string? switched = null,
+		string? bandLearning = null,
 		CancellationToken token = default) =>
 		Send(HeatingActions.Domain, HeatingActions.SetRegulation, thermostat, new Dictionary<string, object?>(StringComparer.Ordinal)
 		{
 			[HeatingActions.Behaviour] = behaviour,
 			[HeatingActions.Band] = band,
+			[HeatingActions.BandLearning] = bandLearning,
 			[HeatingActions.OutdoorShiftPerDegree] = outdoorShiftPerDegree,
 			[HeatingActions.CycleLength] = cycleLength?.TotalSeconds,
 			[HeatingActions.FullOutputBelow] = fullOutputBelow,

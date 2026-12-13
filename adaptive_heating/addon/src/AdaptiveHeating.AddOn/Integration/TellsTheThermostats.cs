@@ -57,11 +57,11 @@ internal sealed class TellsTheThermostats : ISettingsStore
 
 	/// <inheritdoc/>
 	public SaveOutcome ResetLearnt(string roomId, LearntKind kind) =>
-		Tell(roomId, kind, _inner.ResetLearnt(roomId, kind));
+		Tell(roomId, kind, _inner.ResetLearnt(roomId, kind), HeatingActions.BandLearningReset);
 
 	/// <inheritdoc/>
 	public SaveOutcome SetLearntByHand(string roomId, LearntKind kind, double? value) =>
-		Tell(roomId, kind, _inner.SetLearntByHand(roomId, kind, value));
+		Tell(roomId, kind, _inner.SetLearntByHand(roomId, kind, value), value is null ? HeatingActions.BandLearningResume : null);
 
 	/// <inheritdoc/>
 	// The next pass sends the model or the learning state with the room's other settings.
@@ -119,7 +119,8 @@ internal sealed class TellsTheThermostats : ISettingsStore
 		return sent;
 	}
 
-	private SaveOutcome Tell(string roomId, LearntKind kind, SaveOutcome outcome)
+	// A band cleared or reset sends `band_learning` and no number: the integration locks any band it receives.
+	private SaveOutcome Tell(string roomId, LearntKind kind, SaveOutcome outcome, string? bandLearning = null)
 	{
 		if (!outcome.Written)
 			return outcome;
@@ -139,6 +140,8 @@ internal sealed class TellsTheThermostats : ISettingsStore
 				_thermostats.SetWarmingRateAsync(thermostat, room.Learnt.WarmingRate.Value, measuredAtOutdoor: null, token),
 			LearntKind.OutdoorTerm => token =>
 				_thermostats.SetRegulationAsync(thermostat, outdoorShiftPerDegree: room.Learnt.OutdoorTerm.Value, token: token),
+			_ when bandLearning is not null => token =>
+				_thermostats.SetRegulationAsync(thermostat, bandLearning: bandLearning, token: token),
 			_ => token =>
 				_thermostats.SetRegulationAsync(thermostat, band: room.Learnt.Band.Value, token: token)
 		});

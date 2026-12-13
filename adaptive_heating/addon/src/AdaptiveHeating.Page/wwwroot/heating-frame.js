@@ -8,8 +8,7 @@
 	moves the page: the panel repeats the same one whenever it resizes.
 
 	The first move replaces the frame's history entry instead of adding one, so one Back from the room returns to
-	Home Assistant's previous page. Adding one left the app's start page between the two, and going back to it
-	made the panel hand the tail again.
+	Home Assistant's previous page.
 */
 (function () {
 	'use strict';

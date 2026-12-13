@@ -28,7 +28,9 @@ public static class LearntFactsLine
 		ArgumentNullException.ThrowIfNull(number);
 		ArgumentNullException.ThrowIfNull(zone);
 
-		string changed = number.LastChangedAt is { } at
+		string changed = number.ChangedBeforeTheClockWasSet
+			? "changed, time not yet known"
+			: number.LastChangedAt is { } at
 			? $"changed {TimeZoneInfo.ConvertTime(at, zone).ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}"
 			: "never changed";
 

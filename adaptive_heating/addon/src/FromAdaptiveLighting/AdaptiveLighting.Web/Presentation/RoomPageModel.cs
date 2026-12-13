@@ -262,10 +262,13 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>The advice raised by switching the room on, until it is put away.</summary>
 	public SwitchOnNote? SwitchOnNote { get; private set; }
 
+	/// <summary>Whether the account is an administrator; an ordinary account writes the hold time and nothing else.</summary>
+	public bool IsAdministrator { get; set; }
+
 	/// <summary>Turns adaptive heating on or off for this room.</summary>
 	public async Task ToggleEnabled()
 	{
-		if (Area is not { } room)
+		if (!IsAdministrator || Area is not { } room)
 			return;
 
 		bool switchingOn = !IsEnabled;
@@ -386,7 +389,20 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 		try
 		{
-			RoomWriteResult write = RoomWrite.Save(_engine, _write, _removed ? null : Area);
+			AreaConfig? saving = _removed ? null : Area;
+
+			// Whatever the page sent: an ordinary account's save carries its hold time onto the room as stored.
+			if (!IsAdministrator)
+			{
+				if (saving is null
+					|| _engine.Store.Load().Areas.FirstOrDefault(area => string.Equals(area.AreaId, _write.AreaId, StringComparison.Ordinal)) is not { } stored)
+					return;
+
+				stored.OverrideDurationMinutes = saving.OverrideDurationMinutes;
+				saving = stored;
+			}
+
+			RoomWriteResult write = RoomWrite.Save(_engine, _write, saving);
 			SaveResult result = write.Result;
 			_write = write.Token;
 
@@ -502,6 +518,9 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>Sets one mode's cell, stamped now, through the settings store.</summary>
 	public void SetSwitchedOn(HeatingMode mode, bool on)
 	{
+		if (!IsAdministrator)
+			return;
+
 		SaveOutcome outcome = _stamps.SaveModeSwitch(RoomId, mode, on, _clock.Take());
 		SwitchRefused = outcome.Written ? null : outcome.Message;
 		Changed?.Invoke();
@@ -633,7 +652,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>Renames the room, or clears the name so it follows the area's again.</summary>
 	public Task SetOwnName(string? typed)
 	{
-		if (Area is not { } room)
+		if (!IsAdministrator || Area is not { } room)
 			return Task.CompletedTask;
 
 		room.Name = string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
@@ -767,7 +786,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// of use. A room always has an area, so an empty choice changes nothing.</remarks>
 	public async Task ChangeArea(string? areaId)
 	{
-		if (Area is not { } room || areaId is not { Length: > 0 } || string.Equals(areaId, room.AreaId, StringComparison.Ordinal))
+		if (!IsAdministrator || Area is not { } room || areaId is not { Length: > 0 } || string.Equals(areaId, room.AreaId, StringComparison.Ordinal))
 			return;
 
 		// The thermostat goes first. A refusal leaves the room in its old area.
@@ -846,6 +865,9 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <remarks><see cref="AreaSetupService.Apply"/> replaces the room object, so the model has to find it again.</remarks>
 	public void ApplySetup(SetupPlan plan)
 	{
+		if (!IsAdministrator)
+			return;
+
 		AreaSetupService.Apply(Document, plan);
 		SetupOpen = false;
 
@@ -859,7 +881,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>Removes the room and leaves for the rooms list; this page's subject no longer exists.</summary>
 	public void Remove()
 	{
-		if (Area is not { } room)
+		if (!IsAdministrator || Area is not { } room)
 			return;
 
 		Document.Areas.Remove(room);
@@ -884,10 +906,18 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>Why the last change to a learnt number was refused, or <c>null</c>.</summary>
 	public string? LearntRefused { get; private set; }
 
-	public void ResetLearnt(LearntKind kind) => Learned(_stamps.ResetLearnt(RoomId, kind));
+	public void ResetLearnt(LearntKind kind)
+	{
+		if (IsAdministrator)
+			Learned(_stamps.ResetLearnt(RoomId, kind));
+	}
 
 	/// <summary>A set value locks the number; <c>null</c> releases the lock.</summary>
-	public void SetLearntByHand(LearntKind kind, double? value) => Learned(_stamps.SetLearntByHand(RoomId, kind, value));
+	public void SetLearntByHand(LearntKind kind, double? value)
+	{
+		if (IsAdministrator)
+			Learned(_stamps.SetLearntByHand(RoomId, kind, value));
+	}
 
 	private void Learned(SaveOutcome outcome)
 	{

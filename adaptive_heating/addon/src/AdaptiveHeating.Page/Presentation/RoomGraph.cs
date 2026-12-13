@@ -1,6 +1,6 @@
 namespace AdaptiveHeating.Page.Presentation;
 
-/// <summary>One recorded moment of a room's thermostat. Null is a gap: the thermostat was unavailable then.</summary>
+/// <summary>One recorded moment of a room's thermostat, where null is a gap while it was unavailable.</summary>
 public sealed record TemperatureSample(DateTimeOffset At, double? Measured, double? Target);
 
 /// <summary>What a room's thermostat recorded, oldest first, as far back as the source holds it.</summary>
@@ -23,7 +23,7 @@ public sealed record GraphTick(double X, string Label);
 /// <summary>A point where the planned set-point changes, with the new set-point in degrees.</summary>
 public sealed record GraphSetpoint(double X, double Y, double Celsius);
 
-/// <summary>A room's last day and next hours, ready to draw. Each list in a list of runs is one unbroken line.</summary>
+/// <summary>A room's recent and next hours ready to draw, each list in a list of runs one unbroken line.</summary>
 public sealed record RoomGraph(
 	IReadOnlyList<IReadOnlyList<GraphPoint>> Measured,
 	IReadOnlyList<IReadOnlyList<GraphPoint>> PlannedBehind,
@@ -200,24 +200,31 @@ public sealed record RoomGraph(
 		return ticks;
 	}
 
+	// Stepped on the wall clock and each step taken back through the zone, so a DST change moves no label off the hour.
 	private static List<GraphTick> ClockTicksEvery(TimeSpan step, DateTimeOffset start, DateTimeOffset end, TimeZoneInfo zone)
 	{
-		DateTimeOffset local = TimeZoneInfo.ConvertTime(start, zone);
-		DateTimeOffset midnight = new(local.Year, local.Month, local.Day, 0, 0, 0, local.Offset);
-		DateTimeOffset tick = midnight + (step * Math.Floor((local - midnight) / step));
+		DateTime local = TimeZoneInfo.ConvertTime(start, zone).DateTime;
+		DateTime wall = local.Date + (step * Math.Floor((local - local.Date) / step));
 		List<GraphTick> ticks = [];
 
-		for (tick += step; tick < end; tick += step)
+		for (wall += step; ; wall += step)
 		{
+			// The hour the spring change skips is on no clock.
+			if (zone.IsInvalidTime(wall))
+				continue;
+
+			DateTimeOffset tick = new(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(wall, DateTimeKind.Unspecified), zone));
+
+			if (tick >= end)
+				break;
+
 			double x = Percent(tick, start, end);
 
 			if (x < EdgeMargin || x > 100 - EdgeMargin)
 				continue;
 
-			DateTimeOffset onTheWall = TimeZoneInfo.ConvertTime(tick, zone);
-
 			// A whole-day step names the day; the clock would read 00:00 every time.
-			ticks.Add(new GraphTick(x, onTheWall.ToString(step >= TimeSpan.FromHours(24) ? "ddd" : "HH:mm", CultureInfo.CurrentCulture)));
+			ticks.Add(new GraphTick(x, wall.ToString(step >= TimeSpan.FromHours(24) ? "ddd" : "HH:mm", CultureInfo.CurrentCulture)));
 		}
 
 		return ticks;

@@ -29,12 +29,25 @@ internal static class TheIntegrationsLabel
 	{
 		ArgumentNullException.ThrowIfNull(host);
 
+		// Off the held document: an unreadable file must cost this step only, never the pass.
+		if (host.Fault is not null || ToTake(host.Current.Global, states) is null)
+			return null;
+
 		string? taken = null;
 
 		// Behind the gate, so a page save cannot land between the read and the write.
 		host.Exclusively(() =>
 		{
-			HeatingConfig config = host.Store.Load();
+			HeatingConfig config;
+
+			try
+			{
+				config = host.Store.Load();
+			}
+			catch (HeatingConfigException)
+			{
+				return;
+			}
 
 			if (ToTake(config.Global, states) is not { } label)
 				return;

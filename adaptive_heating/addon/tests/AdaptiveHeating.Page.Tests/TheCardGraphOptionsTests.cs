@@ -72,7 +72,7 @@ public sealed class TheCardGraphOptionsTests
 	[InlineData(24, 24)]
 	[InlineData(72, 48)]
 	[InlineData(12, 1)]
-	public void The_axis_names_two_to_four_places_whatever_the_span(double back, double ahead)
+	public void The_axis_names_two_to_three_places_whatever_the_span(double back, double ahead)
 	{
 		RoomGraph graph = RoomGraph.Build(
 			[new TemperatureSample(Now.AddHours(-1), 19, 20)], Now, live: null, ahead: [], rate: null, TimeZoneInfo.Utc,
@@ -80,5 +80,22 @@ public sealed class TheCardGraphOptionsTests
 
 		Assert.InRange(graph.Ticks.Count, 2, 3);
 		Assert.Equal(graph.Ticks.Count, graph.Ticks.Select(tick => tick.X).Distinct().Count());
+	}
+
+	// 18:00 in Oslo on the day of each change; the 30 hour window steps every 12 hours, across midnight and noon.
+	[Theory]
+	[InlineData(2026, 10, 25, 13)]
+	[InlineData(2026, 3, 29, 11)]
+	public void A_daylight_saving_change_keeps_every_label_on_the_wall_clocks_hour(int year, int month, int day, double hoursMidnightToNoon)
+	{
+		TimeZoneInfo oslo = TimeZoneInfo.FindSystemTimeZoneById("Europe/Oslo");
+		DateTime evening = new(year, month, day, 18, 0, 0, DateTimeKind.Unspecified);
+		DateTimeOffset now = new(TimeZoneInfo.ConvertTimeToUtc(evening, oslo));
+
+		RoomGraph graph = RoomGraph.Build([new TemperatureSample(now.AddHours(-1), 19, 20)], now, live: null, ahead: [], rate: null, oslo);
+
+		Assert.Equal(2, graph.Ticks.Count);
+		Assert.All(graph.Ticks, tick => Assert.Matches(@"^(00|12)\D00$", tick.Label));
+		Assert.Equal(hoursMidnightToNoon / 30 * 100, graph.Ticks[1].X - graph.Ticks[0].X, 6);
 	}
 }

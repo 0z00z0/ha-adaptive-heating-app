@@ -49,6 +49,30 @@ public sealed class TellsTheThermostatsTests
 		Assert.DoesNotContain("cycle_length", called.Json, StringComparison.Ordinal);
 	}
 
+	[Theory]
+	[InlineData(false, "resume")]
+	[InlineData(true, "reset")]
+	public async Task A_band_cleared_or_reset_sends_band_learning_and_no_band(bool reset, string expected)
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		TellsTheThermostats store = Store(open);
+
+		Assert.True(store.SetLearntByHand(ACabin.RoomId, LearntKind.Band, 0.8).Written);
+		await store.SendWhatIsWaitingAsync(CancellationToken.None);
+		open.Core.Calls.Clear();
+
+		Assert.True((reset ? store.ResetLearnt(ACabin.RoomId, LearntKind.Band) : store.SetLearntByHand(ACabin.RoomId, LearntKind.Band, null)).Written);
+		await store.SendWhatIsWaitingAsync(CancellationToken.None);
+
+		SentCall called = Assert.Single(open.Core.Calls);
+
+		Assert.Equal($"{HeatingActions.Domain}.{HeatingActions.SetRegulation}", called.Action);
+		Assert.Contains($"\"band_learning\":\"{expected}\"", called.Json, StringComparison.Ordinal);
+		Assert.DoesNotContain("\"band\":", called.Json, StringComparison.Ordinal);
+		Assert.False(store.Read().Rooms[0].Learnt.Band.LockedByAPerson);
+	}
+
 	[Fact]
 	public async Task A_room_the_integration_has_not_reported_is_saved_and_nothing_is_sent()
 	{

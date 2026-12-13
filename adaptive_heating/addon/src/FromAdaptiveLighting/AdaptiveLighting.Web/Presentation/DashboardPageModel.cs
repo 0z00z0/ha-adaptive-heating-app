@@ -30,6 +30,9 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	/// <summary>The hours the room graphs cover; the card page narrows or widens it.</summary>
 	public GraphSpan Span { get; init; } = GraphSpan.Default;
 
+	/// <summary>The one room's area id where only its tile is drawn; the board and every other room are then skipped.</summary>
+	public string? OnlyRoom { get; init; }
+
 	private IReadOnlyList<AreaSnapshot> _snapshots = [];
 	private IReadOnlyList<RoomView> _rooms = [];
 	private IReadOnlyList<RoomTile> _roomTiles = [];
@@ -285,15 +288,20 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 		_rooms = _service.GetRooms();
 		HeatingDocument held = _store.Read();
 		SunTimes sun = SunToday();
+		IReadOnlyDictionary<string, List<(DateTimeOffset At, double? Temperature)>> planned =
+			PlannedAhead.ForEveryRoom(held, _engine.Current, sun, HouseMode?.CurrentValue, Now, Span.Ahead, _zone);
 		_roomTiles =
 		[
-			.. _rooms.Where(room => room.IsEnabled)
+			.. _rooms.Where(room => room.IsEnabled && (OnlyRoom is null || string.Equals(room.AreaId, OnlyRoom, StringComparison.Ordinal)))
 				.Select(room => _cache.Find(room.AreaId, room.Name) is { } snapshot
-					? TileOf(room, snapshot, held, sun)
+					? TileOf(room, snapshot, held, planned)
 					: new RoomTile(room.Name, room.AreaId, null, false))
 				.Select(tile => tile with { Failure = FailureOf(tile.AreaId) })
 		];
 		FailedRooms = [.. _roomTiles.Where(tile => tile.Failure is not null)];
+
+		if (OnlyRoom is not null)
+			return;
 		Window = BoardWindow.Around(Now, BoardView.LookBack, BoardView.LookAhead);
 		Ticks = Window.Ticks;
 		NowPercent = Math.Clamp(Window.PercentAt(Now), 0, 100);
@@ -375,7 +383,11 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	}
 
 	// The live reading and rate from the last pass, the past from the recorder, the hours ahead from the engine's own resolution.
-	private RoomTile TileOf(RoomView room, AreaSnapshot snapshot, HeatingDocument held, SunTimes sun)
+	private RoomTile TileOf(
+		RoomView room,
+		AreaSnapshot snapshot,
+		HeatingDocument held,
+		IReadOnlyDictionary<string, List<(DateTimeOffset At, double? Temperature)>> planned)
 	{
 		RoomSlice? slice = held.Rooms.FirstOrDefault(candidate => string.Equals(candidate.AreaId, room.AreaId, StringComparison.Ordinal));
 		RoomNow? live = slice is null ? null : held.Now.GetValueOrDefault(slice.Id);
@@ -386,7 +398,7 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 				slice.Thermostat is { Length: > 0 } thermostat ? _history.Since(thermostat, Now - Span.Behind) : [],
 				Now,
 				live is null ? null : new TemperatureSample(live.ReadAt, live.Temperature, live.Target),
-				snapshot.KillSwitchActive ? [] : PlannedAhead.Steps(held, _engine.Current, slice.Id, sun, HouseMode?.CurrentValue, Now, Span.Ahead, _zone),
+				snapshot.KillSwitchActive ? [] : planned.GetValueOrDefault(slice.Id) ?? [],
 				rate,
 				_zone,
 				Span);

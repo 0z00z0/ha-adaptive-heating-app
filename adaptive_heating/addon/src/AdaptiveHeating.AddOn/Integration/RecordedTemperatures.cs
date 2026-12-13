@@ -4,21 +4,41 @@ using AdaptiveHeating.Page.Presentation;
 
 namespace AdaptiveHeating.AddOn.Integration;
 
-/// <summary>Each thermostat's last day as Home Assistant's recorder holds it, read over the one connection.</summary>
+/// <summary>Each thermostat's last three days as Home Assistant's recorder holds it, read over the one connection.</summary>
 // Answers from what it holds and refreshes behind the answer: the dashboard asks every second and must never wait.
 internal sealed class RecordedTemperatures : ITemperatureHistory
 {
 	private static readonly TimeSpan ReadAgainAfter = TimeSpan.FromMinutes(5);
 
-	private readonly CoreConnection _core;
+	// Always the widest window any graph may ask for: the cache is keyed by thermostat alone and RoomGraph trims.
+	private static readonly TimeSpan Window = TimeSpan.FromHours(GraphSpan.MostBack);
+
+	private readonly Func<string, DateTimeOffset, DateTimeOffset, Task<ReplyFromTheCore>> _ask;
+	private readonly Func<bool> _isLive;
 	private readonly TimeProvider _time;
 	private readonly ILogger<RecordedTemperatures> _logger;
 	private readonly Lock _gate = new();
 	private readonly Dictionary<string, Held> _held = new(StringComparer.Ordinal);
+	private bool _failureTold;
 
 	public RecordedTemperatures(CoreConnection core, TimeProvider time, ILogger<RecordedTemperatures> logger)
+		: this(
+			(thermostat, from, to) => core.AskForHistoryAsync(thermostat, from, to, CancellationToken.None),
+			() => core.IsLive,
+			time,
+			logger)
 	{
-		_core = core ?? throw new ArgumentNullException(nameof(core));
+		ArgumentNullException.ThrowIfNull(core);
+	}
+
+	internal RecordedTemperatures(
+		Func<string, DateTimeOffset, DateTimeOffset, Task<ReplyFromTheCore>> ask,
+		Func<bool> isLive,
+		TimeProvider time,
+		ILogger<RecordedTemperatures> logger)
+	{
+		_ask = ask ?? throw new ArgumentNullException(nameof(ask));
+		_isLive = isLive ?? throw new ArgumentNullException(nameof(isLive));
 		_time = time ?? throw new ArgumentNullException(nameof(time));
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
 	}
@@ -34,37 +54,52 @@ internal sealed class RecordedTemperatures : ITemperatureHistory
 		{
 			held = _held.GetValueOrDefault(thermostat) ?? new Held([], DateTimeOffset.MinValue, false);
 
-			if (!held.Reading && now - held.ReadAt >= ReadAgainAfter && _core.IsLive)
+			if (!held.Reading && now - held.ReadAt >= ReadAgainAfter && _isLive())
 				_held[thermostat] = held with { Reading = true };
 			else
 				return held.Samples;
 		}
 
-		_ = ReadAsync(thermostat, from, now, held);
+		_ = ReadAsync(thermostat, now - Window, now, held);
 
 		return held.Samples;
 	}
 
 	private async Task ReadAsync(string thermostat, DateTimeOffset from, DateTimeOffset now, Held before)
 	{
-		Held after = before with { Reading = false };
+		// Stamped on failure too, so a failed read waits out the same five minutes as a good one.
+		Held after = before with { ReadAt = now, Reading = false };
 
 		try
 		{
-			ReplyFromTheCore reply = await _core.AskForHistoryAsync(thermostat, from, now, CancellationToken.None).ConfigureAwait(false);
+			ReplyFromTheCore reply = await _ask(thermostat, from, now).ConfigureAwait(false);
 
 			if (reply is { Succeeded: true, Result: { } result })
+			{
 				after = new Held(Read(result, thermostat), now, false);
+				_failureTold = false;
+			}
 			else
-				_logger.LogDebug("No history for {Thermostat}: {Code} {Said}", thermostat, reply.Code, reply.Said);
+			{
+				Failed(thermostat, null, reply.Code, reply.Said);
+			}
 		}
 		catch (Exception failure)
 		{
-			_logger.LogDebug(failure, "Reading the history of {Thermostat} failed.", thermostat);
+			Failed(thermostat, failure, failure.GetType().Name, failure.Message);
 		}
 
 		lock (_gate)
 			_held[thermostat] = after;
+	}
+
+	// The first failure at Warning, the rest at Debug until a read succeeds.
+	private void Failed(string thermostat, Exception? failure, string? code, string? said)
+	{
+		LogLevel level = _failureTold ? LogLevel.Debug : LogLevel.Warning;
+		_failureTold = true;
+
+		_logger.Log(level, failure, "Reading the history of {Thermostat} failed: {Code} {Said}", thermostat, code, said);
 	}
 
 	/// <summary>The recorder's compressed rows: s the state, a the attributes, lu and lc in epoch seconds.</summary>

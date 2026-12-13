@@ -1,3 +1,4 @@
+using AdaptiveHeating.Core;
 using AdaptiveHeating.Planner;
 
 using SunTimes = Adaptive.Settings.SunTimes;
@@ -34,19 +35,37 @@ public static class PlannedAhead
 		string? optionInForce,
 		DateTimeOffset now,
 		TimeSpan ahead,
+		TimeZoneInfo zone) =>
+		ForEveryRoom(held, document, sun, optionInForce, now, ahead, zone).GetValueOrDefault(roomId) ?? [];
+
+	/// <summary><see cref="Steps"/> for every room that reads, with the house composed once per period start.</summary>
+	public static IReadOnlyDictionary<string, List<(DateTimeOffset At, double? Temperature)>> ForEveryRoom(
+		HeatingDocument held,
+		HeatingConfig document,
+		SunTimes sun,
+		string? optionInForce,
+		DateTimeOffset now,
+		TimeSpan ahead,
 		TimeZoneInfo zone)
 	{
 		ArgumentNullException.ThrowIfNull(held);
 		ArgumentNullException.ThrowIfNull(document);
 
-		// The dropdown names the period, so no start ahead can be known.
-		if (Schedule.HomeAssistantDecides(document.Global)
-			|| held.Rooms.FirstOrDefault(room => string.Equals(room.Id, roomId, StringComparison.Ordinal)) is not { NoReadingAtAll: false })
-			return [];
+		Dictionary<string, List<(DateTimeOffset At, double? Temperature)>> steps = new(StringComparer.Ordinal);
 
-		HouseModeConfig? modes = document.Global.HouseMode;
+		// The dropdown names the period, so no start ahead can be known.
+		if (Schedule.HomeAssistantDecides(document.Global))
+			return steps;
+
+		foreach (RoomSlice room in held.Rooms.Where(room => !room.NoReadingAtAll))
+			steps[room.Id] = [];
+
+		if (steps.Count == 0)
+			return steps;
+
+		// Masked as the engine runs it, so a hidden setting left in the file plans nothing the engine would not do.
+		HouseModeConfig? modes = HouseModeSettings.Masked(document.Global.HouseMode);
 		HouseModeOptionConfig? option = modes?.OptionFor(optionInForce);
-		List<(DateTimeOffset At, double? Temperature)> steps = [];
 
 		foreach (PeriodSpan span in Schedule.CalculatorFor(document.Periods, document.Global, sun, null, zone).PeriodsAcross(now, now + ahead))
 		{
@@ -56,12 +75,17 @@ public static class PlannedAhead
 			option = OptionAfter(span.Period, option, modes);
 
 			HeatingDocument then = RoomTemperatures.Compose(held, document, span.Period, span.From, option?.Value);
-			RoomSlice room = then.Rooms.First(candidate => string.Equals(candidate.Id, roomId, StringComparison.Ordinal));
 			ModeKind kind = option?.Kind ?? ModeKind.Normal;
 
-			steps.Add(kind is ModeKind.Guest
-				? (span.From, null)
-				: (span.From, ModeTable.For(HouseModes.HeatingModeFor(kind), true, room.ModeTemperatures, room.ModeSwitches)?.Value.Temperature));
+			foreach (RoomSlice room in then.Rooms)
+			{
+				if (!steps.TryGetValue(room.Id, out List<(DateTimeOffset At, double? Temperature)>? roomSteps))
+					continue;
+
+				roomSteps.Add(kind is ModeKind.Guest
+					? (span.From, null)
+					: (span.From, ModeTable.For(HouseModes.HeatingModeFor(kind), true, room.ModeTemperatures, room.ModeSwitches)?.Value.Temperature));
+			}
 		}
 
 		return steps;

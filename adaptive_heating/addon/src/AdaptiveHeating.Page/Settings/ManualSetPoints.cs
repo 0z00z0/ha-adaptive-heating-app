@@ -34,4 +34,11 @@ public sealed class ManualSetPoints
 	public double? Take(string roomId) => _picked.TryRemove(roomId, out double celsius) ? celsius : null;
 
 	public bool TakeAutomatic(string roomId) => _automatic.TryRemove(roomId, out _);
+
+	// For a pass that does not hold the room: a press waiting there would otherwise land later as a fresh hold.
+	public void Discard(string roomId)
+	{
+		_picked.TryRemove(roomId, out _);
+		_automatic.TryRemove(roomId, out _);
+	}
 }

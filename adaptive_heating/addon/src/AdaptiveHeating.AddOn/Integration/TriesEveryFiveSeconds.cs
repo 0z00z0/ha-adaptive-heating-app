@@ -82,25 +82,25 @@ internal sealed class TriesEveryFiveSeconds : IHomeAssistantRunner
 
 				// Listening before the connection is handed over, as the client's own runner does.
 				Task closed = connection.WaitForConnectionToCloseAsync(stopping);
-				_opened.OnNext(connection);
+				Safely(() => _opened.OnNext(connection));
 				await closed.ConfigureAwait(false);
 
 				await DropAsync().ConfigureAwait(false);
 				toldDown = true;
-				_closed.OnNext(DisconnectReason.Remote);
+				Tell(DisconnectReason.Remote);
 			}
 			catch (HomeAssistantConnectionException refused) when (refused.Reason == DisconnectReason.Unauthorized)
 			{
 				// The caller reads the token afresh and starts again.
 				await DropAsync().ConfigureAwait(false);
-				_logger.LogError("Home Assistant did not accept the add-on's token.");
-				_closed.OnNext(DisconnectReason.Unauthorized);
+				_logger.LogError("Home Assistant did not accept the app's token.");
+				Tell(DisconnectReason.Unauthorized);
 				return;
 			}
 			catch (OperationCanceledException) when (stopping.IsCancellationRequested)
 			{
 				await DropAsync().ConfigureAwait(false);
-				_closed.OnNext(DisconnectReason.Client);
+				Tell(DisconnectReason.Client);
 				return;
 			}
 			catch (Exception refused)
@@ -113,7 +113,7 @@ internal sealed class TriesEveryFiveSeconds : IHomeAssistantRunner
 				if (!toldDown)
 				{
 					toldDown = true;
-					_closed.OnNext(notReady ? DisconnectReason.NotReady : DisconnectReason.Error);
+					Tell(notReady ? DisconnectReason.NotReady : DisconnectReason.Error);
 				}
 
 				_starting(notReady || await CoreAnswersAsync(stopping).ConfigureAwait(false));
@@ -121,8 +121,10 @@ internal sealed class TriesEveryFiveSeconds : IHomeAssistantRunner
 				if (!logged)
 				{
 					logged = true;
-					_logger.LogInformation(
-						"Home Assistant is not answering. Trying again every {Seconds} seconds.",
+					_logger.LogWarning(
+						"Home Assistant is not answering ({Type}: {Reason}). Trying again every {Seconds} seconds.",
+						refused.GetType().Name,
+						refused.Message,
 						BetweenAttempts.TotalSeconds);
 				}
 
@@ -137,6 +139,20 @@ internal sealed class TriesEveryFiveSeconds : IHomeAssistantRunner
 			{
 				return;
 			}
+		}
+	}
+
+	private void Tell(DisconnectReason reason) => Safely(() => _closed.OnNext(reason));
+
+	// DisposeAsync can dispose the subjects while the loop is still between an await and its OnNext.
+	private static void Safely(Action tell)
+	{
+		try
+		{
+			tell();
+		}
+		catch (ObjectDisposedException)
+		{
 		}
 	}
 

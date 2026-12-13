@@ -106,6 +106,37 @@ public sealed class APassBeforeTheConnectionOpensTests
 		await passes.StopAsync(CancellationToken.None);
 	}
 
+	[Fact]
+	public async Task A_settings_file_that_does_not_read_still_drives_the_rooms_and_raises_its_card()
+	{
+		await using AnOpenConnection starting = await AnOpenConnection.StartingAsync(
+			answer: null,
+			CoreUnderTest.Thermostat());
+
+		AReporter reporter = new();
+		AHostedDocument broken = AHostedDocument.Holding("areas: [ this is not a document");
+		broken.Host.Reload();
+
+		Assert.NotNull(broken.Host.Fault);
+
+		using ConnectionToTheIntegration passes = Passes(
+			starting, new InMemorySettingsStore(ACabin.WithOneRoom()), reporter, document: broken.Host);
+
+		await passes.StartAsync(CancellationToken.None);
+
+		starting.Runner.HandOver(starting.Core);
+		await starting.TheModelComesUpAsync();
+
+		Assert.True(
+			await AnOpenConnection.UntilAsync(() => reporter.Record.Read().Entries.Count > 0),
+			"A settings file that does not read stopped the rooms being driven.");
+		Assert.True(
+			await AnOpenConnection.UntilAsync(() => reporter.Cards.Raised.Any(card => card.Title == RoomsThatCannotBeSetUp.InvalidConfigTitle)),
+			"A settings file that does not read raised no card.");
+
+		await passes.StopAsync(CancellationToken.None);
+	}
+
 	/// <summary>An outdoor sensor that has not reported for far longer than the freshness window, as a dead one reads.</summary>
 	private static EntityState QuietSensor(string entityId, double temperature)
 	{
@@ -127,13 +158,14 @@ public sealed class APassBeforeTheConnectionOpensTests
 		AnOpenConnection open,
 		ISettingsStore store,
 		AReporter reporter,
-		OutdoorChoice? outdoor = null)
+		OutdoorChoice? outdoor = null,
+		HeatingDocumentHost? document = null)
 	{
 		TellsTheThermostats tells = new(store, open.Thermostats, NullLogger<TellsTheThermostats>.Instance);
 
 		DrivesTheRooms driving = ADrivenCabin.Over(open, tells, reporter.Reports, outdoor: outdoor).Driver;
 
-		HeatingDocumentHost document = AHostedDocument.Runnable().Host;
+		document ??= AHostedDocument.Runnable().Host;
 
 		return new ConnectionToTheIntegration(
 			open.Connection,

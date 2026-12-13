@@ -32,7 +32,7 @@ public sealed class TheHouseModeSettingsTableTests
 	[Fact]
 	public void The_table_is_the_owners()
 	{
-		// No movement switch, period reset, movement reset: the owner's decision, 2026-11-22.
+		// No-movement switch, period reset, movement reset.
 		Assert.Equal(new ModeKindSettings(false, true, false), HouseModeSettings.For(ModeKind.Sleep));
 		Assert.Equal(new ModeKindSettings(true, false, true), HouseModeSettings.For(ModeKind.Away));
 		Assert.Equal(new ModeKindSettings(false, true, false), HouseModeSettings.For(ModeKind.Boost));

@@ -85,7 +85,11 @@ public sealed record HeatingDocument(
 	public HeatingDocument WhenTheClockIsSet(DateTimeOffset networkTime) =>
 		this with
 		{
-			Rooms = [.. Rooms.Select(room => room with { ModeStamps = Rewrite(room.ModeStamps, networkTime) })]
+			Rooms = [.. Rooms.Select(room => room with
+			{
+				ModeStamps = Rewrite(room.ModeStamps, networkTime),
+				Learnt = room.Learnt.WhenTheClockIsSet(networkTime),
+			})]
 		};
 
 	/// <summary>What the add-on starts on before it has heard from the integration.</summary>

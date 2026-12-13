@@ -81,6 +81,9 @@ public sealed partial class RoomPageModel
 
 	private void Slowly(Func<SlowRoomRecord, SlowRoomRecord> change)
 	{
+		if (!IsAdministrator)
+			return;
+
 		SaveOutcome outcome = _stamps.SaveSlowRoom(RoomId, change);
 		SlowRefused = outcome.Written ? null : outcome.Message;
 		Changed?.Invoke();

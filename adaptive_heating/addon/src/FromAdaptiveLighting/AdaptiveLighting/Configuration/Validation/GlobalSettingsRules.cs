@@ -134,6 +134,6 @@ internal static class GlobalSettingsRules
 		if (!labelsInUse.Contains(include, StringComparer.OrdinalIgnoreCase))
 			result.AddWarning(
 				$"Global.IncludeLabel is '{include}', which nothing in Home Assistant carries — with it set and unmatched, "
-				+ "no room finds a heater to manage. Clear it to manage every heater discovery finds, or label the heaters in Home Assistant.");
+				+ "no room finds a heater to manage. Label the heaters in Home Assistant or pick their label; with no label, no room is managed.");
 	}
 }

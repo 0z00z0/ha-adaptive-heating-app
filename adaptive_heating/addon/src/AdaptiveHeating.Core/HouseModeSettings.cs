@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace AdaptiveHeating.Core;
 
-/// <summary>Which of the optional house-mode settings a kind shows. A hidden one is held at its fixed value.</summary>
+/// <summary>Which of the optional house-mode settings a kind shows, a hidden one held at its fixed value.</summary>
 public sealed record ModeKindSettings(bool NoMovementSwitch, bool PeriodReset, bool MovementReset);
 
 /// <summary>What "Reset on movement" is set to, read from and written to the stored option.</summary>
@@ -69,7 +69,7 @@ public static class HouseModeSettings
 			: MovementReset.AnySensor;
 	}
 
-	/// <summary>Stores the choice. Never and any sensor clear the list, so no list comes back unseen.</summary>
+	/// <summary>Stores the choice; never and any sensor clear the list, so no list comes back unseen.</summary>
 	public static void SetMovementReset(HouseModeOptionConfig option, MovementReset choice)
 	{
 		ArgumentNullException.ThrowIfNull(option);
@@ -80,7 +80,7 @@ public static class HouseModeSettings
 			option.ResetPresenceSensors = [];
 	}
 
-	/// <summary>The option as the engine runs it: every hidden setting at its fixed value. The stored row is not touched.</summary>
+	/// <summary>The option as the engine runs it, every hidden setting at its fixed value and the stored row untouched.</summary>
 	public static HouseModeOptionConfig Masked(HouseModeOptionConfig option)
 	{
 		ArgumentNullException.ThrowIfNull(option);
@@ -96,7 +96,7 @@ public static class HouseModeSettings
 			? null
 			: new HouseModeConfig { Entity = mode.Entity, Authority = mode.Authority, Options = [.. mode.Options.Select(Masked)] };
 
-	/// <summary>The global settings with the house mode masked, for the engine. The stored document is not touched.</summary>
+	/// <summary>The global settings with the house mode masked for the engine, the stored document untouched.</summary>
 	public static GlobalConfig Masked(GlobalConfig global)
 	{
 		ArgumentNullException.ThrowIfNull(global);

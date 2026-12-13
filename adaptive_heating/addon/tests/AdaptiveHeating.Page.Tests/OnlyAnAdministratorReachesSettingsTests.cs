@@ -55,6 +55,32 @@ public sealed class OnlyAnAdministratorReachesSettingsTests
 	}
 
 	[Fact]
+	public async Task A_failed_answer_is_held_a_few_seconds_and_then_asked_again()
+	{
+		ClockUnderTest clock = new(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
+		int asked = 0;
+		Administrators silent = new(
+			_ =>
+			{
+				asked++;
+				return Task.FromResult<JsonElement?>(null);
+			},
+			clock,
+			NullLogger<Administrators>.Instance);
+
+		await silent.IsAdministratorAsync(Owner, CancellationToken.None);
+		await silent.IsAdministratorAsync(Owner, CancellationToken.None);
+		await silent.IsAdministratorAsync(Guest, CancellationToken.None);
+
+		Assert.Equal(1, asked);
+
+		clock.MoveTo(clock.GetUtcNow().AddSeconds(5));
+		await silent.IsAdministratorAsync(Owner, CancellationToken.None);
+
+		Assert.Equal(2, asked);
+	}
+
+	[Fact]
 	public async Task An_ordinary_account_is_sent_to_the_dashboard_and_never_shown_the_way_there()
 	{
 		await using Running addOn = await Running.StartAsync();
@@ -88,6 +114,14 @@ public sealed class OnlyAnAdministratorReachesSettingsTests
 		Assert.DoesNotContain(SetUpAgain, roomForGuest, StringComparison.Ordinal);
 		Assert.Contains(RemoveRoom, roomForOwner, StringComparison.Ordinal);
 		Assert.Contains(SetUpAgain, roomForOwner, StringComparison.Ordinal);
+
+		// The rest of the room page is an administrator's too; an ordinary account keeps only the hold time.
+		Assert.DoesNotContain("What happened here", roomForGuest, StringComparison.Ordinal);
+		Assert.DoesNotContain("Heaters and sensors", roomForGuest, StringComparison.Ordinal);
+		Assert.Contains("Hold time", roomForGuest, StringComparison.Ordinal);
+		Assert.Contains("What happened here", roomForOwner, StringComparison.Ordinal);
+		Assert.Contains("Heaters and sensors", roomForOwner, StringComparison.Ordinal);
+		Assert.DoesNotContain("Hold time", roomForOwner, StringComparison.Ordinal);
 	}
 
 	private sealed class Running : IAsyncDisposable

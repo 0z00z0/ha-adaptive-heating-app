@@ -28,6 +28,9 @@ public sealed record LearntNumber
 
 	public DateTimeOffset? LastChangedAt { get; init; }
 
+	/// <summary>Whether <see cref="LastChangedAt"/> was read off a clock not yet set from the network.</summary>
+	public bool ChangedBeforeTheClockWasSet { get; init; }
+
 	public double Value => ValueSetByAPerson ?? SystemValue;
 
 	public bool Measured => MeasurementCount > 0;
@@ -60,18 +63,18 @@ public sealed record LearntNumber
 		bool towardsSafe = Safe == SafeDirection.Lower ? wanted < SystemValue : wanted > SystemValue;
 		if (towardsSafe)
 		{
-			return counted with { SystemValue = wanted, AgreementsSoFar = 0, LastChangedAt = at };
+			return counted with { SystemValue = wanted, AgreementsSoFar = 0, LastChangedAt = at, ChangedBeforeTheClockWasSet = false };
 		}
 
 		int agreements = AgreementsSoFar + 1;
 		return agreements < defaults.AgreementsBeforeRelaxing
 			? counted with { AgreementsSoFar = agreements }
-			: counted with { SystemValue = wanted, AgreementsSoFar = 0, LastChangedAt = at };
+			: counted with { SystemValue = wanted, AgreementsSoFar = 0, LastChangedAt = at, ChangedBeforeTheClockWasSet = false };
 	}
 
 	/// <summary>A value a person sets locks the number. The system stops adjusting it and leaves the set value alone.</summary>
 	public LearntNumber SetByHand(double value, DateTimeOffset at) =>
-		this with { ValueSetByAPerson = WithinBounds(value), LastChangedAt = at };
+		this with { ValueSetByAPerson = WithinBounds(value), LastChangedAt = at, ChangedBeforeTheClockWasSet = false };
 
 	/// <summary>Releases the lock, carrying on from the measurements already taken rather than from the starting value.</summary>
 	public LearntNumber ClearTheSetValue() => this with { ValueSetByAPerson = null };
@@ -84,7 +87,12 @@ public sealed record LearntNumber
 			MeasurementCount = 0,
 			AgreementsSoFar = 0,
 			LastChangedAt = at,
+			ChangedBeforeTheClockWasSet = false,
 		};
+
+	/// <summary>A change stamped against an unset clock takes the moment the clock was set.</summary>
+	public LearntNumber WhenTheClockIsSet(DateTimeOffset networkTime) =>
+		ChangedBeforeTheClockWasSet ? this with { LastChangedAt = networkTime, ChangedBeforeTheClockWasSet = false } : this;
 
 	private double WithinBounds(double value)
 	{

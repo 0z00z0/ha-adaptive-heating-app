@@ -29,7 +29,8 @@
 	{
 		_model = new DashboardPageModel(Cache, Log, Engine, Service, Catalog, Household.Zone, Logger, work => InvokeAsync(work), Store, History)
 		{
-			Span = GraphSpan.Default with { Setpoints = true }
+			Span = GraphSpan.Default with { Setpoints = true },
+			OnlyRoom = AreaId
 		};
 		_model.Changed += Refresh;
 		_model.Start();

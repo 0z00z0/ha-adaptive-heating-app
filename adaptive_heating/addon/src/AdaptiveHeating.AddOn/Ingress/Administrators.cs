@@ -10,12 +10,15 @@ namespace AdaptiveHeating.AddOn.Ingress;
 /// </remarks>
 public sealed class Administrators
 {
-	/// <summary>Home Assistant's list of users. Admin-only, and the Supervisor's own user is an administrator.</summary>
+	/// <summary>Home Assistant's list of users, readable by an administrator such as the Supervisor's own user.</summary>
 	public const string Command = "config/auth/list";
 
 	public const string AdminGroup = "system-admin";
 
 	private static readonly TimeSpan HeldFor = TimeSpan.FromMinutes(1);
+
+	// A failed answer is held too, briefly, so the requests queued behind it do not each wait out their own ask.
+	private static readonly TimeSpan FailureHeldFor = TimeSpan.FromSeconds(5);
 
 	// Every request asks, static files included, so a silent Home Assistant must not hold a page for long.
 	private static readonly TimeSpan WaitAtMost = TimeSpan.FromSeconds(5);
@@ -27,6 +30,7 @@ public sealed class Administrators
 
 	private IReadOnlySet<string>? _ids;
 	private DateTimeOffset _readAt;
+	private DateTimeOffset? _failedAt;
 
 	/// <param name="ask">Asks Home Assistant for <see cref="Command"/>; <c>null</c> where no answer came.</param>
 	/// <param name="time">The clock the held answer ages on.</param>
@@ -45,7 +49,7 @@ public sealed class Administrators
 		return (await IdsAsync(token).ConfigureAwait(false))?.Contains(userId) == true;
 	}
 
-	/// <summary>The administrators in Home Assistant's answer. A row the wrong shape is nobody.</summary>
+	/// <summary>The administrators in Home Assistant's answer, where a row of the wrong shape is nobody.</summary>
 	public static HashSet<string> In(JsonElement users)
 	{
 		HashSet<string> ids = new(StringComparer.Ordinal);
@@ -79,12 +83,18 @@ public sealed class Administrators
 		if (_ids is { } held && _time.GetUtcNow() - _readAt < HeldFor)
 			return held;
 
+		if (FailedJustNow())
+			return null;
+
 		await _asking.WaitAsync(token).ConfigureAwait(false);
 
 		try
 		{
 			if (_ids is { } fresh && _time.GetUtcNow() - _readAt < HeldFor)
 				return fresh;
+
+			if (FailedJustNow())
+				return null;
 
 			JsonElement? answer;
 
@@ -102,9 +112,10 @@ public sealed class Administrators
 				}
 			}
 
-			// Not held, so the next request asks again.
+			// The older list is never reused: no answer is no administrator.
 			if (answer is not { } users)
 			{
+				_failedAt = _time.GetUtcNow();
 				_logger.LogWarning("Home Assistant did not say who is an administrator, so Settings and Activity are hidden for now.");
 
 				return null;
@@ -112,6 +123,7 @@ public sealed class Administrators
 
 			_ids = In(users);
 			_readAt = _time.GetUtcNow();
+			_failedAt = null;
 
 			return _ids;
 		}
@@ -120,4 +132,6 @@ public sealed class Administrators
 			_asking.Release();
 		}
 	}
+
+	private bool FailedJustNow() => _failedAt is { } failed && _time.GetUtcNow() - failed < FailureHeldFor;
 }

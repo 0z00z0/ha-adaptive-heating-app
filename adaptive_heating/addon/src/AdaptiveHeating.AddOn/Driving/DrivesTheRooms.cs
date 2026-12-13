@@ -220,6 +220,7 @@ internal sealed class DrivesTheRooms
 				|| room.Thermostat is not { Length: > 0 }
 				|| !reporting.TryGetValue(room.Id, out ThermostatNow? thermostat))
 			{
+				_picked.Discard(room.Id);
 				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with { BoostUntil = boostUntil };
 				rooms.Add(room);
 				Publish(room, reporting.GetValueOrDefault(room.Id), gate, applied, house, roomMode, document.PeriodInForce, document.PeriodKeyInForce, byId, now);
@@ -609,10 +610,14 @@ internal sealed class DrivesTheRooms
 
 		// A held room keeps what it switched last; nothing new is asked of it until the hold lets go.
 		if (room.NoReadingAtAll)
+		{
+			_picked.Discard(room.Id);
+
 			return new RoomOutcome(
 				room,
 				false,
 				gates.HeldBy is null ? await SwitchAsync(room, driving, asked, now, token).ConfigureAwait(false) : 0);
+		}
 
 		int sent = 0;
 		RoomSlice before = room;
@@ -630,6 +635,7 @@ internal sealed class DrivesTheRooms
 
 			if (running)
 			{
+				_picked.Discard(room.Id);
 				RoomSlice learning = await LearnAsync(room, thermostat, driving, now, outside, slow, token).ConfigureAwait(false);
 
 				return new RoomOutcome(learning, !ReferenceEquals(learning, before), sent);
@@ -657,6 +663,8 @@ internal sealed class DrivesTheRooms
 
 		if (asked is { } instruction)
 			sent += await HoldAsync(room, thermostat, driving, instruction, gates, modeSince, now, told, token).ConfigureAwait(false);
+		else
+			_picked.Discard(room.Id);
 
 		if (room.CommandedAt != driving.CommandedAt)
 			room = room with { Commanded = driving.LastCommanded, CommandedAt = driving.CommandedAt };
@@ -784,7 +792,11 @@ internal sealed class DrivesTheRooms
 	{
 		// A room publishing no target holds nothing to weigh a candidate against, and takes on or off instead.
 		if (thermostat.Target is not { } holding)
+		{
+			_picked.Discard(room.Id);
+
 			return 0;
+		}
 
 		// Automatic on the room page ends any hand change now; the pass below commands the plan.
 		if (_picked.TakeAutomatic(room.Id))

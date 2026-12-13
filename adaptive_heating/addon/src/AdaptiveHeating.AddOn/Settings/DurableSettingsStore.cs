@@ -44,7 +44,8 @@ internal sealed class DurableSettingsStore : ISettingsStore
 		TimeProvider clock,
 		HeatingDocument whenThereIsNoFile,
 		ILogger logger,
-		Func<HeatingDocument, HeatingDocument>? withTheValues = null)
+		Func<HeatingDocument, HeatingDocument>? withTheValues = null,
+		IStampSource? stamps = null)
 	{
 		ArgumentNullException.ThrowIfNull(registry);
 		ArgumentNullException.ThrowIfNull(clock);
@@ -58,7 +59,7 @@ internal sealed class DurableSettingsStore : ISettingsStore
 			? settings with { Versions = new HalfVersions(HalfVersions.AddOnVersion, null, Vocabulary.Version) }
 			: whenThereIsNoFile;
 
-		return new DurableSettingsStore(new InMemorySettingsStore(document, withTheValues, clock), file, clock, logger);
+		return new DurableSettingsStore(new InMemorySettingsStore(document, withTheValues, stamps ?? new CertainStamps(clock)), file, clock, logger);
 	}
 
 	/// <inheritdoc/>

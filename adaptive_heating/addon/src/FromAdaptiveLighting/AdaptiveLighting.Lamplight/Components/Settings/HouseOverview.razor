@@ -25,7 +25,7 @@
 		<Row Label="Only manage heaters with (label)" Value="@(Model.IncludeLabel is null ? "not picked" : Model.LabelText(Model.IncludeLabel))" IsWide="true">
 			<Help>Rooms are found by this label, here and in the integration. Until one is picked, the label chosen when the integration was set up is taken. Heaters named manually in a room are managed either way.</Help>
 			<ChildContent>
-				<LabelPicker Value="@Model.IncludeLabel" ValueChanged="@Model.SetIncludeLabel" Options="@Model.LabelOptions" NoneLabel="(not picked)" />
+				<LabelPicker Value="@Model.IncludeLabel" ValueChanged="@Model.SetIncludeLabel" Options="@Model.LabelOptions" NoneLabel="Pick a label" AllowNone="false" />
 			</ChildContent>
 		</Row>
 		<Row Label="Never touch (label)" Value="@Model.LabelText(Model.ExcludeLabel)" IsWide="true">

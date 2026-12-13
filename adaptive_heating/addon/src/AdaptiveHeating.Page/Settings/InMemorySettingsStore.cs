@@ -16,21 +16,21 @@ public sealed class InMemorySettingsStore : ISettingsStore
 
 	private readonly Func<HeatingDocument, HeatingDocument>? _withTheValues;
 
-	private readonly TimeProvider _clock;
+	private readonly IStampSource _stamps;
 
 	private HeatingDocument _document;
 
 	/// <param name="withTheValues">Fills each room's mode temperatures from the settings document, or <c>null</c>
 	/// where the caller hands them in itself.</param>
-	/// <param name="clock">Stamps a learnt number a person sets; the system clock where <c>null</c>.</param>
+	/// <param name="stamps">Stamps a learnt number a person sets; the system clock, taken as set, where <c>null</c>.</param>
 	public InMemorySettingsStore(
 		HeatingDocument document,
 		Func<HeatingDocument, HeatingDocument>? withTheValues = null,
-		TimeProvider? clock = null)
+		IStampSource? stamps = null)
 	{
 		_document = document ?? throw new ArgumentNullException(nameof(document));
 		_withTheValues = withTheValues;
-		_clock = clock ?? TimeProvider.System;
+		_stamps = stamps ?? new CertainStamps(TimeProvider.System);
 	}
 
 	/// <inheritdoc/>
@@ -168,12 +168,24 @@ public sealed class InMemorySettingsStore : ISettingsStore
 
 	/// <inheritdoc/>
 	public SaveOutcome ResetLearnt(string roomId, LearntKind kind) =>
-		Change(roomId, room => (room with { Learnt = Replace(room.Learnt, kind, Reset) }, SaveOutcome.Ok));
+		Change(roomId, room => (room with { Learnt = Replace(room.Learnt, kind, kind == LearntKind.Band ? ResetBand : Reset) }, SaveOutcome.Ok));
 
 	/// <inheritdoc/>
-	public SaveOutcome SetLearntByHand(string roomId, LearntKind kind, double? value) =>
-		Change(roomId, room =>
-			(room with { Learnt = Replace(room.Learnt, kind, held => held with { ValueSetByAPerson = value, LastChangedAt = _clock.GetUtcNow() }) }, SaveOutcome.Ok));
+	public SaveOutcome SetLearntByHand(string roomId, LearntKind kind, double? value)
+	{
+		Stamp stamp = _stamps.Take();
+
+		return Change(roomId, room =>
+			(room with
+			{
+				Learnt = Replace(room.Learnt, kind, held => held with
+				{
+					ValueSetByAPerson = value,
+					LastChangedAt = stamp.SetAt,
+					ChangedBeforeTheClockWasSet = stamp.ClockWasUnset,
+				})
+			}, SaveOutcome.Ok));
+	}
 
 	/// <inheritdoc/>
 	public SaveOutcome SaveSlowRoom(string roomId, Func<SlowRoomRecord, SlowRoomRecord> change)
@@ -224,7 +236,10 @@ public sealed class InMemorySettingsStore : ISettingsStore
 	// The measurements go with the reset, so clearing a lock afterwards hands back the starting value rather
 	// than a number fitted to a room that has since been rebuilt.
 	private static LearntNumber Reset(LearntNumber held) =>
-		held with { SystemValue = held.StartingValue, MeasurementCount = 0, AgreementsSoFar = 0, LastChangedAt = null };
+		held with { SystemValue = held.StartingValue, MeasurementCount = 0, AgreementsSoFar = 0, LastChangedAt = null, ChangedBeforeTheClockWasSet = false };
+
+	// The integration unlocks the band on a reset, so the page drops its set value with it.
+	private static LearntNumber ResetBand(LearntNumber held) => Reset(held) with { ValueSetByAPerson = null };
 
 	private static RoomLearntNumbers Replace(RoomLearntNumbers held, LearntKind kind, Func<LearntNumber, LearntNumber> change) =>
 		kind switch

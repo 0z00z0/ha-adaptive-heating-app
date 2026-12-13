@@ -43,6 +43,9 @@ internal static class HeatingActions
 	public const string MeasuredAtOutdoor = "measured_at_outdoor";
 	public const string Behaviour = "behaviour";
 	public const string Band = "band";
+	public const string BandLearning = "band_learning";
+	public const string BandLearningResume = "resume";
+	public const string BandLearningReset = "reset";
 	public const string OutdoorShiftPerDegree = "outdoor_shift_per_degree";
 	public const string CycleLength = "cycle_length";
 	public const string FullOutputBelow = "full_output_below";

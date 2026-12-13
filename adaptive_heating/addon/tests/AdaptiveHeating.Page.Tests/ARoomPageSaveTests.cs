@@ -66,6 +66,27 @@ public sealed class ARoomPageSaveTests
 		Assert.Equal((18.0, TargetSource.HandChange), (later.Temperature, later.Source));
 	}
 
+	[Fact]
+	public async Task An_ordinary_account_saves_the_hold_time_and_nothing_else()
+	{
+		using ARoomPage page = ARoomPage.Open(administrator: false);
+
+		await page.Model.ToggleEnabled();
+		await page.Model.SetOwnName("Spisestue");
+		RoomLevels.SetTemperature(page.Model.Area!, Evening, 22.5);
+		await page.Model.SetHoldMinutes(90);
+		page.Model.Commit();
+
+		AreaConfig kitchen = Assert.Single(
+			new HeatingConfigStore(page.Path, NullLogger<HeatingConfigStore>.Instance).Load().Areas,
+			area => area.AreaId == ACabin.RoomId);
+
+		Assert.Equal(90, kitchen.OverrideDurationMinutes);
+		Assert.Equal("Kitchen", kitchen.Name);
+		Assert.NotEqual(false, kitchen.Enabled);
+		Assert.Empty(kitchen.PeriodTemperatures);
+	}
+
 	/// <summary>One room page over a settings file of its own, with one period in force all day.</summary>
 	private sealed class ARoomPage : IDisposable
 	{
@@ -82,7 +103,9 @@ public sealed class ARoomPageSaveTests
 
 		public InMemorySettingsStore Store { get; }
 
-		public static ARoomPage Open()
+		public RoomPageModel Model => _model;
+
+		public static ARoomPage Open(bool administrator = true)
 		{
 			string path = System.IO.Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
 
@@ -119,7 +142,7 @@ public sealed class ARoomPageSaveTests
 					work();
 
 					return Task.CompletedTask;
-				});
+				}) { IsAdministrator = administrator };
 
 			model.Show(ACabin.RoomId);
 

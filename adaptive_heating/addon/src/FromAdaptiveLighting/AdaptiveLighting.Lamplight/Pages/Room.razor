@@ -63,6 +63,9 @@ else
 		</div>
 	}
 
+	@* An ordinary account gets the temperature and the hold time; everything else is an administrator's. *@
+	<AdminOnly>
+	<ChildContent>
 	<SlowRoomNotice Model="@_model" />
 
 	<SectionIndex Items="@IndexItems" OnJump="JumpTo" />
@@ -215,6 +218,33 @@ else
 	<RoomTail Model="@_model"
 			  IdentityOpen="@IsOpen(IdentityId)" IdentityOpenChanged="@(open => SetOpen(IdentityId, open))"
 			  LogOpen="@IsOpen(LogId)" LogOpenChanged="@(open => SetOpen(LogId, open))" />
+	</ChildContent>
+	<Otherwise>
+		<Fold Id="@SettingsId" Title="Hold time" Summary="@HoldText" Open="@IsOpen(SettingsId)" OpenChanged="@(open => SetOpen(SettingsId, open))">
+			<div class="rows">
+				<Row Label="Hold a change for"
+					 Value="@HoldText"
+					 IsOwn="@_model.HoldIsOwn"
+					 HouseText="@_model.HoldHouseText"
+					 IsEditing="@_editingHold"
+					 OnToggleEdit="@(() => _editingHold = !_editingHold)"
+					 OnRevert="@(() => _model.SetHoldMinutes(null))">
+					<Help>After this long the plan takes the room back.</Help>
+					<ChildContent>
+						<Stepper Value="@_model.HoldMinutes"
+								 Text="@HoldText"
+								 Label="Hold a change for"
+								 Step="15"
+								 Min="15"
+								 Max="1440"
+								 IsOwn="@_model.HoldIsOwn"
+								 ValueChanged="@(value => _model.SetHoldMinutes((int)value))" />
+					</ChildContent>
+				</Row>
+			</div>
+		</Fold>
+	</Otherwise>
+	</AdminOnly>
 
 	<RoomSaveBar Model="@_model" />
 }
@@ -228,6 +258,11 @@ else
 	private const string LearntId = "learnt";
 	private const string IdentityId = "identity";
 	private const string LogId = "log";
+
+	[CascadingParameter]
+	private Task<AuthenticationState>? Account { get; set; }
+
+	private bool _editingHold;
 
 	private static readonly IReadOnlyList<string> SwitchOptions = ["On", "Off"];
 
@@ -250,7 +285,11 @@ else
 
 	private void Leave(string href) => Nav.NavigateTo(href);
 
-	protected override void OnParametersSet() => _model.Show(AreaId);
+	protected override async Task OnParametersSetAsync()
+	{
+		_model.Show(AreaId);
+		_model.IsAdministrator = Account is not null && Administrator.Is((await Account).User);
+	}
 
 	private async Task ConfirmLeave(LocationChangingContext context)
 	{
@@ -284,6 +323,8 @@ else
 		new SectionIndex.Item(IdentityId, "This room"),
 		new SectionIndex.Item(LogId, "What happened here")
 	];
+
+	private string HoldText => $"{_model.HoldMinutes} min";
 
 	private string SwitchedSummary =>
 		string.Join(" · ", RoomPageModel.Modes.Where(_model.SwitchedOnIn).Select(ModeName)) is { Length: > 0 } on ? $"on: {on}" : "off in every mode";

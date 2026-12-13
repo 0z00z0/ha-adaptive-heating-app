@@ -22,7 +22,7 @@ internal sealed record RoomRegulation(
 	string? OutdoorSensor,
 	double? FrostTemperature = null)
 {
-	/// <summary>What the room page left out of this room. Always sent, so the call names every room slot.</summary>
+	/// <summary>What the room page left out of this room, always sent so the call names every room slot.</summary>
 	public IReadOnlyList<string> LeftOut { get; init; } = [];
 
 	/// <summary>Fast or Slow, and for a Slow room its model and floor; <c>null</c> sends nothing about either.</summary>
@@ -125,7 +125,8 @@ internal sealed class TellsEachRoomItsSettings
 			Number(room.Spread),
 			Number(room.WindowDelay.TotalSeconds),
 			string.Join(',', room.Heaters ?? []),
-			string.Join(',', room.TemperatureSensors ?? []),
+			// Null is "detected" and empty is "none": two different instructions to the room.
+			room.TemperatureSensors is { } sensors ? string.Join(',', sensors) : "detected",
 			room.WindowSensor ?? "",
 			room.PowerSensor ?? "",
 			string.Join(',', room.LeftOut),

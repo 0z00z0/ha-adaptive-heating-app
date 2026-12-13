@@ -34,8 +34,7 @@ public sealed class AnInheritedSliderNamesTheDefaultTests
 		Assert.DoesNotContain("23", pocket + borrowed, StringComparison.Ordinal);
 	}
 
-	private static async
- Task<string> Rendered(AreaConfig room)
+	private static async Task<string> Rendered(AreaConfig room)
 	{
 		await using ServiceProvider services = new ServiceCollection().AddLogging().BuildServiceProvider();
 		await using HtmlRenderer renderer = new(services, services.GetRequiredService<ILoggerFactory>());

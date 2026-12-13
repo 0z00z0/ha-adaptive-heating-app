@@ -137,7 +137,7 @@ public sealed class ARoomsHeatersAndSensorsTests
 				work();
 
 				return Task.CompletedTask;
-			});
+			}) { IsAdministrator = true };
 
 		model.Show(ACabin.RoomId);
 

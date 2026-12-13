@@ -89,6 +89,36 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	}
 
 	[Fact]
+	public void Only_left_out_entries_shaped_like_an_entity_id_travel()
+	{
+		ARecordedHouse house = new(
+			[ARecordedHouse.Area("stue")],
+			[ARecordedHouse.Heater("switch.stue", "stue"), ARecordedHouse.OurThermostat("climate.stue", "stue")]);
+
+		HeatingConfig document = ARecordedHouse.Document();
+		document.Areas.Add(new AreaConfig { AreaId = "stue", ExcludeEntities = ["switch.oven", "oven", "a.b.c", ".oven", "switch."] });
+
+		RoomRegulation room = Assert.Single(RoomsFromTheAreas.Regulation(ACabin.WithOneRoom(), document, house.Resolver()));
+
+		Assert.Equal(["switch.oven"], room.LeftOut);
+	}
+
+	[Fact]
+	public async Task Detected_then_none_then_detected_sensors_are_sent_at_each_step()
+	{
+		RoomRegulation detected = new(
+			"climate.stue", TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), 0.5, TimeSpan.FromMinutes(2),
+			null, null, null, null, null, null);
+		RoomRegulation none = detected with { TemperatureSensors = [] };
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		Assert.Single(await open.RoomSettings.SendWhatChangedAsync([detected], CancellationToken.None));
+		Assert.Single(await open.RoomSettings.SendWhatChangedAsync([none], CancellationToken.None));
+		Assert.Single(await open.RoomSettings.SendWhatChangedAsync([detected], CancellationToken.None));
+	}
+
+	[Fact]
 	public void A_room_discovery_refuses_keeps_its_name_and_loses_its_thermostat()
 	{
 		ARecordedHouse house = new([ARecordedHouse.Area("loft")], [ARecordedHouse.OurThermostat("climate.loft", "loft")]);

@@ -5,7 +5,14 @@
 	@if (HasOptions)
 	{
 		<select id="@Id" class="picker-select" @bind:get="Shown" @bind:set="OnPicked">
-			<option value="">@NoneLabel</option>
+			@if (AllowNone)
+			{
+				<option value="">@NoneLabel</option>
+			}
+			else if (!IsKnown)
+			{
+				<option value="" disabled>@NoneLabel</option>
+			}
 			@foreach (LabelOption option in Options)
 			{
 				<option value="@option.Id">@option.Name</option>
@@ -45,6 +52,10 @@
 
 	[Parameter]
 	public string NoneLabel { get; set; } = "(none)";
+
+	/// <summary>Whether none may be picked; otherwise <see cref="NoneLabel"/> only shows while nothing is.</summary>
+	[Parameter]
+	public bool AllowNone { get; set; } = true;
 
 	/// <summary>What to say when the house has made no labels at all.</summary>
 	[Parameter]

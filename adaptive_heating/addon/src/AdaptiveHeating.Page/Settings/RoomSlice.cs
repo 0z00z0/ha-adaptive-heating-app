@@ -39,6 +39,9 @@ public sealed record RoomLearntNumbers(LearntNumber WarmingRate, LearntNumber Ou
 			LearntNumber.Starting(defaults.HoldingTermStartingPerDegree, SafeDirection.Higher),
 			LearntNumber.Starting(defaults.BandStartingValue, SafeDirection.Lower, ceiling: defaults.BandCeiling));
 	}
+
+	public RoomLearntNumbers WhenTheClockIsSet(DateTimeOffset networkTime) =>
+		new(WarmingRate.WhenTheClockIsSet(networkTime), OutdoorTerm.WhenTheClockIsSet(networkTime), Band.WhenTheClockIsSet(networkTime));
 }
 
 /// <summary>Which of a room's three learnt numbers a reset or a lock is about.</summary>

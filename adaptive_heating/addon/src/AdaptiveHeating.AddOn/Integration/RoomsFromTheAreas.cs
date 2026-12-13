@@ -167,7 +167,8 @@ internal static class RoomsFromTheAreas
 				document.Global.OutdoorSensor,
 				FrostTemperature(area.Effective(document.Defaults)))
 			{
-				LeftOut = area.ExcludeEntities ?? [],
+				// One malformed entry would make the integration refuse the whole call.
+				LeftOut = [.. (area.ExcludeEntities ?? []).Where(AreaRules.IsEntityIdShaped)],
 				Slow = new SlowRegulation(
 					slow,
 					slow ? slice?.Slow.InForce : null,

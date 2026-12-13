@@ -120,7 +120,8 @@ builder.Services.AddSingleton(services =>
 				return house.Forced?.OptionValue is { Length: > 0 } forced ? forced : house.ModeValue;
 			},
 			household.Zone,
-			services.GetRequiredService<TimeProvider>()));
+			services.GetRequiredService<TimeProvider>()),
+		stamps);
 
 	stamps.ClockWasSet += durable.WhenTheClockIsSet;
 
@@ -528,7 +529,7 @@ builder.Services.AddSingleton(services =>
 			if (reply.Succeeded && reply.Result is { } users)
 				return users;
 
-			logger.LogInformation("The user list was not read ({Code}): {Said}", reply.Code, reply.Said);
+			logger.LogDebug("The user list was not read ({Code}): {Said}", reply.Code, reply.Said);
 
 			return null;
 		},

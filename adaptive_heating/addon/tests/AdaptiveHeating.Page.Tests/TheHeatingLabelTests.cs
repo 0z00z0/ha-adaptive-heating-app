@@ -8,7 +8,7 @@ using Xunit;
 
 namespace AdaptiveHeating.Page.Tests;
 
-/// <summary>The heating label is a label id. Its name is free text and finds nothing.</summary>
+/// <summary>The heating label is a label id; its name is free text and finds nothing.</summary>
 public sealed class TheHeatingLabelTests
 {
 	// The cabin's registry: the label the heaters carry has the id heat and the name heating.
