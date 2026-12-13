@@ -99,6 +99,53 @@ public sealed class ARoomRunsThePresetOnItsCardTests
 	}
 
 	[Fact]
+	public async Task A_room_not_reporting_at_a_boundary_is_written_its_preset_once_it_reports_and_once_only()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", ModeChosen)]);
+		InMemorySettingsStore store = new(TwoRooms(home: 20));
+		DrivesTheRooms driver = Cabin(open, store).Driver;
+
+		await driver.RunAsync(BothOnTheirCards("away", 4), Start, CancellationToken.None);
+		store.Receive(store.Read() with { PeriodKeyInForce = "evening" });
+
+		await driver.RunAsync(States(Thermostat(Kitchen, ACabin.RoomId, 4, "away", ModeChosen)), Start.AddMinutes(1), CancellationToken.None);
+
+		Assert.Equal([$"{Kitchen} home"], PresetsWritten(open));
+
+		await driver.RunAsync(BothOnTheirCards("away", 4), Start.AddMinutes(2), CancellationToken.None);
+		await driver.RunAsync(BothOnTheirCards("away", 4), Start.AddMinutes(3), CancellationToken.None);
+
+		Assert.Equal([$"{Kitchen} home", $"{Stue} home"], PresetsWritten(open));
+	}
+
+	[Fact]
+	public async Task A_learnt_number_set_on_the_page_while_a_pass_runs_is_not_overwritten_by_that_pass()
+	{
+		InMemorySettingsStore store = new(TwoRooms(home: 20));
+
+		// The page writes while the pass is between reading the document and writing it back.
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(
+			(_, call) =>
+			{
+				if (call.Action == "climate.set_temperature")
+					store.SetLearntByHand(ACabin.RoomId, LearntKind.WarmingRate, 0.7);
+
+				return CoreUnderTest.Worked(call.Id);
+			},
+			TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", ModeChosen));
+		DrivesTheRooms driver = Cabin(open, store).Driver;
+
+		await driver.RunAsync(
+			States(Thermostat(Kitchen, ACabin.RoomId, 20, "away", Start.AddHours(-1)), Thermostat(Stue, "stue", 20)),
+			Start,
+			CancellationToken.None);
+
+		RoomSlice kitchen = store.Read().Rooms.Single(room => room.Id == ACabin.RoomId);
+		Assert.Equal(4, kitchen.Commanded);
+		Assert.Equal(0.7, kitchen.Learnt.WarmingRate.ValueSetByAPerson);
+	}
+
+	[Fact]
 	public async Task A_house_mode_change_writes_its_preset_to_every_room()
 	{
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", ModeChosen)]);

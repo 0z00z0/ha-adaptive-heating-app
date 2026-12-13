@@ -94,6 +94,13 @@ internal static class ReportWords
 			WhatHappened.RoomMoved =>
 				new ActivityLine($"{roomName} moved to another area", "Moved in Home Assistant"),
 
+			WhatHappened.WholeDayArrivalSkipped =>
+				new ActivityLine(
+					"Arrival without a time",
+					report.Deadline is { } day
+						? $"The entry on {day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)} is a whole day, so nothing warms for it. Give it a time."
+						: "A whole-day entry warms nothing. Give it a time."),
+
 			// A kind no longer raised, read back from an older journal.
 			_ => new ActivityLine(report.What.ToString(), "")
 		};

@@ -136,6 +136,9 @@ public class GlobalConfig
 	/// <summary>How long a Boost lasts, house mode or a room's card, before the room returns by itself.</summary>
 	public int BoostMinutes { get; set; } = 60;
 
+	/// <summary>How long each relay room's on-and-off cycle runs, sent to every room's thermostat.</summary>
+	public int CycleMinutes { get; set; } = 15;
+
 	/// <summary>Whether every thermostat command is written to a file per thermostat under <c>log/commands</c> beside the document.</summary>
 	public bool CommandLog { get; set; }
 }

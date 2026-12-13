@@ -17,6 +17,19 @@ public sealed record RoomNow(
 	public double? WarmingRate { get; init; }
 }
 
+/// <summary>Where a room's outdoor temperature came from on the last pass.</summary>
+public enum OutdoorSource
+{
+	Sensor,
+	Forecast,
+
+	/// <summary>No reading now; the last one, kept for a day.</summary>
+	LastReading,
+
+	/// <summary>No reading for a day: the cold figure the integration also assumes.</summary>
+	Assumed
+}
+
 /// <summary>What the add-on decided about one room on the last pass, beyond the temperature it sent.</summary>
 /// <param name="Enabled">Whether the room is commanded at all; a disabled room is still read.</param>
 /// <param name="PausedBy">The entity that has the room heated as in Away, or <c>null</c>.</param>
@@ -40,5 +53,8 @@ public sealed record RoomVerdict(bool Enabled, string? PausedBy, string? HeldBy)
 
 	/// <summary>When the room's Boost ends by itself, or <c>null</c> where the room is not in Boost.</summary>
 	public DateTimeOffset? BoostUntil { get; init; }
+
+	/// <summary>The outdoor temperature the room ran on, and where it came from; <c>null</c> before a pass drove it.</summary>
+	public (double Celsius, OutdoorSource From)? Outdoor { get; init; }
 
 }

@@ -12,8 +12,12 @@ internal sealed record ACard(string Title, string Message);
 internal sealed class ACardCollector : ITellsAPerson
 {
 	private readonly List<ACard> _raised = [];
+	private readonly List<string> _dismissed = [];
 
 	public IReadOnlyList<ACard> Raised => _raised;
+
+	/// <summary>The id of every card the add-on dismissed, in order.</summary>
+	public IReadOnlyList<string> Dismissed => _dismissed;
 
 	/// <summary>Whether the next call answers as though the card did not reach Home Assistant.</summary>
 	public bool Refuses { get; set; }
@@ -22,6 +26,14 @@ internal sealed class ACardCollector : ITellsAPerson
 	public Task<bool> NotifyAsync(string kind, string? roomId, string title, string message, CancellationToken token)
 	{
 		_raised.Add(new ACard(title, message));
+
+		return Task.FromResult(!Refuses);
+	}
+
+	/// <inheritdoc/>
+	public Task<bool> DismissAsync(string kind, string? roomId, CancellationToken token)
+	{
+		_dismissed.Add(TellsAPerson.IdFor(kind, roomId));
 
 		return Task.FromResult(!Refuses);
 	}

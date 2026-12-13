@@ -25,6 +25,9 @@ internal sealed record RoomRegulation(
 	/// <summary>What the room page left out of this room, always sent so the call names every room slot.</summary>
 	public IReadOnlyList<string> LeftOut { get; init; } = [];
 
+	/// <summary>The house's relay cycle; <c>null</c> leaves the room's own as it is.</summary>
+	public TimeSpan? CycleLength { get; init; }
+
 	/// <summary>Fast or Slow, and for a Slow room its model and floor; <c>null</c> sends nothing about either.</summary>
 	public SlowRegulation? Slow { get; init; }
 }
@@ -34,7 +37,11 @@ internal sealed record SlowRegulation(
 	bool IsSlow,
 	SlowFigures? Figures,
 	string? FloorSensor,
-	double? FloorLimit);
+	double? FloorLimit)
+{
+	/// <summary>What a warm-up's start is planned on: the figures, lengthened while the newest fit disagrees.</summary>
+	public SlowFigures? WarmUpFigures { get; init; }
+}
 
 /// <summary>Sends each room its own settings, and only where they have moved since the last send.</summary>
 // A pass runs every minute, so sending unconditionally is an action per room per minute for nothing.
@@ -133,10 +140,12 @@ internal sealed class TellsEachRoomItsSettings
 			room.Neighbour ?? "",
 			room.OutdoorSensor ?? "",
 			room.FrostTemperature is { } frost ? Number(frost) : "none",
+			room.CycleLength is { } cycle ? Number(cycle.TotalSeconds) : "",
 			room.Slow is not { } slow ? "" : string.Join(
 				',',
 				slow.IsSlow,
 				slow.Figures is { } figures ? $"{Number(figures.DeadTime.TotalSeconds)}/{Number(figures.Lag.TotalSeconds)}/{Number(figures.Rise)}/{figures.FloorRisePerDegree}" : "learning",
+				slow.WarmUpFigures is { } warmUp ? $"{Number(warmUp.DeadTime.TotalSeconds)}/{Number(warmUp.Lag.TotalSeconds)}/{Number(warmUp.Rise)}" : "",
 				slow.FloorSensor ?? "",
 				slow.FloorLimit is { } limit ? Number(limit) : ""));
 

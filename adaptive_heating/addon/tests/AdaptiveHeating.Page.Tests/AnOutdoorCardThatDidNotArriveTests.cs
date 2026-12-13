@@ -86,6 +86,30 @@ public sealed class AnOutdoorCardThatDidNotArriveTests
 		Assert.Equal(2, reporter.Cards.Raised.Count);
 	}
 
+	[Fact]
+	public async Task The_card_is_dismissed_under_its_own_id_once_a_sensor_answers_and_only_once()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		AReporter reporter = new();
+		DrivesTheRooms driving = Driver(open, reporter);
+
+		await driving.RunAsync(EveryOutdoorSensorQuiet(), Morning, CancellationToken.None);
+
+		Assert.Single(reporter.Cards.Raised);
+		Assert.DoesNotContain(OutdoorCard, reporter.Cards.Dismissed);
+
+		await driving.RunAsync(OneOutdoorSensorAnswering(Morning.AddMinutes(1)), Morning.AddMinutes(1), CancellationToken.None);
+		await driving.RunAsync(OneOutdoorSensorAnswering(Morning.AddMinutes(2)), Morning.AddMinutes(2), CancellationToken.None);
+
+		Assert.Single(reporter.Cards.Dismissed, id => id == OutdoorCard);
+	}
+
+	private const string OutdoorCard = "adaptive_heating_outdoor_sensors_all_failed_house";
+
+	private static List<EntityState> OneOutdoorSensorAnswering(DateTimeOffset at) =>
+		States(Sensor(ACabin.OutdoorSensor, -4.0, at), Forecast(2.0));
+
 	/// <summary>Both chosen sensors quiet past the house's stale-after limit, which is what two dead batteries look like, and a forecast above them.</summary>
 	private static List<EntityState> EveryOutdoorSensorQuiet()
 	{

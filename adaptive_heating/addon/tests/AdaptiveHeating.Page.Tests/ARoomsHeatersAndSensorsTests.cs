@@ -3,6 +3,7 @@ using Adaptive.UI;
 
 using AdaptiveHeating.AddOn.Integration;
 using AdaptiveHeating.Page.Settings;
+using AdaptiveHeating.Planner;
 
 using AdaptiveLighting.Web.Presentation;
 
@@ -107,6 +108,25 @@ public sealed class ARoomsHeatersAndSensorsTests
 		await open.RoomSettings.SendWhatChangedAsync([room], CancellationToken.None);
 
 		return Assert.Single(open.Core.Calls, call => call.Action == "adaptive_heating.set_regulation").Json;
+	}
+
+	[Theory]
+	[InlineData("climate.panel", null)]
+	[InlineData("switch.panel", "Slow")]
+	public async Task Slow_is_refused_for_a_room_heated_by_a_thermostat(string heater, string? stored)
+	{
+		string path = Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
+		HeatingConfig document = ARecordedHouse.Document();
+		document.Areas = [new AreaConfig { AreaId = ACabin.RoomId, Heaters = [heater] }];
+		File.WriteAllText(path, HeatingConfigDocument.Serialize(document));
+
+		using (RoomPageModel page = Open(path))
+		{
+			await page.SetRoomType(RoomTypes.Slow);
+			page.Commit();
+		}
+
+		Assert.Equal(stored, Assert.Single(new HeatingConfigStore(path, NullLogger<HeatingConfigStore>.Instance).Load().Areas).RoomType);
 	}
 
 	private static RoomPageModel Open(string path)

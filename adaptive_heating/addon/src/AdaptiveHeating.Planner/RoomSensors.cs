@@ -22,6 +22,13 @@ public sealed record RoomReading(double? Temperature, int RestingOn, int Sensors
 
 public static class RoomSensors
 {
+	// The same bounds as the integration's core/sensors.py.
+	public const double LowestCredible = -40.0;
+	public const double HighestCredible = 50.0;
+
+	/// <summary>Whether a temperature is one a sensor can credibly read; anything else counts as no reading.</summary>
+	public static bool Credible(double celsius) => celsius is >= LowestCredible and <= HighestCredible;
+
 	/// <summary>The room's temperature from the sensors that have reported recently, with a verdict on every sensor.</summary>
 	public static RoomReading Read(IReadOnlyList<SensorReading> sensors, DateTimeOffset asAt, PlannerDefaults defaults)
 	{

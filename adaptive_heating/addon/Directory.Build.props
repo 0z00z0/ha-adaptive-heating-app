@@ -14,7 +14,7 @@
     <RepositoryUrl>https://github.com/0z00z0/ha-adaptive-heating-app</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Version>0.6.15</Version>
+    <Version>0.6.18</Version>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -23,5 +23,14 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
+
+  <!-- The image is built with no .git in its context, so no commit reaches the version. The build time stands in, so
+       two builds of one version never share the stylesheet's URL. -->
+  <Target Name="StampABuildWithoutACommit" AfterTargets="AddSourceRevisionToInformationalVersion"
+          Condition="!$(InformationalVersion.Contains('+'))">
+    <PropertyGroup>
+      <InformationalVersion>$(InformationalVersion)+built$([System.DateTime]::UtcNow.ToString('yyyyMMddHHmmss'))</InformationalVersion>
+    </PropertyGroup>
+  </Target>
 
 </Project>

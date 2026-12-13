@@ -200,8 +200,11 @@ internal static class HouseModeSectionRules
 				result.AddWarning($"HouseMode option '{option.Value}' is Normal but sets ActivateAfterNoMotionMinutes; a Normal option is the reset target, so it is inert.");
 		}
 
+		if (isNormal && option.ActivateWhileOn.Any(s => !string.IsNullOrWhiteSpace(s)))
+			result.AddWarning($"HouseMode option '{option.Value}' is Normal but lists ActivateWhileOn entities; a Normal option is the reset target, so they are inert.");
+
 		// Read as on/off, so only input_boolean, switch and binary_sensor can force the mode.
-		foreach (string? sensor in option.ActivateWhileOn.Where(s => !string.IsNullOrWhiteSpace(s)))
+		foreach (string? sensor in option.ActivateWhileOn.Where(s => !isNormal && !string.IsNullOrWhiteSpace(s)))
 		{
 			if (sensor.Domain() is not ("input_boolean" or "switch" or "binary_sensor"))
 				result.AddWarning($"HouseMode option '{option.Value}' ActivateWhileOn includes '{sensor}', which is not an input_boolean, switch or binary_sensor; it cannot turn the mode on.");
@@ -245,9 +248,5 @@ internal static class HouseModeSectionRules
 				&& !liveSelectOptions.Any(live => live.SameName(option.Value)))
 				result.AddWarning(
 					$"HouseMode option {HelperOrphan.NoLongerOffered(option.Value)} — its kind and reset triggers are inert.");
-
-		foreach (string live in liveSelectOptions)
-			if (live is { Length: > 0 } && houseMode.OptionFor(live) is null)
-				result.AddWarning($"The select offers option '{live}', which nothing has classified — it behaves as Normal.");
 	}
 }

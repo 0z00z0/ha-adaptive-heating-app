@@ -67,6 +67,9 @@ internal static class HeatingActions
 	public const string OutdoorSensor = "outdoor_sensor";
 	public const string LeftOut = "left_out";
 
+	/// <summary>What a single-entity slot is sent to clear it. A field left out keeps what the room holds.</summary>
+	public const string NoEntity = "";
+
 	/// <summary>What a blind thermostat room's off-phase writes, and whether that limit holds at all.</summary>
 	public const string FrostTemperature = "frost_temperature";
 
@@ -79,6 +82,9 @@ internal static class HeatingActions
 	public const string DeadTime = "dead_time";
 	public const string Lag = "lag";
 	public const string FullOutputRise = "full_output_rise";
+	public const string WarmUpDeadTime = "warm_up_dead_time";
+	public const string WarmUpLag = "warm_up_lag";
+	public const string WarmUpFullOutputRise = "warm_up_full_output_rise";
 	public const string FloorSensor = "floor_sensor";
 	public const string FloorLimit = "floor_limit";
 	public const string FloorRisePerDegree = "floor_rise_per_degree";

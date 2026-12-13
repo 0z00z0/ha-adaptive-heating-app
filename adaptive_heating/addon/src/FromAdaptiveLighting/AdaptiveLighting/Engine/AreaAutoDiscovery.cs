@@ -3,7 +3,7 @@ using Adaptive.Settings;
 namespace Adaptive.Engine;
 
 /// <summary>Proposes a starting set of rooms from the Areas the registry says hold a heater.</summary>
-// Only AreaId and Enabled are written; everything else resolves at run time, so a proposal survives a rename.
+// AreaId, Enabled and the new room's away and boost are written; the rest resolves at run time, so a proposal survives a rename.
 internal static class AreaAutoDiscovery
 {
 	public static IReadOnlyList<AreaConfig> Propose(IAreaRegistry registry, AreaEntityResolver resolver)
@@ -24,7 +24,7 @@ internal static class AreaAutoDiscovery
 			// Explicit false, never a flipped Defaults.Enabled: that would switch off every room in a document
 			// that never wrote the value.
 			if (found.Heaters.Count > 0)
-				proposed.Add(new AreaConfig { AreaId = areaId, Enabled = false });
+				proposed.Add(AreaConfig.NewRoom(areaId));
 		}
 
 		return proposed;

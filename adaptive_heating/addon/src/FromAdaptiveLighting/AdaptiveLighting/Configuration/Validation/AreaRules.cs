@@ -31,7 +31,7 @@ internal static class AreaRules
 			AreaSettings effective = area.Effective(config.Defaults);
 			ValidateSettings(area.DisplayName, effective, result);
 
-			// A room switched off may be off because what it names is gone, so it is never called skipped or warned about.
+			// A room switched off may be off because what it names is gone, so none of its entity references is checked.
 			if (effective.Enabled)
 			{
 				ValidateReferences(area, known, result);

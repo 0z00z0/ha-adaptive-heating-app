@@ -23,4 +23,13 @@ public sealed class TheRoomPageNamesTwoSensorsApartTests
 		Assert.Contains(3.8.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture), apart.Text, StringComparison.Ordinal);
 		Assert.Equal(2, apart.Names.Count);
 	}
+
+	[Fact]
+	public void AHeaterAnotherIntegrationDrivesReachesTheRoomCard()
+	{
+		EntityState thermostat = CoreUnderTest.State("climate.stue", "heat",
+			"""{ "current_temperature": 20.7, "temperature": 21, "driven_elsewhere": ["switch.panel"] }""");
+
+		Assert.Equal(["switch.panel"], RoomCard.From(thermostat, null, DateTimeOffset.UnixEpoch)!.DrivenElsewhere);
+	}
 }

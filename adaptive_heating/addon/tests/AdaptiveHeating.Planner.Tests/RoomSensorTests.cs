@@ -11,6 +11,16 @@ public sealed class RoomSensorTests
 	private static SensorReading Fresh(string id, double temperature) =>
 		new(id, temperature, Now.AddMinutes(-2), Now.AddMinutes(-2));
 
+	// The same bounds as the integration's, which a room's own sensors are held to.
+	[Theory]
+	[InlineData(-40.1, false)]
+	[InlineData(-40.0, true)]
+	[InlineData(50.0, true)]
+	[InlineData(50.1, false)]
+	[InlineData(127.68, false)]
+	public void AReadingOutsideMinus40To50CountsAsNoReading(double celsius, bool credible) =>
+		Assert.Equal(credible, RoomSensors.Credible(celsius));
+
 	[Fact]
 	public void ThreeSensorsSettleADisagreementByMajorityAndTheOneSittingApartIsNamed()
 	{

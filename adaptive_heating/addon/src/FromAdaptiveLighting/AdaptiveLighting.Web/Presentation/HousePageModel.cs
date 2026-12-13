@@ -718,7 +718,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	/// <summary>Adds a room for one Home Assistant area.</summary>
 	/// <remarks>Switched off explicitly, as discovery proposes rooms. The area's name is not copied in: names
 	/// resolve from the registry wherever they are shown, so writing one would freeze the room at today's name.
-	/// What is written is an area id and a switch, nothing else.</remarks>
+	/// What is written is an area id, a switch, and the room's own away and boost temperatures.</remarks>
 	public void AddRoom(string? areaId)
 	{
 		if (areaId is not { Length: > 0 })
@@ -726,7 +726,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 		CloseAdd();
 
-		_config.Areas.Add(new AreaConfig { AreaId = areaId, Enabled = false });
+		_config.Areas.Add(AreaConfig.NewRoom(areaId));
 		_unsaved.Add(areaId);
 		SetupNote = $"{AreaName(areaId)} added, off — save to open it";
 
@@ -1297,6 +1297,16 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		set
 		{
 			_config.Global.PassCadenceSeconds = value;
+			Revalidate();
+		}
+	}
+
+	public int CycleMinutes
+	{
+		get => _config.Global.CycleMinutes;
+		set
+		{
+			_config.Global.CycleMinutes = value;
 			Revalidate();
 		}
 	}

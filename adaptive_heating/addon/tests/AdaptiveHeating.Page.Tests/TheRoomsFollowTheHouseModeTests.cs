@@ -16,7 +16,7 @@ namespace AdaptiveHeating.Page.Tests;
 /// <summary>Every room's mode comes from the house-mode selector, as lighting's rules read it.</summary>
 public sealed class TheRoomsFollowTheHouseModeTests
 {
-	private const string Selector = "input_select.husmodus";
+	internal const string Selector = "input_select.husmodus";
 
 	private static readonly DateTimeOffset Early = new(2026, 10, 20, 9, 0, 0, TimeSpan.Zero);
 	private static readonly DateTimeOffset Later = Early.AddHours(1);

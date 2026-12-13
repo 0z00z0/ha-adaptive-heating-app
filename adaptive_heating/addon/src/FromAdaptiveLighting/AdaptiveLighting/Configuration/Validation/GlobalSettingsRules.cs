@@ -19,6 +19,9 @@ internal static class GlobalSettingsRules
 		if (global.BoostMinutes is < 15 or > 1440)
 			result.AddError($"Global.BoostMinutes {global.BoostMinutes} is outside 15–1440.");
 
+		if (global.CycleMinutes is < 10 or > 60)
+			result.AddError($"Global.CycleMinutes {global.CycleMinutes} is outside 10–60.");
+
 		if (global.PassCadenceSeconds <= 0)
 			result.AddError($"Global.PassCadenceSeconds must be positive (is {global.PassCadenceSeconds}).");
 

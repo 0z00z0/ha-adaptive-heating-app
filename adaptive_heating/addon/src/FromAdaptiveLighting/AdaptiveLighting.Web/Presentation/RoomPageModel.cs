@@ -575,8 +575,8 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	// ---- night setback ---------------------------------------------------------------------------------
 
-	/// <summary>Offered only to a room with a temperature sensor and a power meter of its own.</summary>
-	public bool OffersNightSetback => Resolved is { TemperatureSensors.Count: > 0, PowerSensor.Length: > 0 };
+	/// <summary>Offered only to a Fast room with a temperature sensor and a power meter of its own.</summary>
+	public bool OffersNightSetback => !IsSlow && Resolved is { TemperatureSensors.Count: > 0, PowerSensor.Length: > 0 };
 
 	public bool NightSetbackOn => Area?.NightSetback is true;
 
@@ -900,8 +900,8 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	// ---- what it has learnt ----------------------------------------------------------------------------
 
-	/// <summary>The three numbers the add-on works out for this room, or <c>null</c> before the room is known.</summary>
-	public RoomLearntNumbers? Learnt => Slice?.Learnt;
+	/// <summary>The three numbers the add-on works out for this room, or <c>null</c> before the room is known or with no reading to learn from.</summary>
+	public RoomLearntNumbers? Learnt => Slice is { NoReadingAtAll: false } slice ? slice.Learnt : null;
 
 	/// <summary>Why the last change to a learnt number was refused, or <c>null</c>.</summary>
 	public string? LearntRefused { get; private set; }

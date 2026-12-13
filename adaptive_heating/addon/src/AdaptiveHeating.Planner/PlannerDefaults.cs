@@ -75,6 +75,11 @@ public sealed record PlannerDefaults
 
 	public double SlowUnagreedLengthening { get; init; } = 1.3;
 
+	// The integration's own figures for a learnt Slow room with no outdoor reading: core/defaults.py.
+	public double OutdoorNeverSeen { get; init; } = -10.0;
+
+	public TimeSpan LastOutdoorKeptFor { get; init; } = TimeSpan.FromDays(1);
+
 	public TimeSpan LearningTestOff { get; init; } = TimeSpan.FromHours(36);
 
 	public TimeSpan LearningTestFull { get; init; } = TimeSpan.FromHours(12);

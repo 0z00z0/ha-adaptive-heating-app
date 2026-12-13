@@ -48,6 +48,23 @@ public sealed record ArrivalWindow(DateTimeOffset ReadAt, DateTimeOffset Until, 
 		return nearest;
 	}
 
+	/// <summary>The dates of the whole-day entries in the reading, which are no arrival.</summary>
+	public IReadOnlyList<DateOnly> WholeDays { get; init; } = [];
+
+	/// <summary>A whole-day entry nearer than the next arrival, from today on, or <c>null</c>.</summary>
+	/// <remarks>Dates compare in the arrival's own offset, which is the calendar's.</remarks>
+	public DateOnly? WholeDayFirst(DateTimeOffset now)
+	{
+		DateOnly today = DateOnly.FromDateTime(now.Date);
+		DateOnly? before = Next(now) is { } next ? DateOnly.FromDateTime(next.Date) : null;
+
+		return WholeDays
+			.Where(day => day >= today && (before is not { } limit || day < limit))
+			.Order()
+			.Select(day => (DateOnly?)day)
+			.FirstOrDefault();
+	}
+
 	/// <summary>The reading as it stands, with the arrivals put in order.</summary>
 	public static ArrivalWindow Of(DateTimeOffset readAt, DateTimeOffset until, IEnumerable<DateTimeOffset> arrivals)
 	{

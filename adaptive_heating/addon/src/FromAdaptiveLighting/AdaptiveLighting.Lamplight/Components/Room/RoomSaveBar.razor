@@ -57,10 +57,6 @@
 
 	<div class="savebar @SaveClass" role="status">
 		<span>@Model.SaveLine</span>
-		@if (Model.SaveConfirmation.TextAt(Model.Now) is { Length: > 0 } confirmed)
-		{
-			<span>@confirmed</span>
-		}
 		@if (Model.Dirty)
 		{
 			<button type="button" class="btn primary" @onclick="Model.Commit">Save now</button>

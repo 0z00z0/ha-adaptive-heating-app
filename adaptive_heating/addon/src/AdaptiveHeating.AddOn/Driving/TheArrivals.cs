@@ -23,6 +23,12 @@ internal sealed class TheArrivals
 	private ArrivalWindow _window = ArrivalWindow.Unread;
 	private string? _readFrom;
 	private bool _reportedItIsMissing;
+
+	// False at start, so a card left standing from before a restart is dismissed by the first pass that finds it gone.
+	private bool _missingCardSettled;
+
+	private DateOnly? _wholeDayToldFor;
+	private bool _wholeDayCardSettled;
 	private bool _saidThereIsNone;
 
 	public TheArrivals(Calendars calendars, ReportsWhatHappened reports, ILogger<TheArrivals> logger)
@@ -39,6 +45,7 @@ internal sealed class TheArrivals
 	public void TheConnectionCameBack()
 	{
 		_reportedItIsMissing = false;
+		_wholeDayToldFor = null;
 		_window = ArrivalWindow.Unread;
 	}
 
@@ -54,6 +61,8 @@ internal sealed class TheArrivals
 		if (document.ArrivalCalendar is not { Length: > 0 } calendar)
 		{
 			Forget();
+			await SettleTheMissingCardAsync(token).ConfigureAwait(false);
+			await TellOfAWholeDayAsync(null, null, now, token).ConfigureAwait(false);
 
 			if (!_saidThereIsNone)
 			{
@@ -75,6 +84,7 @@ internal sealed class TheArrivals
 		}
 
 		_reportedItIsMissing = false;
+		await SettleTheMissingCardAsync(token).ConfigureAwait(false);
 
 		// A different calendar is a different question, so nothing the old one said is carried over.
 		if (!string.Equals(_readFrom, calendar, StringComparison.Ordinal))
@@ -91,7 +101,43 @@ internal sealed class TheArrivals
 			}
 		}
 
+		await TellOfAWholeDayAsync(_window.WholeDayFirst(now), calendar, now, token).ConfigureAwait(false);
+
 		return _window.Next(now);
+	}
+
+	// Once per date while it stays the nearest thing, and dismissed once it no longer is.
+	private async Task TellOfAWholeDayAsync(DateOnly? day, string? calendar, DateTimeOffset now, CancellationToken token)
+	{
+		if (day is not { } date)
+		{
+			_wholeDayToldFor = null;
+
+			if (!_wholeDayCardSettled)
+				_wholeDayCardSettled = await _reports.SettledAsync(WhatHappened.WholeDayArrivalSkipped, null, token).ConfigureAwait(false);
+
+			return;
+		}
+
+		_wholeDayCardSettled = false;
+
+		if (_wholeDayToldFor == date)
+			return;
+
+		HeatingReport report = HeatingReport.About(WhatHappened.WholeDayArrivalSkipped, now) with
+		{
+			Named = calendar,
+			Deadline = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+		};
+
+		if (await _reports.ReportAsync(report, token).ConfigureAwait(false))
+			_wholeDayToldFor = date;
+	}
+
+	private async Task SettleTheMissingCardAsync(CancellationToken token)
+	{
+		if (!_missingCardSettled)
+			_missingCardSettled = await _reports.SettledAsync(WhatHappened.ArrivalCalendarMissing, null, token).ConfigureAwait(false);
 	}
 
 	private void Forget()
@@ -103,6 +149,8 @@ internal sealed class TheArrivals
 	// Latched on the card arriving, never on the attempt, so one refused for want of a connection is raised again.
 	private async Task ReportItIsMissingAsync(string calendar, DateTimeOffset now, CancellationToken token)
 	{
+		_missingCardSettled = false;
+
 		if (_reportedItIsMissing)
 			return;
 

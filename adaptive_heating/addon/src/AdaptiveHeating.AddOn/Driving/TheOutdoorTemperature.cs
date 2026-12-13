@@ -181,7 +181,7 @@ internal static class TheOutdoorTemperature
 
 		foreach (string sensorId in chosen.Sensors)
 		{
-			if (Find(states, sensorId) is not { } sensor || sensor.StateAsDouble() is not { } temperature)
+			if (Find(states, sensorId) is not { } sensor || sensor.StateAsDouble() is not { } temperature || !RoomSensors.Credible(temperature))
 				continue;
 
 			reporting.Add(new SensorReading(

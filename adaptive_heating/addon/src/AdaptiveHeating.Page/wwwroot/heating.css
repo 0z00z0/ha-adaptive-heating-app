@@ -273,7 +273,7 @@
 @media (min-width: 721px) {
 	.d2-hero .lampcard:has(.manual-temp) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 32px; align-items: start; }
 	.d2-hero .lampcard:has(.manual-temp) .lc-pairs { display: contents; }
-	.d2-hero .lampcard:has(.manual-temp) :is(.lc-top, .lede) { grid-column: 1; }
+	.d2-hero .lampcard:has(.manual-temp) :is(.lc-top, .lede, .outdoor-line) { grid-column: 1; }
 	.d2-hero .lampcard .manual-temp { grid-column: 2; grid-row: 1 / span 3; }
 }
 @media (max-width: 720px) {
@@ -284,6 +284,7 @@
 .manual-temp-value { font-size: 28px; font-weight: var(--w-black); font-variant-numeric: tabular-nums; }
 .manual-temp-hold { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
 .manual-temp-hold a { color: inherit; text-decoration: underline; }
+.outdoor-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .manual-temp-slider { width: 100%; accent-color: var(--accent); }
 .manual-temp .manual-temp-auto { justify-self: start; }
 /* ==== end Room page head ==== */

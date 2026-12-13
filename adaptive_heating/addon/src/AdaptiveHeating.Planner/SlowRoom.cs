@@ -381,6 +381,9 @@ public sealed record SlowRoomRecord
 		return (stamped with { Pending = fitted, Flag = SlowFlag.None }, SlowFitOutcome.Pending);
 	}
 
+	/// <summary>The test's record is fitted on the next pass, not at the next daily turn.</summary>
+	public SlowRoomRecord TestFinished() => this with { Test = null, LastFitAt = null };
+
 	/// <summary>Back to learning: the fits, the flag and the record behind them dropped. Locks stay, as on the other numbers.</summary>
 	public SlowRoomRecord Reset(DateTimeOffset now) =>
 		this with

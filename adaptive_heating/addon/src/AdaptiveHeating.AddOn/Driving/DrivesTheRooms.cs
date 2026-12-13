@@ -73,6 +73,10 @@ internal sealed class DrivesTheRooms
 	private bool _pausedLogged;
 	private bool _reportedTheSensorsOut;
 	private bool _reportedTheZone;
+
+	// False at start, so a card left standing from before a restart is dismissed by the first pass that finds it gone.
+	private bool _sensorsCardSettled;
+	private bool _zoneCardSettled;
 	private InForceRecord _inForce = InForceRecord.Empty;
 
 	// What the last pass saw, so a period entering or the house mode moving is told from a steady pass.
@@ -210,9 +214,18 @@ internal sealed class DrivesTheRooms
 				driving.CommandedAt = room.CommandedAt;
 			}
 
+			// Owed until a write takes, so a thermostat that was not reporting or refused is written on a later pass.
+			if (boundary)
+				driving.PresetOwedSince = now;
+
+			// A preset chosen on the card after the boundary is the room's own, and the owed write gives way to it.
+			if (driving.PresetOwedSince is { } owedSince
+				&& reporting.GetValueOrDefault(room.Id)?.PresetSetAt is { } chosen && chosen > owedSince)
+				driving.PresetOwedSince = null;
+
 			TimeSpan boostLasts = TimeSpan.FromMinutes(config.Global.BoostMinutes);
 			(ModeKind kind, DateTimeOffset? since, bool cardBoostEnded) =
-				ModeOf(reporting.GetValueOrDefault(room.Id), house, modeSince, boundary, now, boostLasts);
+				ModeOf(reporting.GetValueOrDefault(room.Id), house, modeSince, driving.PresetOwedSince is not null, now, boostLasts);
 			HeatingMode roomMode = HouseModes.HeatingModeFor(kind);
 			DateTimeOffset? boostUntil = roomMode is HeatingMode.Boost && since is { } boosted && !houseBoostHolds ? boosted + boostLasts : null;
 
@@ -230,15 +243,30 @@ internal sealed class DrivesTheRooms
 			// One room that throws costs that room this pass; the room is kept as it was, and the rest are driven.
 			try
 			{
-				if ((boundary || cardBoostEnded) && thermostat.TakesAPreset)
-					sent += await WriteThePresetAsync(room, house.ActiveKind, token).ConfigureAwait(false);
+				if (cardBoostEnded)
+					driving.PresetOwedSince ??= now;
+
+				if (driving.PresetOwedSince is not null)
+				{
+					// A thermostat that takes no preset has no card choice to release.
+					int written = thermostat.TakesAPreset ? await WriteThePresetAsync(room, house.ActiveKind, token).ConfigureAwait(false) : 0;
+
+					if (written == 1 || !thermostat.TakesAPreset)
+						driving.PresetOwedSince = null;
+
+					sent += written;
+				}
 
 				driven++;
 				RoomOutcome outcome = await DriveAsync(
 						room, thermostat, gate is HouseGate.EntityOn ? HeatingMode.Away : roomMode, applied, since, now, outdoor, arrival, told,
 						new Tonight(area, area?.Effective(config.Defaults) ?? config.Defaults, document, gate is HouseGate.EntityOn), token)
 					.ConfigureAwait(false);
-				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with { BoostUntil = boostUntil };
+				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with
+				{
+					BoostUntil = boostUntil,
+					Outdoor = OutdoorOf(outdoor, thermostat, driving, now)
+				};
 				rooms.Add(outcome.Room);
 				Publish(room, thermostat, gate, applied, house, roomMode, document.PeriodInForce, document.PeriodKeyInForce, byId, now);
 				moved |= outcome.Moved;
@@ -254,7 +282,7 @@ internal sealed class DrivesTheRooms
 		}
 
 		if (moved)
-			_store.Receive(document with { Rooms = rooms });
+			_store.Receive(document with { Rooms = KeepWhatThePageChanged(document, rooms) });
 
 		_history.KeepOnly([.. document.Rooms.Select(room => room.Id)]);
 
@@ -280,6 +308,19 @@ internal sealed class DrivesTheRooms
 			NightSetback = driving.SetbackWords,
 			SetbackThermostatFloor = driving.SetbackThermostatFloor
 		};
+
+	// The same order DriveAsync and the integration fall back through.
+	private (double Celsius, OutdoorSource From) OutdoorOf(OutdoorReading outdoor, ThermostatNow thermostat, RoomDriving driving, DateTimeOffset now)
+	{
+		double? seen = outdoor.From == OutdoorFrom.NothingChosen ? thermostat.Outdoor : outdoor.Temperature;
+
+		if (seen is { } celsius)
+			return (celsius, outdoor.From is OutdoorFrom.Forecast or OutdoorFrom.ForecastAhead ? OutdoorSource.Forecast : OutdoorSource.Sensor);
+
+		return driving.LastOutdoor is { } last && now - last.At <= _defaults.LastOutdoorKeptFor
+			? (last.Value, OutdoorSource.LastReading)
+			: (_defaults.OutdoorNeverSeen, OutdoorSource.Assumed);
+	}
 
 	// A person is kept by user id and an automation by entity id, and named here, when shown, so a rename reads as the new name.
 	private AreaHistory? Shown(AreaHistory? history) => history switch
@@ -467,6 +508,29 @@ internal sealed class DrivesTheRooms
 		return outcome == ActionOutcome.Called ? 1 : 0;
 	}
 
+	// The page writes a new Learnt or Slow instance, so a reference that moved since this pass read the document is a
+	// change made on the page during the pass, and it wins over what the pass computed from the older one.
+	private List<RoomSlice> KeepWhatThePageChanged(HeatingDocument started, List<RoomSlice> driven)
+	{
+		IReadOnlyList<RoomSlice> stored = _store.Read().Rooms;
+
+		return
+		[
+			.. driven.Select(room =>
+			{
+				RoomSlice? before = started.Rooms.FirstOrDefault(candidate => string.Equals(candidate.Id, room.Id, StringComparison.Ordinal));
+				RoomSlice? now = stored.FirstOrDefault(candidate => string.Equals(candidate.Id, room.Id, StringComparison.Ordinal));
+
+				if (before is null || now is null)
+					return room;
+
+				RoomSlice kept = ReferenceEquals(now.Learnt, before.Learnt) ? room : room with { Learnt = now.Learnt };
+
+				return ReferenceEquals(now.Slow, before.Slow) ? kept : kept with { Slow = now.Slow };
+			})
+		];
+	}
+
 	private void LogThePause(bool paused)
 	{
 		if (paused == _pausedLogged)
@@ -548,7 +612,17 @@ internal sealed class DrivesTheRooms
 	/// <summary>Raises the card for a household zone that did not resolve, which nothing here can put right.</summary>
 	private async Task ReportTheHouseholdClockAsync(DateTimeOffset now, CancellationToken token)
 	{
-		if (_household.Resolved || _reportedTheZone)
+		if (_household.Resolved)
+		{
+			if (!_zoneCardSettled)
+				_zoneCardSettled = await _reports.SettledAsync(WhatHappened.HouseholdZoneNotResolved, null, token).ConfigureAwait(false);
+
+			return;
+		}
+
+		_zoneCardSettled = false;
+
+		if (_reportedTheZone)
 			return;
 
 		// Latched on the card arriving, never on the attempt. A card refused for want of a connection would
@@ -568,8 +642,13 @@ internal sealed class DrivesTheRooms
 		{
 			_reportedTheSensorsOut = false;
 
+			if (!_sensorsCardSettled)
+				_sensorsCardSettled = await _reports.SettledAsync(WhatHappened.OutdoorSensorsAllFailed, null, token).ConfigureAwait(false);
+
 			return;
 		}
+
+		_sensorsCardSettled = false;
 
 		if (_reportedTheSensorsOut)
 			return;
@@ -622,6 +701,10 @@ internal sealed class DrivesTheRooms
 		int sent = 0;
 		RoomSlice before = room;
 		double? outside = outdoor.From == OutdoorFrom.NothingChosen ? thermostat.Outdoor : outdoor.Temperature;
+
+		if (outside is { } seen)
+			driving.LastOutdoor = (now, seen);
+
 		bool slow = RoomTypes.IsSlow(tonight.Area?.RoomType);
 
 		// While a learning test runs it owns the room: no temperature, setback or warm-up is sent over its holds.
@@ -958,7 +1041,7 @@ internal sealed class DrivesTheRooms
 
 		// A learnt Slow room starts full output when its model says; the integration solves the start again.
 		WarmUpPlan? due = slow && room.Slow.ForWarmUps(_defaults) is { } figures
-			? SlowWarmUp.DueNow(thermostat.Predicted ?? roomTemperature, wanted, deadline, now, outside ?? 0.0, figures)
+			? SlowWarmUp.DueNow(thermostat.Predicted ?? roomTemperature, wanted, deadline, now, outside ?? driving.OutdoorForTheModel(now, _defaults), figures)
 			: WarmUp.DueNow(roomTemperature, wanted, deadline, now, Estimate(room, outside, now).DegreesPerHour, _defaults);
 
 		if (due is not { } plan)
@@ -988,6 +1071,10 @@ internal sealed class DrivesTheRooms
 			};
 
 		await _reports.ReportAsync(report, token).ConfigureAwait(false);
+
+		// A warm-up that can reach its temperature takes the room's earlier cannot-reach card with it.
+		if (report.What is WhatHappened.WarmUpStarted)
+			await _reports.SettledAsync(WhatHappened.CannotWarmInTime, room.Id, token).ConfigureAwait(false);
 
 		return 1;
 	}
@@ -1180,7 +1267,11 @@ internal sealed class DrivesTheRooms
 				return (Ended(room, "ended: its hold went before its half did"), false, 0);
 
 			default:
-				return (Ended(room, "finished"), false, 0);
+			{
+				RoomSlice ended = Ended(room, "finished");
+
+				return (ended with { Slow = ended.Slow.TestFinished() }, false, 0);
+			}
 		}
 
 		RoomSlice Ended(RoomSlice slice, string how)
@@ -1336,6 +1427,15 @@ internal sealed class DrivesTheRooms
 
 		/// <summary>The arrival this room's warm-up was last asked for, so the same one is not asked for twice.</summary>
 		public DateTimeOffset? ArrivalAsked { get; set; }
+
+		public (DateTimeOffset At, double Value)? LastOutdoor { get; set; }
+
+		/// <summary>When a boundary owed the room the house's preset, until a write of it takes.</summary>
+		public DateTimeOffset? PresetOwedSince { get; set; }
+
+		/// <summary>The integration's figure with no outdoor reading: the last one within a day, or the never-seen cold.</summary>
+		public double OutdoorForTheModel(DateTimeOffset now, PlannerDefaults defaults) =>
+			LastOutdoor is { } last && now - last.At <= defaults.LastOutdoorKeptFor ? last.Value : defaults.OutdoorNeverSeen;
 
 		/// <summary>What chose the room's temperature on the last pass that weighed one.</summary>
 		public TargetSource? LastSource { get; set; }

@@ -76,7 +76,8 @@ internal sealed class SelectMirror
 
 		lock (_gate)
 		{
-			if (now < _pausedUntil)
+			// SelectWrites outlives this mirror, so a save inside the pause does not restart the burst.
+			if (now < _pausedUntil || SelectWrites.IsPaused(Entity, now))
 				return false;
 
 			while (_recentWrites.TryPeek(out DateTimeOffset oldest) && now - oldest >= BurstWindow)

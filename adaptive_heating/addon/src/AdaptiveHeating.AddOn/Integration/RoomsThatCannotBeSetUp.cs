@@ -19,6 +19,10 @@ internal sealed class RoomsThatCannotBeSetUp
 
 	public const string ForcedWriteTitle = "Adaptive Heating: the settings file was written with errors";
 
+	private const string SetupFailureKind = "rooms_not_set_up";
+	private const string InvalidConfigKind = "settings_file_has_errors";
+	private const string ForcedWriteKind = "settings_file_written_with_errors";
+
 	private readonly IAreaSetupMemory? _memory;
 	private readonly ITellsAPerson _person;
 	private readonly ILogger<RoomsThatCannotBeSetUp> _logger;
@@ -26,6 +30,10 @@ internal sealed class RoomsThatCannotBeSetUp
 	// What the file's card last said, and on which connection: a core restart clears every card.
 	private string? _fileToldAs;
 	private int _fileToldOn = -1;
+
+	// False at start, so a card left standing from before a restart is dismissed by the first pass that finds it gone.
+	private bool _setupCardSettled;
+	private bool _fileCardSettled;
 
 	public RoomsThatCannotBeSetUp(IAreaSetupMemory? memory, ITellsAPerson person, ILogger<RoomsThatCannotBeSetUp> logger)
 	{
@@ -88,6 +96,16 @@ internal sealed class RoomsThatCannotBeSetUp
 		// Recorded even when nothing failed: forgetting a room that resolves is what lets a later fault notify.
 		IReadOnlyList<AreaSetupFault> unreported = _memory?.Record(failures) ?? failures;
 
+		if (failures.Count == 0)
+		{
+			if (!_setupCardSettled)
+				_setupCardSettled = await _person.DismissAsync(SetupFailureKind, null, token).ConfigureAwait(false);
+
+			return;
+		}
+
+		_setupCardSettled = false;
+
 		if (unreported.Count == 0)
 			return;
 
@@ -98,7 +116,7 @@ internal sealed class RoomsThatCannotBeSetUp
 			$"<li>{WebUtility.HtmlEncode(failure.Area)}: {WebUtility.HtmlEncode(failure.Problem)}</li>"));
 
 		await _person.NotifyAsync(
-			"rooms_not_set_up",
+			SetupFailureKind,
 			null,
 			SetupFailureTitle,
 			$"{failures.Count} of {document.ManagedAreaCount} rooms are switched on but could not be set up, so they are "
@@ -112,12 +130,18 @@ internal sealed class RoomsThatCannotBeSetUp
 		ArgumentNullException.ThrowIfNull(host);
 
 		(string Kind, string Title, string Message)? card = host.Fault is { Length: > 0 } || !host.LastValidation.IsValid
-			? ("settings_file_has_errors", InvalidConfigTitle, host.LastValidation.ToHtml())
+			? (InvalidConfigKind, InvalidConfigTitle, host.LastValidation.ToHtml())
 			: host.WrittenWithErrors is { } written
-				? ("settings_file_written_with_errors", ForcedWriteTitle, written.ToHtml())
+				? (ForcedWriteKind, ForcedWriteTitle, written.ToHtml())
 				: null;
 
 		string? said = card is { } shown ? shown.Title + shown.Message : null;
+
+		if (card is null && !_fileCardSettled)
+			_fileCardSettled = await _person.DismissAsync(InvalidConfigKind, null, token).ConfigureAwait(false)
+				& await _person.DismissAsync(ForcedWriteKind, null, token).ConfigureAwait(false);
+		else if (card is not null)
+			_fileCardSettled = false;
 
 		if (said is null || (string.Equals(said, _fileToldAs, StringComparison.Ordinal) && _fileToldOn == connection))
 		{

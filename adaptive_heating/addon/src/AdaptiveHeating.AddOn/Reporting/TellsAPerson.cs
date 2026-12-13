@@ -7,6 +7,9 @@ internal interface ITellsAPerson
 {
 	// The kind, in snake case, and the room id (null for the house) name the card; the words never do.
 	Task<bool> NotifyAsync(string kind, string? roomId, string title, string message, CancellationToken token);
+
+	// The same id the card was raised under. Home Assistant answers a card that is not there as dismissed.
+	Task<bool> DismissAsync(string kind, string? roomId, CancellationToken token);
 }
 
 /// <summary>Raises a card in Home Assistant.</summary>
@@ -25,6 +28,8 @@ internal sealed class TellsAPerson : ITellsAPerson
 	public const string Domain = "persistent_notification";
 
 	public const string Create = "create";
+
+	public const string Dismiss = "dismiss";
 
 	/// <summary>What every card this add-on raises is named by, so none of them collides with another add-on's.</summary>
 	public const string NotificationIdPrefix = "adaptive_heating_";
@@ -72,4 +77,13 @@ internal sealed class TellsAPerson : ITellsAPerson
 
 		return false;
 	}
+
+	/// <inheritdoc/>
+	public async Task<bool> DismissAsync(string kind, string? roomId, CancellationToken token) =>
+		await _api.CallAsync(
+			Domain,
+			Dismiss,
+			entityId: null,
+			new Dictionary<string, object?>(StringComparer.Ordinal) { ["notification_id"] = IdFor(kind, roomId) },
+			token).ConfigureAwait(false) == ActionOutcome.Called;
 }

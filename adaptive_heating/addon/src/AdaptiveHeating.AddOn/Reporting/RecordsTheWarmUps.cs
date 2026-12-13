@@ -16,7 +16,7 @@ namespace AdaptiveHeating.AddOn.Reporting;
 ///     deadline would otherwise lose the entry.
 ///     <para>
 ///         A row is keyed on the room and the deadline, so asking twice for one warm-up replaces a row rather
-///         than adding one, and the row is removed only once its entry is in the calendar. Nothing can take an
+///         than adding one, and the row is removed just before its entry is written. Nothing can take an
 ///         entry out of a calendar again, so a second one would stand for ever.
 ///     </para>
 /// </remarks>
@@ -33,6 +33,9 @@ internal sealed class RecordsTheWarmUps
 	private readonly Dictionary<string, WarmUpAsked> _asked = new(StringComparer.Ordinal);
 
 	private bool _saidThereIsNowhere;
+
+	// False at start, so a card left standing from before a restart is dismissed once a calendar is there again.
+	private bool _nowhereCardSettled;
 
 	/// <param name="nameOf">What a person calls a room, given its id. A row holds the id and never the name.</param>
 	public RecordsTheWarmUps(
@@ -128,14 +131,20 @@ internal sealed class RecordsTheWarmUps
 
 			_saidThereIsNowhere = false;
 
+			if (!_nowhereCardSettled)
+				_nowhereCardSettled = await _reports
+					.SettledAsync(WhatHappened.WarmUpNotRecorded, warmUp.RoomId, token, everyRoom: true)
+					.ConfigureAwait(false);
+
+			// The row goes before the entry is written: a restart between the two loses one entry, never writes two.
+			Forget(warmUp.Key);
+
 			ActionOutcome outcome = await _calendars
 				.WriteEntryAsync(calendar, Summary(warmUp), Description(warmUp), warmUp.Started, warmUp.Deadline, token)
 				.ConfigureAwait(false);
 
 			if (outcome == ActionOutcome.Called)
 			{
-				// Removed only once the entry is in the calendar, so nothing is lost while the connection is down.
-				Forget(warmUp.Key);
 				written++;
 
 				await _reports
@@ -156,10 +165,9 @@ internal sealed class RecordsTheWarmUps
 			// A calendar with no such action, or one refusing the entry, is never going to take it. Anything else
 			// is the connection, and the row waits for the next pass.
 			if (outcome is ActionOutcome.UnknownAction or ActionOutcome.Refused)
-			{
 				await NowhereToWriteItAsync(calendar, warmUp, now, token).ConfigureAwait(false);
-				Forget(warmUp.Key);
-			}
+			else
+				Keep(warmUp);
 		}
 
 		return written;
@@ -205,6 +213,8 @@ internal sealed class RecordsTheWarmUps
 	// record calendar would otherwise raise a card for every warm-up it ever runs.
 	private async Task NowhereToWriteItAsync(string? calendar, WarmUpAsked warmUp, DateTimeOffset now, CancellationToken token)
 	{
+		_nowhereCardSettled = false;
+
 		if (_saidThereIsNowhere)
 			return;
 
@@ -218,6 +228,14 @@ internal sealed class RecordsTheWarmUps
 				},
 				token)
 			.ConfigureAwait(false);
+	}
+
+	private void Keep(WarmUpAsked warmUp)
+	{
+		lock (_gate)
+			_asked[warmUp.Key] = warmUp;
+
+		Save();
 	}
 
 	private void Forget(string key)

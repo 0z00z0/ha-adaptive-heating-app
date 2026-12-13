@@ -13,7 +13,7 @@ namespace AdaptiveHeating.Page.Tests;
 public sealed class TheFirstScanOfTheHouseTests
 {
 	[Fact]
-	public void The_scan_writes_a_room_per_qualifying_Area_keyed_by_its_area_id_and_switched_off()
+	public void The_scan_writes_a_room_per_qualifying_Area_keyed_by_its_area_id_switched_off_with_its_own_away_and_boost()
 	{
 		ARecordedHouse house = AHouseOfThree();
 		AHostedDocument document = ADocumentWithNoRooms();
@@ -26,8 +26,8 @@ public sealed class TheFirstScanOfTheHouseTests
 		Assert.Equal(["bad", "stue"], written.Areas.Select(area => area.AreaId).Order(StringComparer.Ordinal));
 		Assert.All(written.Areas, area => Assert.False(area.Enabled));
 
-		// Nothing a person has not typed: a proposal carries the key and the switch and no number.
-		Assert.All(written.Areas, area => Assert.Null(area.AwayTemperature));
+		// A proposal carries the key, the switch and the new room's away and boost, and no other number.
+		Assert.All(written.Areas, area => Assert.Equal((5.0, 25.0), (area.AwayTemperature, area.BoostTemperature)));
 		Assert.All(written.Areas, area => Assert.Null(area.Heaters));
 
 		Assert.True(written.Global.AreasAutoDiscovered);

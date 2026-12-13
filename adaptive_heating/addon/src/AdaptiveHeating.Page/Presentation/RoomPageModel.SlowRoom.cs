@@ -9,8 +9,15 @@ public sealed partial class RoomPageModel
 
 	public string RoomType => IsSlow ? RoomTypes.Slow : RoomTypes.Fast;
 
+	/// <summary>Whether Slow can be chosen: it paces relays, so a thermostat among the heaters rules it out.</summary>
+	public bool SlowIsOffered =>
+		!(Resolved?.Heaters ?? Area?.Heaters ?? []).Any(heater => heater.StartsWith("climate.", StringComparison.Ordinal));
+
 	// Fast is stored as nothing, so a room never set reads the same as one set back to Fast.
-	public Task SetRoomType(string? type) => Set(() => Area!.RoomType = RoomTypes.IsSlow(type) ? RoomTypes.Slow : null);
+	public Task SetRoomType(string? type) =>
+		RoomTypes.IsSlow(type) && !SlowIsOffered
+			? Task.CompletedTask
+			: Set(() => Area!.RoomType = RoomTypes.IsSlow(type) ? RoomTypes.Slow : null);
 
 	public string? FloorSensor => Area?.FloorSensor;
 

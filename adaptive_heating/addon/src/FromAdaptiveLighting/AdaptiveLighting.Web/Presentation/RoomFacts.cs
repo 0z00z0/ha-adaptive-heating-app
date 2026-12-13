@@ -50,6 +50,9 @@ public sealed record RoomCard(
 	/// <summary>How many of them did not answer at the integration's last evaluation.</summary>
 	public int? HeatersNotResponding { get; init; }
 
+	/// <summary>The room's heaters another integration's thermostat drives as well.</summary>
+	public IReadOnlyList<string> DrivenElsewhere { get; init; } = [];
+
 	/// <summary>Two live sensors further apart than the room's spread, both still in the average.</summary>
 	public IReadOnlyDictionary<string, double> Apart { get; init; } = new Dictionary<string, double>(StringComparer.Ordinal);
 
@@ -62,7 +65,8 @@ public sealed record RoomCard(
 		return new RoomCard(
 			thermostat.AttrDouble("current_temperature"),
 			thermostat.AttrDouble("temperature"),
-			string.Equals(thermostat.AttrString("hvac_action"), "heating", StringComparison.Ordinal),
+			// A warm-up's heating reads preheating.
+			thermostat.AttrString("hvac_action") is "heating" or "preheating",
 			string.Equals(thermostat.State, "off", StringComparison.Ordinal),
 			reason?.State is { Length: > 0 } code and not ("unknown" or "unavailable") ? code : null,
 			thermostat.AttrString("reading_borrowed_from"),
@@ -79,7 +83,8 @@ public sealed record RoomCard(
 		{
 			HeaterCount = (int?)thermostat.AttrDouble("heater_count"),
 			HeatersNotResponding = (int?)thermostat.AttrDouble("heaters_not_responding"),
-			Apart = ApartOf(thermostat)
+			Apart = ApartOf(thermostat),
+			DrivenElsewhere = DrivenElsewhereOf(thermostat)
 		};
 	}
 
@@ -104,6 +109,11 @@ public sealed record RoomCard(
 
 		return leftOut;
 	}
+
+	private static List<string> DrivenElsewhereOf(EntityState state) =>
+		Attribute(state, "driven_elsewhere") is { ValueKind: JsonValueKind.Array } held
+			? [.. held.EnumerateArray().Where(heater => heater.ValueKind == JsonValueKind.String).Select(heater => heater.GetString()!)]
+			: [];
 
 	private static Dictionary<string, double> ApartOf(EntityState state)
 	{

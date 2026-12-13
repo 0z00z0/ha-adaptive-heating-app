@@ -7,18 +7,18 @@ using Xunit;
 
 namespace AdaptiveHeating.Page.Tests;
 
-/// <summary>An Area that gets a labelled heater after the first setup becomes a room, switched off.</summary>
+/// <summary>An Area that gets a labelled heater after the first setup becomes a room, switched off, with its own away and boost.</summary>
 public sealed class TheRoomsAddedAfterTheFirstSetupTests
 {
 	[Fact]
-	public void A_new_Area_the_integration_has_a_room_in_is_added_switched_off()
+	public void A_new_Area_the_integration_has_a_room_in_is_added_switched_off_with_its_own_away_and_boost()
 	{
 		AHostedDocument document = SetUpWithTheLivingRoom();
 
 		Assert.Equal(["bad"], Scanner(document).ScanIfNeeded(2, House(), House().Resolver(), null, ["bad"]));
 
 		AreaConfig added = Assert.Single(document.Host.Store.Load().Areas, area => area.AreaId == "bad");
-		Assert.False(added.Enabled);
+		Assert.Equal((false, 5.0, 25.0), (added.Enabled, added.AwayTemperature, added.BoostTemperature));
 	}
 
 	[Fact]

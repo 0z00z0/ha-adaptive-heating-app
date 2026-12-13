@@ -16,8 +16,11 @@
 		   max="@InvariantNumber.Format(Max, 5)"
 		   step="@Grain"
 		   aria-label="@Label"
+		   aria-invalid="@(_refusal is null ? null : "true")"
 		   @onchange="OnEdited" />
 	<span class="unit">@Unit</span>
+	@* Rendered even when empty, so the live region exists before the first refusal arrives. *@
+	<span class="numbox-refusal" role="status">@_refusal</span>
 </span>
 
 @code {
@@ -43,6 +46,8 @@
 	[Parameter]
 	public EventCallback<double> ValueChanged { get; set; }
 
+	private string? _refusal;
+
 	private string Grain => Step is { } step ? InvariantNumber.Format(step, 5) : "any";
 
 	// An unparseable box is left alone rather than written down as zero: a half-typed number must not reach
@@ -52,8 +57,12 @@
 		if (args.Value is not string typed
 			|| !double.TryParse(typed, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsed))
 		{
+			_refusal = "Not a number";
+
 			return Task.CompletedTask;
 		}
+
+		_refusal = null;
 
 		return ValueChanged.InvokeAsync(Math.Clamp(parsed, Min, Max));
 	}

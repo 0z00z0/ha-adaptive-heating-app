@@ -1,0 +1,32 @@
+@* The outdoor temperature the room runs on and where it came from, in one line. *@
+
+@if (Model.Verdict?.Outdoor is { } outdoor)
+{
+	<p class="outdoor-line">
+		<span>Outdoor @Celsius(outdoor.Celsius) · @Source(outdoor.From)</span>
+		<Info Label="Outdoor temperature">@Help(outdoor.From)</Info>
+	</p>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public RoomPageModel Model { get; set; } = default!;
+
+	private static string Celsius(double value) => $"{value.ToString("0.#", CultureInfo.CurrentCulture)} °C";
+
+	private static string Source(OutdoorSource from) => from switch
+	{
+		OutdoorSource.Sensor => "sensor",
+		OutdoorSource.Forecast => "forecast",
+		OutdoorSource.LastReading => "last reading",
+		_ => "assumed"
+	};
+
+	private static string Help(OutdoorSource from) => from switch
+	{
+		OutdoorSource.Sensor => "What the room plans its heat on, from the outdoor sensor on the House tab.",
+		OutdoorSource.Forecast => "What the room plans its heat on. The outdoor sensor is out, so the weather forecast stands in.",
+		OutdoorSource.LastReading => "What the room plans its heat on. There is no outdoor reading now, so the last one stands in for up to a day.",
+		_ => "What the room plans its heat on. There has been no outdoor reading for a day, so −10 °C is assumed and the room heats rather than falls short."
+	};
+}

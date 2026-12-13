@@ -2,7 +2,7 @@
 # developers.home-assistant.io/docs/add-ons, as it stands for Supervisor 2026.04.0: add-ons are called apps
 # there, arch is aarch64 and amd64 only, and build.yaml is no longer read.
 name: Adaptive Heating
-version: 0.6.15
+version: 0.6.18
 slug: adaptive_heating
 description: Planning, learning and the settings page for room-by-room cabin heating.
 url: https://github.com/0z00z0/ha-adaptive-heating-app
@@ -36,8 +36,8 @@ boot: auto
 # HTTP request: the page sits behind the ingress sign-in, and a listening socket is what a crash takes away.
 # Read against developers.home-assistant.io/docs/apps/configuration as it stood on 2026-09-17, which documents
 # the three URL forms and the [HOST] and [PORT:nnnn] substitutions.
-# Not yet proven on a box: this add-on maps no port, and the documentation does not say what [PORT:8099] resolves
-# to for a port that is in no ports map.
+# Measured at the cabin on 2026-09-25: with no ports map, [PORT:8099] takes the number written in it, and a dead
+# socket is picked up in about three minutes.
 watchdog: tcp://[HOST]:[PORT:8099]
 
 # No options and no schema: every house-wide setting lives in the settings document the page writes, so the

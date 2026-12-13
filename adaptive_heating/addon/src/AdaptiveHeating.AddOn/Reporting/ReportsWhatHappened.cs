@@ -27,6 +27,9 @@ internal sealed class ReportsWhatHappened : IRoomActivity, IActivityRecord
 	private readonly TheHouseholdClock _household;
 	private readonly ILogger<ReportsWhatHappened> _logger;
 
+	// The cards raised since the add-on started, so a condition that goes takes every one of its cards with it.
+	private readonly HashSet<(WhatHappened What, string? RoomId)> _raised = [];
+
 	/// <param name="record">The bounded, journalled record every report is kept in.</param>
 	/// <param name="person">Where a card goes for the few reports that need one.</param>
 	/// <param name="logbook">Home Assistant's own record, which every report is written to as well.</param>
@@ -114,7 +117,8 @@ internal sealed class ReportsWhatHappened : IRoomActivity, IActivityRecord
 			or WhatHappened.OutdoorSensorsAllFailed
 			or WhatHappened.ArrivalCalendarMissing
 			or WhatHappened.WarmUpNotRecorded
-			or WhatHappened.HouseholdZoneNotResolved => ActivityCategory.Declined,
+			or WhatHappened.HouseholdZoneNotResolved
+			or WhatHappened.WholeDayArrivalSkipped => ActivityCategory.Declined,
 		_ => ActivityCategory.Background
 	};
 
@@ -140,12 +144,50 @@ internal sealed class ReportsWhatHappened : IRoomActivity, IActivityRecord
 		{
 			_logger.LogWarning("{What}. {Why}", line.What, line.Why);
 
-			return await _person.NotifyAsync(KindOf(report.What), report.RoomId, line.What, line.Why, token).ConfigureAwait(false);
+			bool raised = await _person.NotifyAsync(KindOf(report.What), report.RoomId, line.What, line.Why, token).ConfigureAwait(false);
+
+			if (raised)
+				lock (_raised)
+					_raised.Add((report.What, report.RoomId));
+
+			return raised;
 		}
 
 		_logger.LogInformation("{What}. {Why}", line.What, line.Why);
 
 		return true;
+	}
+
+	/// <summary>Dismisses the card a report of this kind raised for the room, or for the house, once its condition has gone.</summary>
+	/// <returns>Whether every dismissal reached Home Assistant, so a latch can try again on the next pass.</returns>
+	/// <param name="roomId">The room the card names, or <c>null</c> for the house.</param>
+	/// <param name="what">The kind of report the card was raised for.</param>
+	/// <param name="token">Cancels the calls.</param>
+	/// <param name="everyRoom">Also every room's card of this kind raised since the add-on started.</param>
+	public async Task<bool> SettledAsync(WhatHappened what, string? roomId, CancellationToken token, bool everyRoom = false)
+	{
+		List<string?> rooms = [roomId];
+
+		lock (_raised)
+			if (everyRoom)
+				rooms.AddRange(_raised.Where(card => card.What == what && card.RoomId != roomId).Select(card => card.RoomId));
+
+		bool all = true;
+
+		foreach (string? room in rooms)
+		{
+			if (!await _person.DismissAsync(KindOf(what), room, token).ConfigureAwait(false))
+			{
+				all = false;
+
+				continue;
+			}
+
+			lock (_raised)
+				_raised.Remove((what, room));
+		}
+
+		return all;
 	}
 
 	private HeatingReport Shown(HeatingReport report) => report switch

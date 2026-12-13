@@ -192,6 +192,71 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	}
 
 	[Fact]
+	public async Task The_house_s_heater_cycle_travels_to_every_room()
+	{
+		ARecordedHouse house = new(
+			[ARecordedHouse.Area("stue")],
+			[ARecordedHouse.Heater("switch.stue", "stue"), ARecordedHouse.OurThermostat("climate.stue", "stue")]);
+
+		HeatingConfig document = ARecordedHouse.Document();
+		document.Global.CycleMinutes = 30;
+		document.Areas.Add(new AreaConfig { AreaId = "stue" });
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		await open.RoomSettings.SendWhatChangedAsync(
+			RoomsFromTheAreas.Regulation(ACabin.WithOneRoom(), document, house.Resolver()), CancellationToken.None);
+
+		Assert.Contains("\"cycle_length\":1800", Assert.Single(open.Core.Calls).Json, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public async Task A_slot_with_nothing_in_it_travels_as_empty_text_so_the_integration_clears_it()
+	{
+		RoomRegulation room = new(
+			"climate.stue", TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), 0.5, TimeSpan.FromMinutes(2),
+			null, null, null, null, null, null)
+		{
+			Slow = new SlowRegulation(true, null, null, null)
+		};
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		await open.RoomSettings.SendWhatChangedAsync([room], CancellationToken.None);
+
+		string sent = Assert.Single(open.Core.Calls, call => call.Action == "adaptive_heating.set_regulation").Json;
+
+		foreach (string slot in new[] { "window_sensor", "power_sensor", "neighbour", "outdoor_sensor", "floor_sensor" })
+			Assert.Contains($"\"{slot}\":\"\"", sent, StringComparison.Ordinal);
+	}
+
+	[Fact]
+	public async Task A_learnt_slow_room_sends_the_figures_its_warm_ups_are_planned_on()
+	{
+		SlowFigures inForce = new(TimeSpan.FromHours(3), TimeSpan.FromHours(6), 33.0);
+		RoomRegulation room = new(
+			"climate.stue", TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), 0.5, TimeSpan.FromMinutes(2),
+			null, null, null, null, null, null)
+		{
+			Slow = new SlowRegulation(true, inForce, null, null)
+			{
+				WarmUpFigures = inForce with { DeadTime = TimeSpan.FromHours(3.9), Lag = TimeSpan.FromHours(7.8), Rise = 25.4 }
+			}
+		};
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		await open.RoomSettings.SendWhatChangedAsync([room], CancellationToken.None);
+
+		string sent = Assert.Single(open.Core.Calls, call => call.Action == "adaptive_heating.set_regulation").Json;
+
+		Assert.Contains("\"dead_time\":10800", sent, StringComparison.Ordinal);
+		Assert.Contains("\"warm_up_dead_time\":14040", sent, StringComparison.Ordinal);
+		Assert.Contains("\"warm_up_lag\":28080", sent, StringComparison.Ordinal);
+		Assert.Contains("\"warm_up_full_output_rise\":25.4", sent, StringComparison.Ordinal);
+	}
+
+	[Fact]
 	public void Two_floors_group_their_rooms_in_the_registrys_order()
 	{
 		AreaFloor ground = new("ground", "Ground floor", 0);

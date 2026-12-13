@@ -43,7 +43,7 @@ internal sealed class Calendars
 		if (outcome != ActionOutcome.Called || answer is not { } result)
 			return null;
 
-		return ArrivalWindow.Of(from, until, ArrivalsIn(result, calendar));
+		return ArrivalWindow.Of(from, until, ArrivalsIn(result, calendar)) with { WholeDays = [.. WholeDaysIn(result, calendar)] };
 	}
 
 	/// <summary>Adds one entry to a calendar. An entry cannot be changed or taken away afterwards.</summary>
@@ -75,8 +75,24 @@ internal sealed class Calendars
 			token);
 	}
 
-	/// <summary>Every arrival in the answer. The response is keyed by the entity it came from.</summary>
+	/// <summary>Every arrival in the answer.</summary>
 	private static IEnumerable<DateTimeOffset> ArrivalsIn(JsonElement result, string calendar)
+	{
+		foreach (string start in StartsIn(result, calendar))
+			if (Arrival(start) is { } at)
+				yield return at;
+	}
+
+	private static IEnumerable<DateOnly> WholeDaysIn(JsonElement result, string calendar)
+	{
+		foreach (string start in StartsIn(result, calendar))
+			if (!start.Contains('T', StringComparison.Ordinal)
+				&& DateOnly.TryParseExact(start, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly day))
+				yield return day;
+	}
+
+	/// <summary>Every entry's start as written. The response is keyed by the entity it came from.</summary>
+	private static IEnumerable<string> StartsIn(JsonElement result, string calendar)
 	{
 		if (result.ValueKind != JsonValueKind.Object
 			|| !result.TryGetProperty("response", out JsonElement response)
@@ -94,8 +110,8 @@ internal sealed class Calendars
 				|| start.ValueKind != JsonValueKind.String)
 				continue;
 
-			if (Arrival(start.GetString()) is { } at)
-				yield return at;
+			if (start.GetString() is { Length: > 0 } written)
+				yield return written;
 		}
 	}
 

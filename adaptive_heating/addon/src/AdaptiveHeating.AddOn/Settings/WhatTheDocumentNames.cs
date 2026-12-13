@@ -9,10 +9,13 @@ namespace AdaptiveHeating.AddOn.Settings;
 /// <summary>The entities the document points at, and what the document is checked against.</summary>
 internal static class WhatTheDocumentNames
 {
-	// Every domain a house-wide setting can name. The validator asks the house for these and nothing else, so an
-	// id in a domain nobody can choose would read as unknown rather than as unchecked.
-	private static readonly string[] Domains =
-		["input_select", "input_boolean", "sensor", "weather", "calendar", "switch", "climate", "sun", "person"];
+	// Every domain a setting can name. The validator asks the house for these and nothing else, so an id in a domain
+	// missing here reads as unknown. A test fails for each domain a page picker offers that is not listed.
+	internal static readonly string[] Domains =
+	[
+		"input_select", "input_boolean", "sensor", "binary_sensor", "weather", "calendar", "switch", "climate", "sun",
+		"person", "device_tracker", "media_player", "input_datetime", "time", "datetime"
+	];
 
 	/// <summary>Every entity id the document names, which is what the connection has to be watching.</summary>
 	public static IReadOnlyCollection<string> Entities(GlobalConfig global)
@@ -50,6 +53,7 @@ internal static class WhatTheDocumentNames
 			KnownEntityIds = house.IsUp ? [.. Domains.SelectMany(house.EntityIdsInDomain)] : null,
 			KnownAreaIds = house.Areas?.AreaIds,
 			OurOwnEntityIds = house.IsUp ? OurOwn(house) : null,
+			LiveSelectOptions = ReadSelectOptions(house.Context, document.Global.HouseMode?.EntityId),
 			LivePeriodSelectOptions = ReadSelectOptions(house.Context, document.Global.PeriodSelect?.EntityId),
 			KnownLabelIds = house.Registry is { } registry ? [.. registry.KnownLabels().Select(label => label.Id)] : null,
 			DefaultGateEntity = AddOnSwitch.EntityId

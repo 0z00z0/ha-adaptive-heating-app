@@ -120,7 +120,7 @@
 	</div>
 </Fold>
 
-<Fold Id="tuning" Title="Fine tuning" Summary="@($"{Model.PassCadenceSeconds} s · {Model.SelfEchoWindowSeconds} s")" Open="@IsOpen("tuning")" OpenChanged="@(open => SetOpen("tuning", open))">
+<Fold Id="tuning" Title="Fine tuning" Summary="@($"{Model.PassCadenceSeconds} s · {Model.SelfEchoWindowSeconds} s · {Model.CycleMinutes} min")" Open="@IsOpen("tuning")" OpenChanged="@(open => SetOpen("tuning", open))">
 	<div class="rows">
 		<Row Label="Re-check the rooms every" Value="@($"{Model.PassCadenceSeconds} s")" IsEditing="@(_editingRow == "re-check")" OnToggleEdit="@(() => ToggleRow("re-check"))">
 			<Help>How often each room re-reads the time of day and the temperatures. 60 is plenty.</Help>
@@ -137,6 +137,10 @@
 					<span class="knob"></span>
 				</button>
 			</ChildContent>
+		</Row>
+		<Row Label="Heater cycle" Value="@($"{Model.CycleMinutes} min")" IsEditing="@(_editingRow == "heater-cycle")" OnToggleEdit="@(() => ToggleRow("heater-cycle"))">
+			<Help>How long one on-and-off cycle of a relay lasts. Each room is given its share of heat within it. 15 min suits most heaters.</Help>
+			<ChildContent><Stepper Value="@Model.CycleMinutes" Text="@($"{Model.CycleMinutes} min")" Label="Heater cycle" Step="5" Min="10" Max="60" ValueChanged="@(value => Model.CycleMinutes = (int)value)" /></ChildContent>
 		</Row>
 	</div>
 </Fold>

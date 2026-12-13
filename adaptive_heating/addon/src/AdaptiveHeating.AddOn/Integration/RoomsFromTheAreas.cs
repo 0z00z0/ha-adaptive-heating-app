@@ -167,6 +167,7 @@ internal static class RoomsFromTheAreas
 				document.Global.OutdoorSensor,
 				FrostTemperature(area.Effective(document.Defaults)))
 			{
+				CycleLength = TimeSpan.FromMinutes(document.Global.CycleMinutes),
 				// One malformed entry would make the integration refuse the whole call.
 				LeftOut = [.. (area.ExcludeEntities ?? []).Where(AreaRules.IsEntityIdShaped)],
 				Slow = new SlowRegulation(
@@ -174,6 +175,9 @@ internal static class RoomsFromTheAreas
 					slow ? slice?.Slow.InForce : null,
 					slow && area.FloorSensor is { Length: > 0 } floor ? floor : null,
 					FloorTypes.LimitFor(area.FloorType ?? FloorTypes.Wood, area.FloorLimit))
+				{
+					WarmUpFigures = slow ? slice?.Slow.ForWarmUps(PlannerDefaults.Standard) : null
+				}
 			});
 		}
 

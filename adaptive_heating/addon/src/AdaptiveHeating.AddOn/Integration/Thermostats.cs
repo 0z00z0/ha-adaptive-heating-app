@@ -99,12 +99,13 @@ internal sealed class Thermostats
 			[HeatingActions.WindowDelay] = room.WindowDelay.TotalSeconds,
 			[HeatingActions.Heaters] = room.Heaters,
 			[HeatingActions.TemperatureSensors] = room.TemperatureSensors,
-			[HeatingActions.WindowSensor] = room.WindowSensor,
-			[HeatingActions.PowerSensor] = room.PowerSensor,
-			[HeatingActions.Neighbour] = room.Neighbour,
-			[HeatingActions.OutdoorSensor] = room.OutdoorSensor,
+			[HeatingActions.WindowSensor] = room.WindowSensor ?? HeatingActions.NoEntity,
+			[HeatingActions.PowerSensor] = room.PowerSensor ?? HeatingActions.NoEntity,
+			[HeatingActions.Neighbour] = room.Neighbour ?? HeatingActions.NoEntity,
+			[HeatingActions.OutdoorSensor] = room.OutdoorSensor ?? HeatingActions.NoEntity,
 			// Never null: its presence tells the integration that an omitted slot is cleared, not kept.
 			[HeatingActions.LeftOut] = room.LeftOut,
+			[HeatingActions.CycleLength] = room.CycleLength?.TotalSeconds,
 			// No frost limit sends the limit off and leaves the temperature as the integration holds it.
 			[HeatingActions.FrostTemperature] = room.FrostTemperature,
 			[HeatingActions.FrostLimit] = room.FrostTemperature is null ? HeatingActions.SwitchedOff : HeatingActions.SwitchedOn
@@ -121,8 +122,12 @@ internal sealed class Thermostats
 				fields[HeatingActions.DeadTime] = slow.Figures?.DeadTime.TotalSeconds;
 				fields[HeatingActions.Lag] = slow.Figures?.Lag.TotalSeconds;
 				fields[HeatingActions.FullOutputRise] = slow.Figures is { } figures ? Math.Round(figures.Rise, 1) : null;
+				// Sent whenever the room is learnt, so figures that agree again replace the longer ones.
+				fields[HeatingActions.WarmUpDeadTime] = slow.WarmUpFigures?.DeadTime.TotalSeconds;
+				fields[HeatingActions.WarmUpLag] = slow.WarmUpFigures?.Lag.TotalSeconds;
+				fields[HeatingActions.WarmUpFullOutputRise] = slow.WarmUpFigures is { } warmUp ? Math.Round(warmUp.Rise, 1) : null;
 				fields[HeatingActions.FloorRisePerDegree] = slow.Figures?.FloorRisePerDegree is { } perDegree ? Math.Round(perDegree, 2) : null;
-				fields[HeatingActions.FloorSensor] = slow.FloorSensor;
+				fields[HeatingActions.FloorSensor] = slow.FloorSensor ?? HeatingActions.NoEntity;
 				fields[HeatingActions.FloorLimit] = slow.FloorSensor is null ? null : slow.FloorLimit;
 			}
 		}

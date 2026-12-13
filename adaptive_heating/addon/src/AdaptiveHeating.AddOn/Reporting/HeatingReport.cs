@@ -56,7 +56,10 @@ internal enum WhatHappened
 	HandChangeEnded = 17,
 
 	/// <summary>A room followed its thermostat to another area in Home Assistant. Named holds the area it left.</summary>
-	RoomMoved = 18
+	RoomMoved = 18,
+
+	/// <summary>A whole-day entry is the nearest thing in the arrival calendar, and starts no warm-up. Deadline holds its date.</summary>
+	WholeDayArrivalSkipped = 19
 }
 
 /// <summary>One thing the add-on did, or could not do. A line of the activity record and of the durable log.</summary>
@@ -102,7 +105,8 @@ internal sealed record HeatingReport
 			or WhatHappened.OutdoorSensorsAllFailed
 			or WhatHappened.ArrivalCalendarMissing
 			or WhatHappened.WarmUpNotRecorded
-			or WhatHappened.HouseholdZoneNotResolved;
+			or WhatHappened.HouseholdZoneNotResolved
+			or WhatHappened.WholeDayArrivalSkipped;
 
 	public static HeatingReport About(WhatHappened what, DateTimeOffset at, string? roomId = null) =>
 		new() { At = at, What = what, RoomId = roomId };

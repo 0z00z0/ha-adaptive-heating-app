@@ -6,12 +6,12 @@
 	 Value="@Model.RoomType"
 	 IsEditing="@(_editingKey == "room-type")"
 	 OnToggleEdit="@(() => ToggleEdit("room-type"))">
-	<Help>Slow is for a room where heat takes hours to show, such as a garage or a floor-heated bathroom. It learns its own delay and holds its highest period temperature.</Help>
+	<Help>Slow is for a room where heat takes hours to show, such as a garage or a floor-heated bathroom. It learns its own delay and holds its highest period temperature. Slow works over relays only, so a room heated by a thermostat cannot be Slow.</Help>
 	<ChildContent>
 		<select class="cell" aria-label="Room type" @bind:get="Model.RoomType" @bind:set="Model.SetRoomType">
 			@foreach (string type in RoomTypes.All)
 			{
-				<option value="@type">@type</option>
+				<option value="@type" disabled="@(RoomTypes.IsSlow(type) && !Model.SlowIsOffered && !Model.IsSlow)">@type</option>
 			}
 		</select>
 	</ChildContent>

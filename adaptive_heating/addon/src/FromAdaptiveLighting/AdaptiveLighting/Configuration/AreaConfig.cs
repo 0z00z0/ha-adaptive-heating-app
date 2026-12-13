@@ -44,6 +44,10 @@ public class AreaConfig
 
 	public double? BoostTemperature { get; set; }
 
+	// Written as the room's own, so a later House tab change does not reach a new room.
+	public static AreaConfig NewRoom(string areaId) =>
+		new() { AreaId = areaId, Enabled = false, AwayTemperature = 5.0, BoostTemperature = 25.0 };
+
 	public bool? NightSetback { get; set; }
 
 	// Option texts, which are their own ids. No value is Fast.

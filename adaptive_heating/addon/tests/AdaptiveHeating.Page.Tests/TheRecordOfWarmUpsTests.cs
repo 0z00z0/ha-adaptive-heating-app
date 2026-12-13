@@ -76,6 +76,31 @@ public sealed class TheRecordOfWarmUpsTests
 		Assert.Single(calendar.Written);
 	}
 
+	// A restart between the two writes then loses one entry and never writes a second.
+	[Fact]
+	public async Task The_note_row_is_gone_before_the_calendar_entry_is_written()
+	{
+		ACalendar calendar = ACalendar.Holding(Arrival);
+		ANote note = new();
+		InMemorySettingsStore store = new(Planning());
+		List<int> rowsWhenWritten = [];
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync((_, call) =>
+		{
+			if (string.Equals(call.Action, $"{CalendarActions.Domain}.{CalendarActions.CreateEvent}", StringComparison.Ordinal))
+				rowsWhenWritten.Add(note.Load().Count);
+
+			return calendar.Answer(call);
+		});
+
+		ADrivenCabin cabin = ADrivenCabin.Over(open, store, new AReporter().Reports, note: note, nameOf: _ => "Kitchen");
+
+		await cabin.Driver.RunAsync(States(Thermostat(), TheCalendars()), Morning, CancellationToken.None);
+		await cabin.Driver.RunAsync(States(Thermostat(current: 20.2, target: 20.0), TheCalendars()), Arrival.AddMinutes(1), CancellationToken.None);
+
+		Assert.Equal([0], rowsWhenWritten);
+	}
+
 	[Fact]
 	public async Task A_room_that_did_not_reach_the_temperature_says_so()
 	{

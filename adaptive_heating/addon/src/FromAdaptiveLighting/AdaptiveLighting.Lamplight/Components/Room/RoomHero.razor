@@ -21,6 +21,8 @@
 					<p class="lede">@next</p>
 				}
 			}
+
+			<AdaptiveHeating.Page.Components.Room.OutdoorLine Model="@Model" />
 		</LampCard>
 
 		<NowCard Warnings="@Warnings" Facts="@Facts">
@@ -81,6 +83,9 @@
 			if (Model.Fault is { Length: > 0 } fault)
 				warnings.Add(new NowCard.Warning("fault", "bad", fault, FaultHelp));
 
+			if (Model.Card?.DrivenElsewhere is { Count: > 0 } shared)
+				warnings.Add(new NowCard.Warning("driven-elsewhere", "warn", "Heater shared", SharedHelp(shared)));
+
 			// The sentences come from the readings in the same order.
 			foreach ((string battery, SensorBattery sensor) in Model.LowBatteries.Zip(Model.LowBatteryReadings))
 				warnings.Add(new NowCard.Warning($"battery-{sensor.SensorId}", "warn", battery, BatteryHelp));
@@ -94,6 +99,11 @@
 
 	private static RenderFragment SensorHelp(SensorWarning sensor) =>
 		builder => builder.AddContent(0, $"{string.Join(", ", sensor.Names)}. {sensor.Advice}");
+
+	private RenderFragment SharedHelp(IReadOnlyList<string> shared) =>
+		builder => builder.AddContent(
+			0,
+			$"{string.Join(", ", shared.Select(Model.NameOf))}: another integration's thermostat drives this as well. The two work against each other, so remove one of them.");
 
 	private static readonly RenderFragment NotRespondingHelp = @<text>
 		The room runs on the heaters that still answer, so one that dropped out while it was on may still be on.

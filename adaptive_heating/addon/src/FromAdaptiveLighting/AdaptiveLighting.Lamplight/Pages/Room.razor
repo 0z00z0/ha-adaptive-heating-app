@@ -319,7 +319,7 @@ else
 			: [new SectionIndex.Item(SwitchedId, "On or off by mode")],
 		new SectionIndex.Item(SettingsId, "This room's settings"),
 		new SectionIndex.Item(SensorsId, "Heaters and sensors"),
-		new SectionIndex.Item(LearntId, Words["Learnt"]),
+		.. _model.Learnt is null ? [] : new[] { new SectionIndex.Item(LearntId, Words["Learnt"]) },
 		new SectionIndex.Item(IdentityId, "This room"),
 		new SectionIndex.Item(LogId, "What happened here")
 	];

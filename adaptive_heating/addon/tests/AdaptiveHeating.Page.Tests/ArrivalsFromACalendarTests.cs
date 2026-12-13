@@ -73,13 +73,35 @@ public sealed class ArrivalsFromACalendarTests
 				? ACalendar.ReadAnswering(call.Id, ACalendar.Plan, ACalendar.WholeDay(day))
 				: CoreUnderTest.Worked(call.Id));
 
-		ADrivenCabin cabin = ADrivenCabin.Over(open, new InMemorySettingsStore(Planning()), new AReporter().Reports);
+		AReporter reporter = new();
+		ADrivenCabin cabin = ADrivenCabin.Over(open, new InMemorySettingsStore(Planning()), reporter.Reports);
 
 		DrivingPass pass = await cabin.Driver.RunAsync(States(Thermostat(), TheCalendars()), Morning, CancellationToken.None);
 
 		// Reading a whole day as midnight would start the heating the night before.
 		Assert.Empty(cabin.Arrivals.Window.Arrivals);
 		Assert.Null(pass.NextArrival);
+
+		// Nothing warms for it, so a person is told once, naming the date.
+		ACard told = Assert.Single(reporter.Cards.Raised);
+		Assert.Equal("Arrival without a time", told.Title);
+		Assert.Contains(day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), told.Message, StringComparison.Ordinal);
+
+		await cabin.Driver.RunAsync(States(Thermostat(), TheCalendars()), Morning.AddMinutes(1), CancellationToken.None);
+
+		Assert.Single(reporter.Cards.Raised);
+	}
+
+	[Fact]
+	public void A_timed_arrival_before_the_whole_day_entry_is_the_nearest_thing_and_no_card_is_due()
+	{
+		ArrivalWindow window = ArrivalWindow.Of(Morning, Morning.AddDays(14), [Morning.AddDays(1)]) with
+		{
+			WholeDays = [DateOnly.FromDateTime(Morning.AddDays(3).Date)]
+		};
+
+		Assert.Null(window.WholeDayFirst(Morning));
+		Assert.Equal(DateOnly.FromDateTime(Morning.AddDays(3).Date), window.WholeDayFirst(Morning.AddDays(2)));
 	}
 
 	[Fact]

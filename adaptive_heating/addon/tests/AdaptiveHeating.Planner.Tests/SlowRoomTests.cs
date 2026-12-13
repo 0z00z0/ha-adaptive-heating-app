@@ -105,6 +105,20 @@ public sealed class SlowRoomTests
 		Assert.Equal(LearningTestStep.Finished, LearningTest.Decide(off, Now + Defaults.LearningTestOff + Defaults.LearningTestFull, null, Defaults).Step);
 	}
 
+	[Fact]
+	public void AFinishedLearningTestIsFittedAtOnceRatherThanAtTheNextDailyTurn()
+	{
+		SlowRoomRecord fittedAnHourAgo = SlowRoomRecord.Nothing with
+		{
+			Blocks = Exactly(0.98, 0.05, 24),
+			LastFitAt = Now - TimeSpan.FromHours(1),
+			Test = new LearningTestRecord(Now - Defaults.LearningTestOff - Defaults.LearningTestFull)
+		};
+
+		Assert.False(fittedAnHourAgo.FitDue(Now, Defaults));
+		Assert.True(fittedAnHourAgo.TestFinished().FitDue(Now, Defaults));
+	}
+
 	// 96 h of quarter hours from the fit's own model, outdoors at 0 °C, the relays on an irregular pattern.
 	private static List<SlowBlock> Exactly(double a, double b, int delayBlocks)
 	{
