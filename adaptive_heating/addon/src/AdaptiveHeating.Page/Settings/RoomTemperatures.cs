@@ -95,7 +95,7 @@ public static class RoomTemperatures
 			PeriodInForce = inForce?.Name,
 			PeriodKeyInForce = inForce?.Key,
 			NextPeriodStartsAt = next?.From,
-			NightSetbackInForce = option is { Kind: ModeKind.Sleep, NightSetback: true },
+			NightSetbackInForce = option is { Kind: ModeKind.Sleep, NightSetbackOff: false },
 			Rooms =
 			[
 				.. held.Rooms.Select(room =>

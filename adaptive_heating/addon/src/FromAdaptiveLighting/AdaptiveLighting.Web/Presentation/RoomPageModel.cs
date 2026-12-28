@@ -562,11 +562,14 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	// ---- night setback ---------------------------------------------------------------------------------
 
 	/// <summary>Offered only to a Fast room with a temperature sensor and a power meter of its own.</summary>
-	public bool OffersNightSetback => !IsSlow && Resolved is { TemperatureSensors.Count: > 0, PowerSensor.Length: > 0 };
+	public bool OffersNightSetback => !IsSlow && IsSensedAndMetered;
 
-	public bool NightSetbackOn => Area?.NightSetback is true;
+	private bool IsSensedAndMetered => Resolved is { TemperatureSensors.Count: > 0, PowerSensor.Length: > 0 };
 
-	public Task SetNightSetback(bool on) => Set(() => Area!.NightSetback = on ? true : null);
+	/// <summary>On unless the room is switched off, and only where it is offered.</summary>
+	public bool NightSetbackOn => OffersNightSetback && Area is { NightSetback: not false };
+
+	public Task SetNightSetback(bool on) => Set(() => Area!.NightSetback = on ? null : false);
 
 	public double LowestNightTemperature => Effective.LowestNightTemperature;
 

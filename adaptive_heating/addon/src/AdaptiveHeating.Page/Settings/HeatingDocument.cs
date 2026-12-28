@@ -39,7 +39,7 @@ public sealed record HeatingDocument(
 	[JsonIgnore]
 	public DateTimeOffset? NextPeriodStartsAt { get; init; }
 
-	/// <summary>Whether the house-mode option in force is a sleep option marked for night setback.</summary>
+	/// <summary>Whether the house-mode option in force is a sleep option with night setback not switched off.</summary>
 	[JsonIgnore]
 	public bool NightSetbackInForce { get; init; }
 

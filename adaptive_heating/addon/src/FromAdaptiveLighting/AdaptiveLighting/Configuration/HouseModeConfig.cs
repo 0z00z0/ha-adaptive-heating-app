@@ -135,8 +135,8 @@ public class HouseModeOptionConfig
 	/// <summary>Sleep only: the <see cref="TimePeriodConfig.Id"/> every room is held at or below. Optional; see <see cref="HouseModeConfig.SleepClampPeriodFor"/>.</summary>
 	public string? ClampPeriodId { get; set; }
 
-	/// <summary>Sleep only: every room with its own setback switched on is set back while this option is in force.</summary>
-	public bool NightSetback { get; set; }
+	/// <summary>Sleep only: no room is set back while this option is in force. Off is the choice, so a new option sets rooms back.</summary>
+	public bool NightSetbackOff { get; set; }
 
 	/// <summary>A <see cref="TimePeriodConfig.Id"/>. When that period starts, reset to Normal. Only meaningful on a non-Normal option.</summary>
 	public string? ResetOnPeriodStartId { get; set; }

@@ -28,7 +28,7 @@ public sealed record NightSetbackInputs
 {
 	public bool SetbackOnForTheRoom { get; init; }
 
-	/// <summary>The house-mode option in force is marked for the setback, and the room runs it.</summary>
+	/// <summary>The house-mode option in force sets rooms back, and the room runs it.</summary>
 	public bool MarkedModeInForce { get; init; }
 
 	public bool MasterSwitchOn { get; init; } = true;

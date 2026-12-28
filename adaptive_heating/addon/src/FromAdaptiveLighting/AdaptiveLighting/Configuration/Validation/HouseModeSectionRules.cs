@@ -162,9 +162,6 @@ internal static class HouseModeSectionRules
 				result.AddError($"HouseMode option '{option.Value}' ClampPeriodId '{clamp.Trim()}' matches no configured period.");
 		}
 
-		if (option.NightSetback && option.Kind != ModeKind.Sleep)
-			result.AddWarning($"House mode '{option.Value}' has night setback on, but it is {option.Kind} and only Sleep uses it. Nothing happens.");
-
 		// Normal is the reset target, so a trigger on it is inert.
 		if (resetsAreOurs && isNormal && option.HasResetTrigger)
 			result.AddWarning($"House mode '{option.Value}' is Normal, the one Adaptive Heating goes back to, so its own reset does nothing.");

@@ -43,7 +43,7 @@ public sealed partial class RoomPageModel
 	/// <summary>Whether a Slow room is held above what a period or a night setback would give it.</summary>
 	public bool HoldsItsHighest =>
 		IsSlow && Area is { } room
-		&& (RoomLevels.Rows(Periods, room).Select(row => row.Temperature).Distinct().Count() > 1 || room.NightSetback is true);
+		&& (RoomLevels.Rows(Periods, room).Select(row => row.Temperature).Distinct().Count() > 1 || (IsSensedAndMetered && room.NightSetback is not false));
 
 	public string? SlowRefused { get; private set; }
 

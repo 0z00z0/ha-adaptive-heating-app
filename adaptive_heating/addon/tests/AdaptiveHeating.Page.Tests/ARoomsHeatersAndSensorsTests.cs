@@ -129,7 +129,51 @@ public sealed class ARoomsHeatersAndSensorsTests
 		Assert.Equal(stored, Assert.Single(new HeatingConfigStore(path, NullLogger<HeatingConfigStore>.Instance).Load().Areas).RoomType);
 	}
 
-	private static RoomPageModel Open(string path)
+	[Theory]
+	[InlineData(true, true, null, true)]
+	[InlineData(false, true, null, false)]
+	[InlineData(true, false, null, false)]
+	[InlineData(true, true, "Slow", false)]
+	public async Task Night_setback_is_on_only_where_the_room_can_be_set_back_and_a_room_switched_off_stays_off(
+		bool sensed, bool metered, string? type, bool on)
+	{
+		ARecordedHouse house = new(
+			[new RecordedArea(ACabin.RoomId, [])],
+			[
+				new RecordedEntity("switch.panel", ACabin.RoomId, [], ARecordedHouse.Theirs),
+				new RecordedEntity("sensor.air", ACabin.RoomId, [], ARecordedHouse.Theirs) { DeviceClass = "temperature" },
+				new RecordedEntity("sensor.panel_power", ACabin.RoomId, [], ARecordedHouse.Theirs) { DeviceClass = "power" }
+			]);
+		string path = Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
+		HeatingConfig document = ARecordedHouse.Document();
+		document.Areas =
+		[
+			new AreaConfig
+			{
+				AreaId = ACabin.RoomId,
+				Heaters = ["switch.panel"],
+				TemperatureSensors = sensed ? ["sensor.air"] : [],
+				PowerSensor = metered ? "sensor.panel_power" : null,
+				NoPowerSensor = metered ? null : true,
+				RoomType = type
+			}
+		];
+		File.WriteAllText(path, HeatingConfigDocument.Serialize(document));
+
+		using (RoomPageModel page = Open(path, house))
+		{
+			Assert.NotNull(page.Resolved);
+			Assert.Equal((on, on), (page.OffersNightSetback, page.NightSetbackOn));
+
+			await page.SetNightSetback(false);
+			page.Commit();
+		}
+
+		using RoomPageModel again = Open(path, house);
+		Assert.False(again.NightSetbackOn);
+	}
+
+	private static RoomPageModel Open(string path, ARecordedHouse? house = null)
 	{
 		HeatingDocumentHost host = new(
 			new HeatingConfigStore(path, NullLogger<HeatingConfigStore>.Instance),
@@ -138,16 +182,16 @@ public sealed class ARoomsHeatersAndSensorsTests
 			NullLogger<HeatingDocumentHost>.Instance);
 		host.Reload();
 
-		HaCatalog nowhere = new(() => null, () => null, NullLoggerFactory.Instance);
+		HaCatalog catalog = new(() => house?.Context, () => null, NullLoggerFactory.Instance, house, house);
 		ClockUnderTest clock = new(ACabin.Typed);
 
 		RoomPageModel model = new(
 			host,
-			nowhere,
+			catalog,
 			new ARecordedHouse([], []),
 			new InMemorySettingsStore(
 				ACabin.WithOneRoom(),
-				RoomTemperatures.FromTheDocument(() => host.Current, nowhere, () => null, TimeZoneInfo.Utc, clock)),
+				RoomTemperatures.FromTheDocument(() => host.Current, catalog, () => null, TimeZoneInfo.Utc, clock)),
 			new CertainStamps(clock),
 			new NoRoomActivity(),
 			TimeZoneInfo.Utc,

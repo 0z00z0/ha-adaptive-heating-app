@@ -742,8 +742,9 @@ internal sealed class DrivesTheRooms
 			Release(room.Id);
 		}
 
-		driving.SetbackWords = tonight.Area?.NightSetback is true ? SetbackWords(setback, now) : null;
-		driving.SetbackThermostatFloor = tonight.Area?.NightSetback is true ? setback.ThermostatFloor : null;
+		bool setbackOn = tonight.Area is { NightSetback: not false };
+		driving.SetbackWords = setbackOn ? StillToLearn(room, thermostat, setback) ?? SetbackWords(setback, now) : null;
+		driving.SetbackThermostatFloor = setbackOn ? setback.ThermostatFloor : null;
 
 		if (setback.Plan is { } plan && asked is { } nightly)
 			asked = new Stamped<RoomInstruction>(RoomInstruction.Holds(plan.Temperature), nightly.Stamp, nightly.Origin);
@@ -782,7 +783,7 @@ internal sealed class DrivesTheRooms
 		DateTimeOffset now) =>
 		new()
 		{
-			SetbackOnForTheRoom = tonight.Area?.NightSetback is true,
+			SetbackOnForTheRoom = tonight.Area is { NightSetback: not false },
 			MarkedModeInForce = tonight.Document.NightSetbackInForce,
 			RoomEnabled = gates.Enabled,
 			Paused = tonight.Paused,
@@ -801,6 +802,18 @@ internal sealed class DrivesTheRooms
 			HeatLoss = HeatLoss.Estimate(room.HeatLossMeasurements, now, _defaults),
 			UntilThePeriodStarts = tonight.Document.NextPeriodStartsAt - now,
 		};
+
+	// Said by day too, or a room with nothing learnt reads as one that is set back tonight.
+	private static string? StillToLearn(RoomSlice room, ThermostatNow thermostat, SetbackVerdict setback) =>
+		!thermostat.HasAPowerMeter || setback.Reason is not (NoSetback.NotThisMode or NoSetback.RateNotLearnt or NoSetback.LossNotLearnt)
+			? null
+			: (room.RateMeasurements.Count > 0, room.HeatLossMeasurements.Count > 0) switch
+			{
+				(false, false) => "Waiting to learn the warming rate and the heat loss",
+				(false, true) => "Waiting to learn the warming rate",
+				(true, false) => "Waiting to learn the heat loss",
+				_ => null
+			};
 
 	private string SetbackWords(SetbackVerdict setback, DateTimeOffset now) =>
 		setback.Plan is { } plan

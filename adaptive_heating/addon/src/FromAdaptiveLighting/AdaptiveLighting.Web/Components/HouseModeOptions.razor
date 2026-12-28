@@ -137,13 +137,14 @@
 							<div class="housemode-field">
 								<span class="housemode-field-label">
 									<label class="housemode-check">
-										<input type="checkbox" checked="@boundOption.NightSetback"
-											   @onchange="args => SetField(boundOption, () => boundOption.NightSetback = args.Value is true)" />
+										<input type="checkbox" checked="@(!boundOption.NightSetbackOff)"
+											   @onchange="args => SetField(boundOption, () => boundOption.NightSetbackOff = args.Value is not true)" />
 										Night setback
 									</label>
 									<InfoPopover Label="Night setback">
-										While the house is in this mode, every room with night setback switched on on its own page is
-										lowered as far as saves the most power, and heated again in time for the next period's start.
+										Lowers each room below its night temperature and warms it again, so it is at the next period's
+										temperature when the period starts. Only rooms with a temperature sensor and a power meter are
+										lowered, and a room can switch it off on its own page.
 									</InfoPopover>
 								</span>
 							</div>
@@ -422,7 +423,7 @@
 			TimePeriodConfig? clamp = HouseModeConfig.SleepClampPeriodFor(option, [.. Periods]);
 			parts.Add(clamp is not null ? $"at most {PeriodName(clamp)}" : "no upper limit");
 
-			if (option.NightSetback)
+			if (!option.NightSetbackOff)
 				parts.Add("night setback");
 		}
 
@@ -492,7 +493,7 @@
 		if (kind == ModeKind.Normal)
 		{
 			option.ClampPeriodId = null;
-			option.NightSetback = false;
+			option.NightSetbackOff = false;
 			option.ActivateWhileOn = [];
 
 			// One Normal reset target at a time. A pure-Normal row carries nothing but its value, so a still-live

@@ -85,7 +85,7 @@ public static class ConfigNormalizer
 	private static bool IsPureDefault(HouseModeOptionConfig option) =>
 		option.Kind == ModeKind.Normal
 		&& string.IsNullOrWhiteSpace(option.ClampPeriodId)
-		&& !option.NightSetback
+		&& !option.NightSetbackOff
 		&& option.ActivateWhileOn.Count == 0
 		&& option.ActivateAfterNoMotionMinutes is null
 		&& !option.HasResetTrigger;

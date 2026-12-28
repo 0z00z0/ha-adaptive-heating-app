@@ -84,7 +84,7 @@ public static class HeatingConfigDocument
 		"SmoothTransitions", "BlendMinutes", "PresenceSelector", "SunEntity", "ConfigName", "Persons", "AwayDebounceMinutes",
 		"GateEntity", "GateActiveWhenOff", "WarmUpSource", "PassCadenceSeconds", "SelfEchoWindowSeconds",
 		"OutdoorSensorStaleAfterMinutes", "CommandLog", "FrostTemperature", "FrostProtection", "Name",
-		"TreatAutomationsAsManual", "Enabled"
+		"TreatAutomationsAsManual", "Enabled", "NightSetback"
 	};
 
 	private static string Rendered(Dictionary<string, HeatingConfig> document, DefaultValuesHandling defaults) =>

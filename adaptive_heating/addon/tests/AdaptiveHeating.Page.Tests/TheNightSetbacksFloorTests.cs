@@ -88,7 +88,6 @@ public sealed class TheNightSetbacksFloorTests
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Sover", Asleep)]);
 
 		room.AreaId = ACabin.RoomId;
-		room.NightSetback = true;
 
 		DrivesTheRooms driver = ADrivenCabin.Over(
 			open,

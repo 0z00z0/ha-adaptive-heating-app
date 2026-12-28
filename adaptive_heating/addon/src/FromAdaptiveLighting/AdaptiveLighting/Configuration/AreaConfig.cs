@@ -44,6 +44,7 @@ public class AreaConfig
 	public static AreaConfig NewRoom(string areaId) =>
 		new() { AreaId = areaId, Enabled = false, AwayTemperature = 5.0, BoostTemperature = 25.0 };
 
+	// No value is on wherever the room can be set back; only a room switched off holds one.
 	public bool? NightSetback { get; set; }
 
 	// Option texts, which are their own ids. No value is Fast.

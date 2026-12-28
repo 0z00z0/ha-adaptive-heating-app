@@ -13,7 +13,7 @@ using Xunit;
 
 namespace AdaptiveHeating.Page.Tests;
 
-/// <summary>A metered room under a sleep option marked for night setback.</summary>
+/// <summary>A metered room under a sleep option, with nothing chosen about night setback.</summary>
 public sealed class ARoomIsSetBackAtNightTests
 {
 	private static readonly DateTimeOffset Asleep = new(2026, 10, 20, 23, 0, 0, TimeSpan.Zero);
@@ -73,9 +73,73 @@ public sealed class ARoomIsSetBackAtNightTests
 	}
 
 	[Theory]
+	[InlineData(false, true)]
+	[InlineData(null, false)]
+	public async Task A_room_switched_off_or_without_a_power_meter_keeps_its_night_temperature(bool? chosen, bool metered)
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Sover", Asleep)]);
+
+		await Driver(open, chosen: chosen).RunAsync(States(Thermostat(target: 19.0, reading: 19.0, metered: metered)), Asleep.AddMinutes(5), CancellationToken.None);
+
+		Assert.Empty(open.Core.Calls);
+	}
+
+	[Theory]
+	[InlineData("Sover", false, false, "Waiting to learn the warming rate and the heat loss")]
+	[InlineData("Sover", true, false, "Waiting to learn the heat loss")]
+	[InlineData("Normal", false, true, "Waiting to learn the warming rate")]
+	[InlineData("Normal", true, true, "Waiting for the night mode")]
+	public async Task The_room_says_what_is_still_to_be_learnt_by_day_and_by_night(string mode, bool rate, bool loss, string words)
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn(mode, Asleep)]);
+		HeatingDocument night = Night();
+		InMemorySettingsStore store = new(night with
+		{
+			Rooms = [night.Rooms[0] with
+			{
+				RateMeasurements = rate ? night.Rooms[0].RateMeasurements : [],
+				HeatLossMeasurements = loss ? night.Rooms[0].HeatLossMeasurements : []
+			}]
+		});
+
+		await Driver(open, store).RunAsync(States(Thermostat(target: 19.0, reading: 19.0)), Asleep.AddMinutes(5), CancellationToken.None);
+
+		Assert.Equal(words, store.Read().VerdictFor(ACabin.RoomId)?.NightSetback);
+	}
+
+	[Fact]
+	public void A_file_from_before_the_default_sets_back_and_an_option_switched_off_stays_off()
+	{
+		const string before =
+			"""
+			Adaptive.Settings.HeatingConfig:
+			  Global:
+			    HouseMode:
+			      Entity: input_select.house_mode
+			      Options:
+			      - Id: asleep
+			        Value: Asleep
+			        Kind: Sleep
+			        NightSetback: false
+			""";
+
+		HeatingConfig document = HeatingConfigDocument.Deserialize(before).Config;
+		Assert.True(SetsBack(document));
+
+		document.Global.HouseMode!.Options[0].NightSetbackOff = true;
+		string saved = HeatingConfigDocument.Serialize(document, before);
+
+		Assert.False(SetsBack(HeatingConfigDocument.Deserialize(saved).Config));
+		Assert.DoesNotContain("NightSetback:", saved, StringComparison.Ordinal);
+
+		static bool SetsBack(HeatingConfig document) =>
+			RoomTemperatures.Compose(ACabin.WithOneRoom(), document, inForce: null, since: null, optionInForce: "Asleep").NightSetbackInForce;
+	}
+
+	[Theory]
 	[InlineData("Asleep", true)]
 	[InlineData("Napping", false)]
-	public void Only_the_marked_sleep_option_sets_back_and_the_next_period_names_the_restarts_goal(string option, bool marked)
+	public void A_sleep_option_sets_back_unless_switched_off_and_the_next_period_names_the_restarts_goal(string option, bool setsBack)
 	{
 		HeatingConfig document = ARecordedHouse.Document();
 		document.Periods =
@@ -89,28 +153,28 @@ public sealed class ARoomIsSetBackAtNightTests
 			Entity = "input_select.house_mode",
 			Options =
 			[
-				new HouseModeOptionConfig { Id = "Asleep", Value = "Asleep", Kind = ModeKind.Sleep, NightSetback = true },
-				new HouseModeOptionConfig { Id = "Napping", Value = "Napping", Kind = ModeKind.Sleep }
+				new HouseModeOptionConfig { Id = "Asleep", Value = "Asleep", Kind = ModeKind.Sleep },
+				new HouseModeOptionConfig { Id = "Napping", Value = "Napping", Kind = ModeKind.Sleep, NightSetbackOff = true }
 			]
 		};
 
 		PeriodSpan? next = RoomTemperatures.Next(document, new SunTimes(null, null), Asleep.AddMinutes(5), TimeZoneInfo.Utc);
 		HeatingDocument composed = RoomTemperatures.Compose(ACabin.WithOneRoom(), document, document.Periods[0], since: null, optionInForce: option, next);
 
-		Assert.Equal(marked, composed.NightSetbackInForce);
+		Assert.Equal(setsBack, composed.NightSetbackInForce);
 		Assert.Equal(Morning, composed.NextPeriodStartsAt);
 		Assert.Equal(21, composed.Rooms[0].NextPeriodTemperature);
 	}
 
-	private static DrivesTheRooms Driver(AnOpenConnection open) =>
+	private static DrivesTheRooms Driver(AnOpenConnection open, InMemorySettingsStore? store = null, bool? chosen = null) =>
 		ADrivenCabin.Over(
 			open,
-			new InMemorySettingsStore(Night()),
+			store ?? new InMemorySettingsStore(Night()),
 			new AReporter().Reports,
 			outdoor: OutdoorChoice.Nothing,
 			houseMode: TheRoomsFollowTheHouseModeTests.Cabin(),
 			startsAt: Asleep,
-			rooms: new AreaConfig { AreaId = ACabin.RoomId, NightSetback = true }).Driver;
+			rooms: new AreaConfig { AreaId = ACabin.RoomId, NightSetback = chosen }).Driver;
 
 	// A fast room: 2 °C an hour, 30 W lost per degree, a 1500 W heater.
 	private static HeatingDocument Night()
@@ -143,7 +207,7 @@ public sealed class ARoomIsSetBackAtNightTests
 	private static List<EntityState> States(params string[] entities) =>
 		JsonSerializer.Deserialize<List<EntityState>>($"[{string.Join(",", entities)}]")!;
 
-	private static string Thermostat(double target, double? reading, bool fault = false, DateTimeOffset? setAt = null) =>
+	private static string Thermostat(double target, double? reading, bool fault = false, DateTimeOffset? setAt = null, bool metered = true) =>
 		$$"""
 		{
 			"entity_id": "{{ACabin.Thermostat}}",
@@ -159,7 +223,7 @@ public sealed class ARoomIsSetBackAtNightTests
 				"no_reading_at_all": false,
 				"outdoor": -5,
 				"power": 0,
-				"has_a_power_meter": true,
+				"has_a_power_meter": {{(metered ? "true" : "false")}},
 				"reports_a_problem": {{(fault ? "true" : "false")}},
 				"target_set_at": "{{(setAt ?? Asleep).ToString("O", CultureInfo.InvariantCulture)}}"
 			},

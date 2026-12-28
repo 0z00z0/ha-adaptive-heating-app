@@ -40,7 +40,7 @@
 				 IsEditing="@(_editingKey == "night-setback")"
 				 OnToggleEdit="@(() => ToggleEdit("night-setback"))">
 				<Help>
-					On: while the house is in a sleep mode marked for it, the room is lowered as far as saves the most power and heated again in time for the next period.
+					Lowers the room below its night temperature and warms it again, so it is at the next period's temperature when the period starts.
 					@if (Model.NightSetbackThermostatFloor is { } floor)
 					{
 						@($" The thermostat goes no lower than {Degrees(floor)}, so tonight's setback stops there.")
@@ -106,12 +106,13 @@
 
 	private int OwnCount =>
 		(Model.HoldIsOwn ? 1 : 0)
-		+ (Model.NightSetbackOn ? 1 : 0)
+		+ (Model.OffersNightSetback && !Model.NightSetbackOn ? 1 : 0)
 		+ (Model.LowestNightIsOwn ? 1 : 0)
 		+ (Model.PauseWhenOn.Count > 0 ? 1 : 0)
 		+ (Model.HoldWhenOn.Count > 0 ? 1 : 0);
 
-	private string Summary => $"{Model.HoldMinutes} min hold";
+	private string Summary =>
+		$"{Model.HoldMinutes} min hold{(!Model.OffersNightSetback ? "" : Model.NightSetbackOn ? " · night setback on" : " · night setback off")}";
 
 	private void ToggleEdit(string key) =>
 		_editingKey = string.Equals(_editingKey, key, StringComparison.Ordinal) ? null : key;
