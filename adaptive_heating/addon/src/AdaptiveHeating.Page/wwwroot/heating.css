@@ -75,6 +75,9 @@
 .foot-cell b { color: var(--ink-2); font-family: var(--font-num); font-weight: var(--w-med); font-variant-numeric: tabular-nums; }
 /* ==== end C. Heating's own components ==== */
 
+/* Razor drops the space before a room link in the settings check's lists. */
+.info-para > strong ~ a { margin-left: 0.6em; }
+
 /* ==== A. Components only lighting's first design draws ==== */
 /* The period folds, set up again, the room actions and the first-run board: lighting styles them in the first
    design's app.css, which is not loaded here. The rules are that sheet's, written in Lamplight's tokens. */
@@ -85,7 +88,8 @@
 .period-summary:hover, .period-fold[open] > .period-summary { background: var(--inset); }
 .period-fold[open] > .period-summary { border-radius: var(--r) var(--r) 0 0; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
 .period-title { font-weight: var(--w-semi); font-size: var(--t-md); }
-.period-summary-hint { margin-left: auto; color: var(--ink-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+.period-summary-hint, .housemode-summary-hint { margin-left: auto; color: var(--ink-3); font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+.housemode-summary { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
 
 .setup-panel { border-left: 3px solid var(--accent); }
 .setup-title { margin: 0 0 0.35rem; font-size: var(--t-md); font-weight: var(--w-strong); }

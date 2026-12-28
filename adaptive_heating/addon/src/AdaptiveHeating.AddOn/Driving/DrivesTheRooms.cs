@@ -943,6 +943,11 @@ internal sealed class DrivesTheRooms
 				.ConfigureAwait(false);
 		}
 
+		// A temperature picked on the room page since the warm-up started ends it, as one set on the card does.
+		bool endsTheWarmUp = thermostat.WarmUpRunning
+			&& driving.HandChange is { Origin: ChangeOrigin.SettingsPage } pick
+			&& thermostat.WarmUpStartsAt <= pick.Stamp.SetAt;
+
 		RoomTargetCandidates candidates = new()
 		{
 			ModeTemperature = new Stamped<double>(asked.Value.Temperature, NewerOf(asked.Stamp, modeSince), asked.Origin),
@@ -953,7 +958,7 @@ internal sealed class DrivesTheRooms
 			TimedHold = thermostat.HoldUnexpiredAt(now)
 				? new Stamped<double>(holding, Stamp.Certain(now), ChangeOrigin.Thermostat)
 				: null,
-			WarmUp = thermostat.WarmUpRunning
+			WarmUp = thermostat.WarmUpRunning && !endsTheWarmUp
 				? new Stamped<double>(holding, Stamp.Certain(now), ChangeOrigin.SettingsPage)
 				: null,
 		};
@@ -974,7 +979,9 @@ internal sealed class DrivesTheRooms
 		}
 
 		// A temperature the room is already holding replaces nothing, and nor does the one the last command landed as.
-		if (Math.Abs(resolved.Temperature - holding) <= SameTemperature || LandedAsAsked(driving, resolved.Temperature, holding))
+		// What a warm-up holds is its own number, so ending one is always sent.
+		if (!endsTheWarmUp
+			&& (Math.Abs(resolved.Temperature - holding) <= SameTemperature || LandedAsAsked(driving, resolved.Temperature, holding)))
 		{
 			driving.LastCommanded = resolved.Temperature;
 			Offer(told, room.Id, resolved);

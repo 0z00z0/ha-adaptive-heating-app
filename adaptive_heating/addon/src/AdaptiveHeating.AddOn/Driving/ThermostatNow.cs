@@ -25,6 +25,9 @@ internal sealed record ThermostatNow(
 	bool HasAPowerMeter,
 	Context? Context)
 {
+	/// <summary>When the warm-up on the card starts or started, or <c>null</c> where it holds none.</summary>
+	public DateTimeOffset? WarmUpStartsAt { get; init; }
+
 	/// <summary>The preset held on the room's card, or <c>null</c> where it holds none.</summary>
 	public string? Preset { get; init; }
 
@@ -87,6 +90,7 @@ internal sealed record ThermostatNow(
 			Attributes.Flag(state, HeatingActions.HasAPowerMeterAttribute) ?? false,
 			state.Context)
 		{
+			WarmUpStartsAt = starts,
 			Preset = state.AttrString(HeatingActions.PresetModeAttribute) is { Length: > 0 } preset ? preset : null,
 			PresetSetAt = state.AttrDateTimeOffset(HeatingActions.PresetSetAtAttribute),
 			TakesAPreset = state.AttrDouble(HeatingActions.SupportedFeaturesAttribute) is { } features

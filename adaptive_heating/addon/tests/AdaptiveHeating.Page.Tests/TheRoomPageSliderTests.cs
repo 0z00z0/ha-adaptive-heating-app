@@ -118,6 +118,37 @@ public sealed class TheRoomPageSliderTests
 		Assert.DoesNotContain(open.Core.Calls, call => call.Json.Contains("\"temperature\":23.5", StringComparison.Ordinal));
 	}
 
+	[Theory]
+	[InlineData(17)]
+	[InlineData(21)]
+	public async Task A_pick_during_a_warm_up_is_commanded_at_once_and_an_earlier_one_waits(double picked)
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", Morning)]);
+		ManualSetPoints picks = new();
+		DrivesTheRooms driver = ADrivenCabin.Over(
+			open,
+			new InMemorySettingsStore(ACabin.WithOneRoom(away: 4, home: 20)),
+			new AReporter().Reports,
+			outdoor: OutdoorChoice.Nothing,
+			houseMode: TheRoomsFollowTheHouseModeTests.Cabin(),
+			startsAt: Morning,
+			picked: picks).Driver;
+		string temperature = picked.ToString(CultureInfo.InvariantCulture);
+
+		await driver.RunAsync(States(WarmingTo21(Morning)), Morning, CancellationToken.None);
+		Assert.Empty(SetTemperatures(open, 0));
+
+		picks.Pick(ACabin.RoomId, picked);
+		await driver.RunAsync(States(WarmingTo21(Morning)), Morning.AddMinutes(1), CancellationToken.None);
+
+		SentCall called = Assert.Single(SetTemperatures(open, 0));
+		Assert.Matches($"\"temperature\":{temperature}(\\.0)?[,}}]", called.Json);
+
+		// A warm-up that starts after the pick runs.
+		await driver.RunAsync(States(WarmingTo21(Morning.AddMinutes(2))), Morning.AddMinutes(3), CancellationToken.None);
+		Assert.Single(SetTemperatures(open, 0));
+	}
+
 	private static List<SentCall> SetTemperatures(AnOpenConnection open, int skip) =>
 		[.. open.Core.Calls.Skip(skip).Where(call => call.Action.EndsWith(HeatingActions.SetTemperature, StringComparison.Ordinal))];
 
@@ -146,6 +177,15 @@ public sealed class TheRoomPageSliderTests
 
 	private static List<EntityState> States(params string[] entities) =>
 		JsonSerializer.Deserialize<List<EntityState>>($"[{string.Join(",", entities)}]")!;
+
+	private static string WarmingTo21(DateTimeOffset since) =>
+		Thermostat(21).Replace(
+			"\"hvac_action\": \"idle\",",
+			$$"""
+			"hvac_action": "heating",
+							"warm_up": { "starts_at": "{{since:O}}", "deadline": "{{since.AddHours(3):O}}" },
+			""",
+			StringComparison.Ordinal);
 
 	private static string Thermostat(double target, DateTimeOffset? setAt = null) =>
 		$$"""
