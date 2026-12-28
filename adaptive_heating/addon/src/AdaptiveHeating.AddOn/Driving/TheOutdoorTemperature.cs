@@ -73,11 +73,10 @@ internal static class TheOutdoorTemperature
 		return new OutdoorReading(null, OutdoorFrom.Nothing, reading);
 	}
 
-	/// <summary>The same reading, asking the forecast for the hours ahead where that is the source named.</summary>
+	/// <summary>The same reading, asking the forecast for the hours ahead where an entity is named.</summary>
 	public static async Task<OutdoorReading> ReadAsync(
 		IReadOnlyList<EntityState> states,
 		OutdoorChoice chosen,
-		WarmUpSource source,
 		CoreApi api,
 		DateTimeOffset asAt,
 		PlannerDefaults defaults,
@@ -86,7 +85,7 @@ internal static class TheOutdoorTemperature
 	{
 		ArgumentNullException.ThrowIfNull(api);
 
-		if (source == WarmUpSource.OutdoorMeasurement || chosen.Forecast is not { Length: > 0 } forecast)
+		if (chosen.Forecast is not { Length: > 0 } forecast)
 			return Read(states, chosen, asAt, defaults, lastSeen);
 
 		RoomReading reading = FromTheSensors(states, chosen, asAt, defaults, lastSeen, out OutdoorReading? settled);
@@ -170,12 +169,7 @@ internal static class TheOutdoorTemperature
 			return NoneChosen;
 		}
 
-		// The house's own staleness rule, as lighting applies its outdoor one. Zero or less switches it off.
-		int staleAfter = chosen.StaleAfterMinutes;
-		PlannerDefaults outdoor = defaults with
-		{
-			SensorFreshness = staleAfter > 0 ? TimeSpan.FromMinutes(staleAfter) : TimeSpan.MaxValue
-		};
+		PlannerDefaults outdoor = defaults with { SensorFreshness = TimeSpan.FromMinutes(chosen.StaleAfterMinutes) };
 
 		List<SensorReading> reporting = [];
 

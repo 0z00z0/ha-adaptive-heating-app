@@ -27,14 +27,16 @@ public sealed class ASleepUpperLimitTests
 		SaveResult saved = Save(ModeKind.Away);
 
 		Assert.True(saved.Written);
-		Assert.Contains(saved.Validation.Warnings, warning => warning.Contains("has a ClampPeriodId but its kind is Away; it is inert", StringComparison.Ordinal));
+		Assert.Contains(saved.Validation.Warnings, warning => warning.Contains("is Away and only Sleep uses one", StringComparison.Ordinal));
 	}
 
-	[Fact]
-	public void A_sleep_option_with_no_period_to_hold_the_rooms_at_is_refused()
+	[Theory]
+	[InlineData("Evening")]
+	[InlineData("Night")]
+	public void A_sleep_option_with_no_period_to_hold_the_rooms_at_is_refused(string periodName)
 	{
-		// No clamp, no period switching to it, and no period named night: the chain finds nothing.
-		SaveResult saved = Save(ModeKind.Sleep, clamp: null, periodName: "Evening");
+		// No clamp and no period switching to it: the chain finds nothing, whatever a period is called.
+		SaveResult saved = Save(ModeKind.Sleep, clamp: null, periodName: periodName);
 
 		Assert.Equal(SaveStatus.Rejected, saved.Status);
 		Assert.Contains(saved.Validation.Errors, error => error.Contains("Sleep option 'Asleep' has no period to hold the rooms at or below", StringComparison.Ordinal));

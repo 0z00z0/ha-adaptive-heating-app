@@ -21,7 +21,7 @@ public sealed class TheIntegrationsVersionTests
 	{
 		string path = Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
 		HeatingConfig config = ARecordedHouse.Document();
-		config.Areas = [new AreaConfig { AreaId = ACabin.RoomId, Name = "Kitchen" }];
+		config.Areas = [new AreaConfig { AreaId = ACabin.RoomId }];
 		File.WriteAllText(path, HeatingConfigDocument.Serialize(config));
 
 		HeatingDocumentHost host = new(

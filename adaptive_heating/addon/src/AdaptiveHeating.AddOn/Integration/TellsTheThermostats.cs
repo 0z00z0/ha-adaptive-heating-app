@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 
 using AdaptiveHeating.Page.Settings;
@@ -48,10 +49,6 @@ internal sealed class TellsTheThermostats : ISettingsStore
 		_inner.SaveModeStamps(roomId, modes, stamp);
 
 	/// <inheritdoc/>
-	public SaveOutcome SaveSensorSettings(string roomId, RoomSensorSettings settings) =>
-		_inner.SaveSensorSettings(roomId, settings);
-
-	/// <inheritdoc/>
 	public SaveOutcome SaveModeSwitch(string roomId, HeatingMode mode, bool on, Stamp stamp) =>
 		_inner.SaveModeSwitch(roomId, mode, on, stamp);
 
@@ -68,16 +65,26 @@ internal sealed class TellsTheThermostats : ISettingsStore
 	public SaveOutcome SaveSlowRoom(string roomId, Func<SlowRoomRecord, SlowRoomRecord> change) =>
 		_inner.SaveSlowRoom(roomId, change);
 
+	private readonly ConcurrentDictionary<string, string> _areasLeft = new(StringComparer.Ordinal);
+
+	/// <summary>The area a move from the page took each room out of, by room id, until its card names another.</summary>
+	public IReadOnlyDictionary<string, string> AreasLeft => _areasLeft;
+
+	public void ForgetTheAreaLeft(string roomId) => _areasLeft.TryRemove(roomId, out _);
+
 	/// <inheritdoc/>
-	// Awaited, not queued: the thermostat is in the new area before the next pass reads it.
+	// Awaited, not queued. The card changes before the call answers, by under a millisecond, so a pass can still
+	// read the old area after it; AreasLeft keeps that pass from moving the room back.
 	public async Task<SaveOutcome> CarryRoomAsync(string fromId, string toId, CancellationToken token = default)
 	{
-		if (_inner.Read().RoomIn(fromId) is { Thermostat: { Length: > 0 } thermostat })
+		if (_inner.Read().RoomIn(fromId) is { Thermostat: { Length: > 0 } thermostat } room)
 		{
 			(ActionOutcome outcome, string? said) = await _thermostats.MoveToAreaAsync(thermostat, toId, token).ConfigureAwait(false);
 
 			if (outcome is not ActionOutcome.Called)
 				return SaveOutcome.Refused(Refusal(outcome, said));
+
+			_areasLeft[room.Id] = fromId;
 		}
 
 		return await _inner.CarryRoomAsync(fromId, toId, token).ConfigureAwait(false);
@@ -119,6 +126,9 @@ internal sealed class TellsTheThermostats : ISettingsStore
 		return sent;
 	}
 
+	// The starting value is a guess, and a rate sent would read as measured on the room's card.
+	private static double? KnownRate(LearntNumber rate) => rate.Measured || rate.LockedByAPerson ? rate.Value : null;
+
 	// A band cleared or reset sends `band_learning` and no number: the integration locks any band it receives.
 	private SaveOutcome Tell(string roomId, LearntKind kind, SaveOutcome outcome, string? bandLearning = null)
 	{
@@ -137,7 +147,7 @@ internal sealed class TellsTheThermostats : ISettingsStore
 		_queue.Writer.TryWrite(kind switch
 		{
 			LearntKind.WarmingRate => token =>
-				_thermostats.SetWarmingRateAsync(thermostat, room.Learnt.WarmingRate.Value, measuredAtOutdoor: null, token),
+				_thermostats.SetWarmingRateAsync(thermostat, KnownRate(room.Learnt.WarmingRate), measuredAtOutdoor: null, token),
 			LearntKind.OutdoorTerm => token =>
 				_thermostats.SetRegulationAsync(thermostat, outdoorShiftPerDegree: room.Learnt.OutdoorTerm.Value, token: token),
 			_ when bandLearning is not null => token =>

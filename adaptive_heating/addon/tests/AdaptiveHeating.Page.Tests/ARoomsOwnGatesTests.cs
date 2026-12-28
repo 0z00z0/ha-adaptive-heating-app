@@ -79,24 +79,6 @@ public sealed class ARoomsOwnGatesTests
 	}
 
 	[Fact]
-	public async Task A_room_that_says_automations_are_no_hand_is_put_back_whatever_the_house_says()
-	{
-		AreaConfig room = new() { AreaId = ACabin.RoomId, TreatAutomationsAsManual = false };
-		(AnOpenConnection open, InMemorySettingsStore store) = await Cabin("Borte");
-		await using AnOpenConnection _ = open;
-
-		DrivesTheRooms driver = Driver(open, store, room);
-
-		await driver.RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
-		await driver.RunAsync(
-			States(Thermostat(21.0, Morning.AddSeconds(30), "01JAUTOMATION")),
-			Morning.AddMinutes(1),
-			CancellationToken.None);
-
-		Assert.Equal(2, open.Core.Calls.Count);
-	}
-
-	[Fact]
 	public async Task A_change_at_the_thermostat_holds_for_the_rooms_hold_length_and_no_longer()
 	{
 		AreaConfig room = new() { AreaId = ACabin.RoomId, OverrideDurationMinutes = 30 };

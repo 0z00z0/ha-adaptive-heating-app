@@ -310,7 +310,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		_dirty = current is null || _cleanDocument is null || !string.Equals(current, _cleanDocument, StringComparison.Ordinal);
 
 		Validation = _engine.Validate(_config);
-		AwaySentence = [HouseSentences.AwayDebounce(_config.Global)];
 		// Masked, so a mode is described as the engine runs it. The order is kept, so a sentence's index still edits the stored row.
 		ModeLines = HouseSentences.Modes(AdaptiveHeating.Core.HouseModeSettings.Masked(_config.Global.HouseMode), _config.Periods, _config.Global.BoostMinutes);
 
@@ -351,12 +350,8 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		PresenceEntities = [.. _motionSensors.Concat(_catalog.EntitiesInDomains("person"))];
 
 		LabelOptions = _catalog.LabelOptions();
-		PersonOptions = _catalog.EntitiesInDomains("person", "device_tracker");
-		Switches = _catalog.EntitiesInDomains("input_boolean", "switch");
 		OutdoorSensors = _catalog.EntitiesWithDeviceClass("sensor", ["temperature"]);
 		Forecasts = _catalog.EntitiesInDomains("weather");
-		MasterSwitch = _modes.GetMasterSwitch();
-		People = _modes.GetPeople();
 	}
 
 	// ---- what the pickers are drawn from ----
@@ -370,10 +365,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	public IReadOnlyList<EntityOption> DateTimes { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> ActivationEntities { get; private set; } = [];
-
-	public IReadOnlyList<EntityOption> PersonOptions { get; private set; } = [];
-
-	public IReadOnlyList<EntityOption> Switches { get; private set; } = [];
 
 	public IReadOnlyList<EntityOption> OutdoorSensors { get; private set; } = [];
 
@@ -438,7 +429,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		}
 
 		_lowBatteries = batteries;
-		MasterSwitch = _modes.GetMasterSwitch();
+		HeatingIsOn = _modes.AdaptiveHeatingOn;
 	}
 
 	/// <summary>What a room's row says about low sensor batteries, or <c>null</c> while none is low.</summary>
@@ -450,8 +441,8 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		area.AreaId is { Length: > 0 } areaId
 		&& _rooms.Read().SetByHand.Any(room => string.Equals(room.AreaId, areaId, StringComparison.Ordinal));
 
-	/// <summary>Whether a room's heaters are managed, the house's answer standing in where the room has none.</summary>
-	public bool IsEnabled(AreaConfig area) => AreaView.IsEnabled(area, _config.Defaults);
+	/// <summary>Whether a room's heaters are managed.</summary>
+	public bool IsEnabled(AreaConfig area) => area.IsEnabled;
 
 	/// <summary>A room's own page, or <c>null</c> when there is nothing to open yet.</summary>
 	/// <remarks>A room with no area has no route, and one added since the last save has none yet: the room page
@@ -477,7 +468,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	public string ToggleLabel(AreaConfig area) => $"Adaptive Heating in {RoomName(area)}";
 
 	/// <summary>The line naming how many rooms are switched off, or <c>null</c> when none are.</summary>
-	public string? SwitchedOffLine => HouseView.SwitchedOffLine(_config.Areas, _config.Defaults) is { Length: > 0 } line
+	public string? SwitchedOffLine => HouseView.SwitchedOffLine(_config.Areas) is { Length: > 0 } line
 		? line
 		: null;
 
@@ -503,7 +494,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	{
 		ArgumentNullException.ThrowIfNull(floor);
 
-		return AreaView.AllEnabled(floor.Items, _config.Defaults) ? "Switch off this floor" : "Switch on this floor";
+		return AreaView.AllEnabled(floor.Items) ? "Switch off this floor" : "Switch on this floor";
 	}
 
 	/// <summary>Switches every room on a floor, as an edit: the save bar arms, nothing reaches disk.</summary>
@@ -511,7 +502,7 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	{
 		ArgumentNullException.ThrowIfNull(floor);
 
-		AreaView.SwitchAll(floor.Items, !AreaView.AllEnabled(floor.Items, _config.Defaults));
+		AreaView.SwitchAll(floor.Items, !AreaView.AllEnabled(floor.Items));
 		Revalidate();
 	}
 
@@ -1054,26 +1045,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		Revalidate();
 	}
 
-	/// <summary>Applies an edit from a house-wide sentence: the away debounce.</summary>
-	public void OnGlobalEdited(SentenceEdit edit)
-	{
-		ArgumentNullException.ThrowIfNull(edit);
-
-		switch (edit.Key)
-		{
-			case nameof(GlobalConfig.AwayDebounceMinutes):
-				_config.Global.AwayDebounceMinutes = edit.Minutes;
-				break;
-
-			default:
-				_logger.LogWarning("A house sentence offered an edit to {Key}, which the House tab does not know how to apply.", edit.Key);
-
-				return;
-		}
-
-		Revalidate();
-	}
-
 	// ---- the House tab: labels, outdoor and sun ----
 
 	/// <summary>Heaters more than one room commands, found as the rooms are resolved.</summary>
@@ -1130,41 +1101,17 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		Revalidate();
 	}
 
-	/// <summary>Which reading a warm-up is planned against, as the value its dropdown stands on.</summary>
-	public string WarmUpSourceValue => _config.Global.WarmUpSource.ToString();
-
-	public void SetWarmUpSource(string? value)
+	public int SensorStaleAfterMinutes
 	{
-		if (Enum.TryParse(value, ignoreCase: false, out WarmUpSource source) && Enum.IsDefined(source))
-			_config.Global.WarmUpSource = source;
-
-		Revalidate();
-	}
-
-	public int OutdoorSensorStaleAfterMinutes
-	{
-		get => _config.Global.OutdoorSensorStaleAfterMinutes;
+		get => _config.Global.SensorStaleAfterMinutes;
 		set
 		{
-			_config.Global.OutdoorSensorStaleAfterMinutes = value;
+			_config.Global.SensorStaleAfterMinutes = value;
 			Revalidate();
 		}
 	}
 
-	// ---- the house: people, the master switch, the name and the fine tuning ----
-
-	public IReadOnlyList<Sentence> AwaySentence { get; private set; } = [];
-
-	/// <summary>The people the add-on watches, as the house card shows who is home.</summary>
-	public IReadOnlyList<PersonView> People { get; private set; } = [];
-
-	public IReadOnlyList<string> Persons => _config.Global.Persons;
-
-	public void SetPersons(IReadOnlyList<string> persons)
-	{
-		_config.Global.Persons = [.. persons];
-		Revalidate();
-	}
+	// ---- the house: the master switch and the fine tuning ----
 
 	/// <summary>Addresses allowed to show these pages inside a frame.</summary>
 	public IReadOnlyList<string> EmbedFrom => _config.Global.EmbedFrom;
@@ -1183,122 +1130,68 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		_ => $"{EmbedFrom.Count} addresses"
 	};
 
-	public string? KillSwitchEntity => _config.Global.GateEntity;
+	/// <summary>The master switch as the file holds it, whatever is unsaved on this page.</summary>
+	public bool HeatingIsOn { get; private set; } = true;
 
-	/// <summary>Whether the add-on's own switch is in use, which is what hides the polarity dropdown.</summary>
-	public bool UsesBuiltInKillSwitch => string.IsNullOrWhiteSpace(_config.Global.GateEntity);
-
-	public string? EffectiveKillSwitchEntity => _config.Global.EffectiveGateEntity(_engine.DefaultGateEntity);
-
-	/// <summary>Which way round the master switch reads, as the segment the select stands on.</summary>
-	public string KillSwitchPolarityValue => _config.Global.GateActiveWhenOff ? "true" : "false";
-
-	public void SetKillSwitchEntity(string? value)
-	{
-		_config.Global.GateEntity = value;
-		Revalidate();
-	}
-
-	public void SetKillSwitchPolarity(string? value)
-	{
-		_config.Global.GateActiveWhenOff = string.Equals(value, "true", StringComparison.Ordinal);
-		Revalidate();
-	}
-
-	/// <summary>The master switch as this page reads it live, or <c>null</c> before the built-in default resolves.</summary>
-	public MasterSwitchView? MasterSwitch { get; private set; }
-
-	/// <summary>What the master switch says on hover, matching the dashboard's own control.</summary>
-	public string MasterTitle
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return string.Empty;
-
-			if (!master.IsAvailable)
-			{
-				return master.IsReady
-					? "Home Assistant doesn't know this switch."
-					: "Waiting for Home Assistant.";
-			}
-
-			return master.Toggle.CanToggle
-				? $"Turn Adaptive Heating {(master.AdaptiveLightingOn ? "off" : "on")}"
-				: "This entity can't be switched on or off.";
-		}
-	}
+	/// <summary>What the master switch says on hover.</summary>
+	public string MasterTitle => $"Turn Adaptive Heating {(HeatingIsOn ? "off" : "on")}";
 
 	/// <summary>The line under the master switch, or <c>null</c> when the switch is simply on.</summary>
-	public string? MasterNote
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return null;
+	public string? MasterNote =>
+		MasterNoteMore is not null ? "Not saved"
+		: HeatingIsOn ? null
+		: "Paused";
 
-			if (!master.IsAvailable)
-				return master.IsReady ? "Switch not found" : "Waiting for Home Assistant";
+	/// <summary>Why the last press of the master switch was not saved, which stands until the next press.</summary>
+	public string? MasterNoteMore { get; private set; }
 
-			return master.AdaptiveLightingOn ? null : "Paused";
-		}
-	}
-
-	/// <summary>What the (i) beside <see cref="MasterNote"/> explains.</summary>
-	public string? MasterNoteMore
-	{
-		get
-		{
-			if (MasterSwitch is not { } master)
-				return null;
-
-			if (!master.IsAvailable)
-			{
-				return master.IsReady
-					? "Home Assistant doesn't know the master switch, so its state can't be shown."
-					: "Home Assistant hasn't answered yet, so the switch's state is unknown.";
-			}
-
-			return master.AdaptiveLightingOn
-				? null
-				: "Nothing was turned off, but no thermostat will change until it is turned back on.";
-		}
-	}
-
-	/// <summary>How much <see cref="MasterNote"/> matters: a paused house needs attention.</summary>
-	public InfoSeverity MasterNoteSeverity =>
-		MasterSwitch is { IsAvailable: true, AdaptiveLightingOn: false } ? InfoSeverity.Bad : InfoSeverity.Neutral;
-
-	/// <summary>Flips the master switch through the config-resolved toggle, then re-reads it.</summary>
-	/// <remarks>A live Home Assistant call, not a document edit: it never arms the save bar.</remarks>
+	/// <summary>Writes the master switch at once, on its own, leaving every unsaved edit on the page unsaved.</summary>
 	public void ToggleMaster()
 	{
-		if (MasterSwitch is { IsAvailable: true, Toggle.CanToggle: true } master)
-			_modes.Toggle(master.Toggle);
+		bool on = !HeatingIsOn;
 
-		MasterSwitch = _modes.GetMasterSwitch();
+		try
+		{
+			// Asked before the write, which moves the file on.
+			bool draftIsCurrent = string.Equals(ConfigStamp.OfDocument(_engine.Store.Load()), _documentStamp, StringComparison.Ordinal);
+			SaveResult result = DocumentWrite.SetHeatingOn(_engine, on);
+
+			MasterNoteMore = result.Written ? null : result.Message;
+
+			if (result.Written)
+				TakeOver(on, draftIsCurrent);
+		}
+		catch (HeatingConfigException exception)
+		{
+			MasterNoteMore = exception.Message;
+		}
+
+		HeatingIsOn = _modes.AdaptiveHeatingOn;
 		Notify();
 	}
 
-	/// <summary>A label for logs and notifications, so two houses can be told apart.</summary>
-	public string? HouseName
+	/// <summary>Brings the draft level with the file the master switch has just written.</summary>
+	/// <remarks>A draft that was already behind the file keeps its old stamp, so its save is still refused.</remarks>
+	private void TakeOver(bool on, bool draftIsCurrent)
 	{
-		get => _config.ConfigName;
-		set
+		if (!_dirty)
 		{
-			_config.ConfigName = value;
-			Revalidate();
-		}
-	}
+			Reload();
 
-	public int PassCadenceSeconds
-	{
-		get => _config.Global.PassCadenceSeconds;
-		set
-		{
-			_config.Global.PassCadenceSeconds = value;
-			Revalidate();
+			return;
 		}
+
+		_config.Global.Enabled = on;
+
+		if (draftIsCurrent)
+		{
+			HeatingConfig saved = _engine.Store.Load();
+			_documentStamp = ConfigStamp.OfDocument(saved);
+			AnchorRoomStamps(saved);
+			_cleanDocument = HeatingConfigDocument.Serialize(saved);
+		}
+
+		Revalidate();
 	}
 
 	public int CycleMinutes
@@ -1307,16 +1200,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		set
 		{
 			_config.Global.CycleMinutes = value;
-			Revalidate();
-		}
-	}
-
-	public int SelfEchoWindowSeconds
-	{
-		get => _config.Global.SelfEchoWindowSeconds;
-		set
-		{
-			_config.Global.SelfEchoWindowSeconds = value;
 			Revalidate();
 		}
 	}
@@ -1343,16 +1226,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		}
 	}
 
-	public bool DefaultEnabled
-	{
-		get => _config.Defaults.Enabled;
-		set
-		{
-			_config.Defaults.Enabled = value;
-			Revalidate();
-		}
-	}
-
 	public double DefaultLowestNightTemperature
 	{
 		get => _config.Defaults.LowestNightTemperature;
@@ -1363,33 +1236,12 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		}
 	}
 
-	public double DefaultFrostTemperature
-	{
-		get => _config.Defaults.FrostTemperature;
-		set
-		{
-			_config.Defaults.FrostTemperature = value;
-			Revalidate();
-		}
-	}
-
-	public bool DefaultFrostProtection
-	{
-		get => _config.Defaults.FrostProtection;
-		set
-		{
-			_config.Defaults.FrostProtection = value;
-			Revalidate();
-		}
-	}
-
-	/// <summary>The house's Away as every room inheriting it runs it: never below the frost temperature.</summary>
 	public double DefaultAwayTemperature
 	{
-		get => AdaptiveHeating.Core.AwayFloor.Of(_config.Defaults.AwayTemperature, DefaultFrostProtection, DefaultFrostTemperature);
+		get => _config.Defaults.AwayTemperature;
 		set
 		{
-			_config.Defaults.AwayTemperature = AdaptiveHeating.Core.AwayFloor.Of(value, DefaultFrostProtection, DefaultFrostTemperature);
+			_config.Defaults.AwayTemperature = value;
 			Revalidate();
 		}
 	}
@@ -1415,16 +1267,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	}
 
 	// ---- logging ----
-
-	public bool CommandLog
-	{
-		get => _config.Global.CommandLog;
-		set
-		{
-			_config.Global.CommandLog = value;
-			Revalidate();
-		}
-	}
 
 	/// <summary>The accepted word the document's log level reads as, or empty for the host's own.</summary>
 	public string LogLevelValue
@@ -1466,22 +1308,10 @@ public sealed class HousePageModel : IPageClock, IDisposable
 		}
 	}
 
-	public string AreasKnownLine => $"{_areas.Count} {(_areas.Count == 1 ? "area" : "areas")} known.";
-
 	public string ConfigFilePath => _engine.Store.FilePath;
 
 	/// <summary>The standing warning about where the document lives, or <c>null</c> when there is none.</summary>
 	public string? LocationWarning => _location?.Warning is { Length: > 0 } warning ? warning : null;
-
-	/// <summary>What keeping the document where it is costs or buys; <c>null</c> where the host resolves no location.</summary>
-	// An update, where lighting says a deploy: the add-on's image is what an update replaces.
-	public string? LocationDescription => _location?.Source switch
-	{
-		null => null,
-		ConfigLocationSource.External => "survives an update",
-		ConfigLocationSource.SeededFromTree => "started fresh — survives an update",
-		_ => "an update overwrites it"
-	};
 
 	public string BackupPath => _engine.Store.BackupPath;
 }

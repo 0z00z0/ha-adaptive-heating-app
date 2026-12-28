@@ -7,7 +7,7 @@ namespace Adaptive.Settings;
 /// </remarks>
 public sealed record ValidationContext
 {
-	/// <summary>Nothing known: every referential check is skipped, and no default switch applies.</summary>
+	/// <summary>Nothing known: every referential check is skipped.</summary>
 	public static ValidationContext None { get; } = new();
 
 	public IReadOnlyCollection<string>? KnownEntityIds { get; init; }
@@ -18,16 +18,13 @@ public sealed record ValidationContext
 	// Kept apart from LivePeriodSelectOptions: crossing two different helpers would report renames that never happened.
 	public IReadOnlyCollection<string>? LiveSelectOptions { get; init; }
 
-	/// <summary>Labels at least one entity carries, by id and by name, matching either way as the resolver does.</summary>
+	/// <summary>The ids of labels at least one entity carries.</summary>
 	public IReadOnlyCollection<string>? LabelsInUse { get; init; }
 
 	public IReadOnlyCollection<string>? LivePeriodSelectOptions { get; init; }
 
-	/// <summary>Every label id the house has, carried or not. Only an id set can tell a stored id from a stored name.</summary>
+	/// <summary>Every label id the house has, carried or not.</summary>
 	public IReadOnlyCollection<string>? KnownLabelIds { get; init; }
-
-	/// <summary>The add-on's built-in enable switch, the gate when the document names none.</summary>
-	public string? DefaultGateEntity { get; init; }
 
 	/// <summary>The entities this integration published, which are rooms and never a room's heaters.</summary>
 	public IReadOnlyCollection<string>? OurOwnEntityIds { get; init; }

@@ -100,10 +100,6 @@ internal sealed class DurableSettingsStore : ISettingsStore
 		Written(_held.SaveModeStamps(roomId, modes, stamp));
 
 	/// <inheritdoc/>
-	public SaveOutcome SaveSensorSettings(string roomId, RoomSensorSettings settings) =>
-		Written(_held.SaveSensorSettings(roomId, settings));
-
-	/// <inheritdoc/>
 	public SaveOutcome SaveModeSwitch(string roomId, HeatingMode mode, bool on, Stamp stamp) =>
 		Written(_held.SaveModeSwitch(roomId, mode, on, stamp));
 

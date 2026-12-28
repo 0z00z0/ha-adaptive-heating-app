@@ -24,6 +24,10 @@ internal sealed record RecordedEntity(
 	[JsonPropertyName("available")]
 	public bool Available { get; init; } = true;
 
+	/// <summary>Disabled in Home Assistant, which keeps the registry row and gives it no state.</summary>
+	[JsonPropertyName("disabled")]
+	public bool Disabled { get; init; }
+
 	[JsonPropertyName("device_id")]
 	public string? DeviceId { get; init; }
 
@@ -68,7 +72,7 @@ internal sealed class ARecordedHouse : IAreaRegistry, IEntityFacts
 	{
 		_areas = [.. areas];
 		_entities = [.. entities];
-		_states = new AHouseUnderTest([.. _entities.Select(StateOf)]);
+		_states = new AHouseUnderTest([.. _entities.Where(entity => !entity.Disabled).Select(StateOf)]);
 	}
 
 	/// <summary>The house as the entity model holds it, which is what the resolver reads a state through.</summary>

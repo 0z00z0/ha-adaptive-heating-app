@@ -17,11 +17,15 @@
 <h1 class="sr-only">Dashboard</h1>
 
 <DashboardNotices Model="_model" />
+<TickRegion Clock="@_model">
+	<ForeignChangeNotice Dropdown="WatchedDropdown.Period" Now="@_model.Now" />
+	<ForeignChangeNotice Dropdown="WatchedDropdown.HouseMode" Now="@_model.Now" />
+</TickRegion>
 
 @if (_model.AwaitingRoomChoice)
 {
 	@* Heating's first-run board, where lighting's dashboard says rooms are chosen. *@
-	<AdminOnly><ChildContent><CommissioningBoard People="@_model.People" Committed="@_model.OnCommissioned" /></ChildContent><Otherwise><p class="lede">No rooms yet</p></Otherwise></AdminOnly>
+	<AdminOnly><ChildContent><CommissioningBoard Committed="@_model.OnCommissioned" /></ChildContent><Otherwise><p class="lede">No rooms yet</p></Otherwise></AdminOnly>
 }
 else
 {

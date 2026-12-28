@@ -72,7 +72,6 @@ public sealed class ARoomPageSaveTests
 		using ARoomPage page = ARoomPage.Open(administrator: false);
 
 		await page.Model.ToggleEnabled();
-		await page.Model.SetOwnName("Spisestue");
 		RoomLevels.SetTemperature(page.Model.Area!, Evening, 22.5);
 		await page.Model.SetHoldMinutes(90);
 		page.Model.Commit();
@@ -82,7 +81,6 @@ public sealed class ARoomPageSaveTests
 			area => area.AreaId == ACabin.RoomId);
 
 		Assert.Equal(90, kitchen.OverrideDurationMinutes);
-		Assert.Equal("Kitchen", kitchen.Name);
 		Assert.NotEqual(false, kitchen.Enabled);
 		Assert.Empty(kitchen.PeriodTemperatures);
 	}
@@ -111,7 +109,7 @@ public sealed class ARoomPageSaveTests
 
 			HeatingConfig document = ARecordedHouse.Document();
 			document.Periods = [new TimePeriodConfig { Id = Evening, Name = "Evening", Start = "00:00", Temperature = 20 }];
-			document.Areas = [new AreaConfig { AreaId = ACabin.RoomId, Name = "Kitchen", AwayTemperature = 8 }];
+			document.Areas = [new AreaConfig { AreaId = ACabin.RoomId, AwayTemperature = 8 }];
 			File.WriteAllText(path, HeatingConfigDocument.Serialize(document));
 
 			HeatingDocumentHost host = new(

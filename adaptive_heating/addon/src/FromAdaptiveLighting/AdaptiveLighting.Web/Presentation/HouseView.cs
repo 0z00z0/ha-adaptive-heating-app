@@ -55,12 +55,11 @@ public static class HouseView
 		return string.Join(", ", parts);
 	}
 
-	public static string? SwitchedOffLine(IEnumerable<AreaConfig> areas, AreaSettings defaults)
+	public static string? SwitchedOffLine(IEnumerable<AreaConfig> areas)
 	{
 		ArgumentNullException.ThrowIfNull(areas);
-		ArgumentNullException.ThrowIfNull(defaults);
 
-		int off = areas.Count(area => !AreaView.IsEnabled(area, defaults));
+		int off = areas.Count(area => !area.IsEnabled);
 
 		return off switch
 		{

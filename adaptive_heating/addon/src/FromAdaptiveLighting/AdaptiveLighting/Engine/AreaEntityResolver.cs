@@ -158,10 +158,10 @@ public sealed class AreaEntityResolver
 
 		notExcluded = included;
 
-		if (notExcluded.Where(IsLive).ToList() is { Count: 0 })
+		if (notExcluded.Where(HasAState).ToList() is { Count: 0 })
 			return notExcluded.Count == 1
-				? "has one heater here, but it is unavailable in Home Assistant right now."
-				: $"has {notExcluded.Count} heaters here, but they are all unavailable in Home Assistant right now.";
+				? "has one heater here, but Home Assistant has it disabled or not loaded."
+				: $"has {notExcluded.Count} heaters here, but Home Assistant has them all disabled or not loaded.";
 
 		// The per-device pass only ever narrows a non-empty candidate list, never empties it, so this is unreached
 		// in practice. Kept as the honest answer if that ever stops holding.
@@ -315,11 +315,19 @@ public sealed class AreaEntityResolver
 	private List<string> DiscoverHeaters(string? areaId) => DiscoverHeaters(areaId, respectIncludeLabel: true);
 
 	// respectIncludeLabel is false only on the failure path, to tell "no heaters" from "all filtered out".
+	// Heaters that answer come first; a room where none does keeps them all, so it stands and says so.
 	private List<string> DiscoverHeaters(string? areaId, bool respectIncludeLabel)
 	{
 		if (areaId is null)
 			return [];
 
+		return DiscoverHeaters(areaId, respectIncludeLabel, IsLive) is { Count: > 0 } answering
+			? answering
+			: DiscoverHeaters(areaId, respectIncludeLabel, HasAState);
+	}
+
+	private List<string> DiscoverHeaters(string areaId, bool respectIncludeLabel, Func<string, bool> counts)
+	{
 		List<string> candidates =
 		[
 			.. _registry.EntitiesInArea(areaId)
@@ -328,11 +336,11 @@ public sealed class AreaEntityResolver
 				.Where(id => !_facts.IsHidden(id))
 				.Where(id => !IsExcluded(id))
 				.Where(id => !respectIncludeLabel || IsIncluded(id))
-				.Where(IsLive)
+				.Where(counts)
 				.Distinct(StringComparer.Ordinal)
 		];
 
-		return OneEntityPerDevice(areaId, OpenGroups(areaId, candidates), "heater");
+		return OneEntityPerDevice(areaId, OpenGroups(areaId, candidates, counts), "heater");
 	}
 
 	// Counts leaves, never direct members, so a group of groups reports the entities it actually holds.
@@ -362,7 +370,7 @@ public sealed class AreaEntityResolver
 
 	/// <summary>A group of heaters stands for its members, each driven as a relay of its own.</summary>
 	// The relay guard and power check work per relay. Members skip the include label; same rule as core/rooms.py.
-	private List<string> OpenGroups(string areaId, List<string> candidates)
+	private List<string> OpenGroups(string areaId, List<string> candidates, Func<string, bool> counts)
 	{
 		List<string> taken = [];
 		HashSet<string> seen = new(StringComparer.Ordinal);
@@ -387,7 +395,7 @@ public sealed class AreaEntityResolver
 
 			foreach (string member in members)
 			{
-				if (IsHeaterDomain(member) && IsLive(member) && !IsOurs(member) && !IsExcluded(member)
+				if (IsHeaterDomain(member) && counts(member) && !IsOurs(member) && !IsExcluded(member)
 					&& !InAnotherArea(member, areaId))
 					Open(member);
 			}
@@ -551,6 +559,9 @@ public sealed class AreaEntityResolver
 	private bool IsOurs(string entityId) =>
 		string.Equals(_facts.PlatformOf(entityId), _ownPlatform, StringComparison.OrdinalIgnoreCase);
 
+	// Home Assistant gives every enabled registry row a state, so none means a disabled one.
+	private bool HasAState(string entityId) => _ha.GetState(entityId) is not null;
+
 	/// <summary>Whether the entity is something Home Assistant can actually act on right now.</summary>
 	// The registry lists rows: a disabled or never-loaded entity still comes back from EntitiesInArea with no
 	// state at all, and unavailable and unknown go too.
@@ -610,6 +621,6 @@ public sealed class AreaEntityResolver
 		&& labelId is { Length: > 0 }
 		&& carried.Any(label => string.Equals(label.Id, labelId, StringComparison.Ordinal));
 
-	// The document stores an id once it has been translated, and an id is not what the house sees in HA.
+	/// <summary>What to call <paramref name="label"/> in a sentence a person reads: its name, not its id.</summary>
 	private string LabelText(string label) => LabelMatch.DisplayName(_registry.KnownLabels, label);
 }

@@ -39,7 +39,7 @@ public sealed class WhatSettingUpAgainResetsTests
 			property.SetValue(before, Filled(property.PropertyType));
 
 		HeatingConfig config = new() { Areas = [before] };
-		AreaSetupService.Apply(config, new SetupPlan([], [new AreaRebuildPlan("stue", 0, 0, false)], []));
+		AreaSetupService.Apply(config, new SetupPlan([], [new AreaRebuildPlan("stue", 0, 0)], []));
 		AreaConfig after = Assert.Single(config.Areas);
 
 		HashSet<string> kept = new(SetupAgainEffects.Unchanged.SelectMany(effect => effect.RoomFields), StringComparer.Ordinal);

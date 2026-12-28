@@ -2,8 +2,7 @@
 @using AdaptiveLighting.Web.Components
 @using AdaptiveLighting.Configuration
 
-@* The room's own settings: the one house default a room overrides, then what its sensors are held to. Only one
-   row opens at a time, tracked here and nowhere the model needs to know about. *@
+@* The room's own settings: the house defaults a room overrides, its night and its type. Only one row opens at a time, tracked here and nowhere the model needs to know about. *@
 
 <Fold Id="@Id"
 	  Title="This room's settings"
@@ -66,7 +65,7 @@
 				 IsEditing="@(_editingKey == "lowest-night")"
 				 OnToggleEdit="@(() => ToggleEdit("lowest-night"))"
 				 OnRevert="@(() => Model.SetLowestNightTemperature(null))">
-				<Help>A night setback never lowers the room below this, nor below its frost temperature.</Help>
+				<Help>A night setback never lowers the room below this, nor below its Away temperature.</Help>
 				<ChildContent>
 					<Stepper Value="@Model.LowestNightTemperature"
 							 Text="@Degrees(Model.LowestNightTemperature)"
@@ -78,77 +77,10 @@
 							 ValueChanged="@(value => Model.SetLowestNightTemperature(value))" />
 				</ChildContent>
 			</Row>
-
-			<Row Label="Frost temperature"
-				 Value="@Model.FrostText"
-				 IsOwn="@Model.FrostIsOwn"
-				 HouseText="@Model.FrostHouseText"
-				 IsEditing="@(_editingKey == "frost")"
-				 OnToggleEdit="@(() => ToggleEdit("frost"))"
-				 OnRevert="@Model.RevertFrost">
-				<Help>A night setback never lowers the room below this. With no limit, only the lowest night temperature holds it.</Help>
-				<ChildContent>
-					@if (Model.FrostProtection)
-					{
-						<Stepper Value="@Model.FrostTemperature"
-								 Text="@Degrees(Model.FrostTemperature)"
-								 Label="Frost temperature"
-								 Step="0.5"
-								 Min="-20"
-								 Max="30"
-								 IsOwn="@Model.FrostIsOwn"
-								 ValueChanged="@(value => Model.SetFrostTemperature(value))" />
-					}
-					<label class="checks">
-						<input type="checkbox" checked="@(!Model.FrostProtection)" @onchange="@(args => Model.SetFrostProtection(args.Value is not true))" />
-						No limit
-					</label>
-				</ChildContent>
-			</Row>
 		}
 
 		<RoomTypeRows Model="@Model" />
-
-		@if (Model.SensorSettings is { } sensors)
-		{
-			<Row Label="Sensor counts for" Value="@Hours(sensors.FreshWindow)" IsEditing="@(_editingKey == "fresh")" OnToggleEdit="@(() => ToggleEdit("fresh"))">
-				<Help>How recently a sensor must have reported to count.</Help>
-				<ChildContent>
-					<Stepper Value="@sensors.FreshWindow.TotalHours" Text="@Hours(sensors.FreshWindow)" Label="Sensor counts for" Step="0.25" Min="0.25" Max="24"
-							 ValueChanged="@(value => Model.SetSensorSettings(held => held with { FreshWindow = TimeSpan.FromHours(value) }))" />
-				</ChildContent>
-			</Row>
-
-			<Row Label="Stuck after" Value="@Hours(sensors.StuckWindow)" IsEditing="@(_editingKey == "stuck")" OnToggleEdit="@(() => ToggleEdit("stuck"))">
-				<Help>How long a reading may sit at one value before it reads as stuck.</Help>
-				<ChildContent>
-					<Stepper Value="@sensors.StuckWindow.TotalHours" Text="@Hours(sensors.StuckWindow)" Label="Stuck after" Step="1" Min="1" Max="48"
-							 ValueChanged="@(value => Model.SetSensorSettings(held => held with { StuckWindow = TimeSpan.FromHours(value) }))" />
-				</ChildContent>
-			</Row>
-
-			<Row Label="Sensors may differ by" Value="@Degrees(sensors.Spread)" IsEditing="@(_editingKey == "spread")" OnToggleEdit="@(() => ToggleEdit("spread"))">
-				<Help>How far a fresh reading may sit from the others in the same room.</Help>
-				<ChildContent>
-					<Stepper Value="@sensors.Spread" Text="@Degrees(sensors.Spread)" Label="Sensors may differ by" Step="0.5" Min="0.5" Max="10"
-							 ValueChanged="@(value => Model.SetSensorSettings(held => held with { Spread = value }))" />
-				</ChildContent>
-			</Row>
-
-			<Row Label="Window waits" Value="@Minutes(sensors.WindowDelay)" IsEditing="@(_editingKey == "window")" OnToggleEdit="@(() => ToggleEdit("window"))">
-				<Help>The delay each way before an open window stops the room and a closed one resumes it.</Help>
-				<ChildContent>
-					<Stepper Value="@sensors.WindowDelay.TotalMinutes" Text="@Minutes(sensors.WindowDelay)" Label="Window waits" Step="1" Min="0" Max="60"
-							 ValueChanged="@(value => Model.SetSensorSettings(held => held with { WindowDelay = TimeSpan.FromMinutes(value) }))" />
-				</ChildContent>
-			</Row>
-		}
 	</div>
-
-	@if (Model.SensorRefused is { Length: > 0 } refused)
-	{
-		<div class="notice bad">@refused</div>
-	}
 
 	@ChildContent
 </Fold>
@@ -166,7 +98,7 @@
 	[Parameter]
 	public EventCallback<bool> OpenChanged { get; set; }
 
-	/// <summary>Drawn at the foot of the fold's rows: pause, hold and who counts as a hand.</summary>
+	/// <summary>Drawn at the foot of the fold's rows: pause and hold.</summary>
 	[Parameter]
 	public RenderFragment? ChildContent { get; set; }
 
@@ -174,10 +106,8 @@
 
 	private int OwnCount =>
 		(Model.HoldIsOwn ? 1 : 0)
-		+ (Model.AutomationsAreOwn ? 1 : 0)
 		+ (Model.NightSetbackOn ? 1 : 0)
 		+ (Model.LowestNightIsOwn ? 1 : 0)
-		+ (Model.FrostIsOwn ? 1 : 0)
 		+ (Model.PauseWhenOn.Count > 0 ? 1 : 0)
 		+ (Model.HoldWhenOn.Count > 0 ? 1 : 0);
 
@@ -185,10 +115,6 @@
 
 	private void ToggleEdit(string key) =>
 		_editingKey = string.Equals(_editingKey, key, StringComparison.Ordinal) ? null : key;
-
-	private static string Hours(TimeSpan span) => $"{span.TotalHours.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture)} h";
-
-	private static string Minutes(TimeSpan span) => $"{span.TotalMinutes.ToString("0", System.Globalization.CultureInfo.CurrentCulture)} min";
 
 	private static string Degrees(double value) => $"{value.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)} °C";
 }

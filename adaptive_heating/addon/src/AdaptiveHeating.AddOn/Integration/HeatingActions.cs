@@ -70,10 +70,8 @@ internal static class HeatingActions
 	/// <summary>What a single-entity slot is sent to clear it. A field left out keeps what the room holds.</summary>
 	public const string NoEntity = "";
 
-	/// <summary>What a blind thermostat room's off-phase writes, and whether that limit holds at all.</summary>
-	public const string FrostTemperature = "frost_temperature";
-
-	public const string FrostLimit = "frost_limit";
+	/// <summary>What a blind thermostat room's off phase writes.</summary>
+	public const string AwayTemperature = "away_temperature";
 
 	/// <summary>A Slow room's type, its model and its floor, on the same action.</summary>
 	public const string RoomType = "room_type";
@@ -126,6 +124,7 @@ internal static class HeatingActions
 	public const string HeatersNotRespondingAttribute = "heaters_not_responding";
 	public const string HasAPowerMeterAttribute = "has_a_power_meter";
 	public const string FaultAttribute = "fault";
+	public const string NotEvaluatedSinceAttribute = "not_evaluated_since";
 	public const string ReportsAProblemAttribute = "reports_a_problem";
 
 	/// <summary>The lowest a thermostat underneath the room accepts; absent where the room heats through a switch.</summary>

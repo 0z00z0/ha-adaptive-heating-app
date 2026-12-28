@@ -16,6 +16,7 @@
 			   Global="@Model.Global" />
 
 <Fold Id="periodselect" Title="Dropdown helper" Summary="@Model.PeriodSelectSummary" Open="@_periodSelectOpen" OpenChanged="@(open => _periodSelectOpen = open)">
+	<ForeignChangeNotice Dropdown="WatchedDropdown.Period" Now="@Model.Now" />
 	<PeriodSelectPanel Global="@Model.Global"
 						Periods="@Model.Periods"
 						InputSelects="@Model.InputSelects"

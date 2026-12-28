@@ -25,34 +25,73 @@ public sealed class TheHouseTabReachesTheHouseTests
 	// After the room's mode temperatures were typed, so a hand change made now is the newer of the two.
 	private static readonly DateTimeOffset Morning = ACabin.Typed.AddHours(1);
 
-	private const string Gate = "input_boolean.heating_on";
-
 	[Fact]
 	public async Task The_master_switch_pauses_every_command()
 	{
 		await using AnOpenConnection paused = await AnOpenConnection.StartAsync(
-			house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Borte", Morning), CoreUnderTest.State(Gate, "off", "{}")]);
+			house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Borte", Morning)]);
 
-		await Driver(paused, global => global.GateEntity = Gate).RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
+		await Driver(paused, global => global.Enabled = false).RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
 
 		Assert.Empty(paused.Core.Calls);
 
 		// The control: the same house with the switch on is commanded.
 		await using AnOpenConnection running = await AnOpenConnection.StartAsync(
-			house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Borte", Morning), CoreUnderTest.State(Gate, "on", "{}")]);
+			house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Borte", Morning)]);
 
-		await Driver(running, global => global.GateEntity = Gate).RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
+		await Driver(running, global => global.Enabled = true).RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
 
 		Assert.Single(running.Core.Calls);
 	}
 
 	[Fact]
+	public void The_master_switch_is_saved_at_once_and_leaves_unsaved_edits_unsaved()
+	{
+		HeatingConfig config = ARecordedHouse.Document();
+		config.Global.ForecastEntity = AHostedDocument.Forecast;
+		config.Areas.Add(new AreaConfig { AreaId = "stue", Enabled = true });
+		config.Areas.Add(new AreaConfig { AreaId = "bad", Enabled = false });
+
+		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(config));
+		document.Host.Reload();
+
+		AHouseUnderTest house = new();
+		HaCatalog catalog = new(() => house, () => house, NullLoggerFactory.Instance);
+		using HousePageModel tab = new(
+			document.Host,
+			catalog,
+			new ModeService(() => house, catalog, document.Host, NullLogger<ModeService>.Instance),
+			NullLogger<HousePageModel>.Instance,
+			new InMemorySettingsStore(ACabin.WithOneRoom()));
+
+		tab.Start();
+		tab.CycleMinutes = 45;
+		tab.ToggleMaster();
+
+		HeatingConfig written = document.Host.Store.Load();
+		Assert.False(written.Global.Enabled);
+		Assert.NotEqual(45, written.Global.CycleMinutes);
+		Assert.Equal([true, false], written.Areas.Select(area => area.IsEnabled));
+		Assert.Equal((false, 45), (tab.HeatingIsOn, tab.CycleMinutes));
+
+		// The edit left on the page still saves, over the file the switch has just written.
+		tab.Save();
+
+		written = document.Host.Store.Load();
+		Assert.Equal((false, 45), (written.Global.Enabled, written.Global.CycleMinutes));
+
+		tab.ToggleMaster();
+
+		Assert.True(document.Host.Store.Load().Global.Enabled);
+	}
+
+	[Fact]
 	public async Task A_target_landing_inside_the_echo_window_is_the_commands_own()
 	{
-		Assert.Equal(4.0, await HeldAfterAClampedEcho(echoWindowSeconds: 8));
+		Assert.Equal(4.0, await HeldAfterAClampedEcho(landsAfterSeconds: 3));
 
-		// The control: with no window the clamped value reads as somebody at the thermostat.
-		Assert.Equal(5.0, await HeldAfterAClampedEcho(echoWindowSeconds: 0));
+		// The control: after the window the clamped value reads as somebody at the thermostat.
+		Assert.Equal(5.0, await HeldAfterAClampedEcho(landsAfterSeconds: 20));
 	}
 
 	[Fact]
@@ -132,17 +171,17 @@ public sealed class TheHouseTabReachesTheHouseTests
 			tab.PresenceEntities.Select(option => option.EntityId).Order(StringComparer.Ordinal));
 	}
 
-	private static async Task<double> HeldAfterAClampedEcho(int echoWindowSeconds)
+	private static async Task<double> HeldAfterAClampedEcho(int landsAfterSeconds)
 	{
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync(
 			house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Borte", Morning)]);
 
-		DrivesTheRooms driver = Driver(open, global => global.SelfEchoWindowSeconds = echoWindowSeconds);
+		DrivesTheRooms driver = Driver(open, _ => { });
 
 		await driver.RunAsync(States(Thermostat(20.0)), Morning, CancellationToken.None);
 
-		// The thermostat took the 4 °C asked for as 5 °C, three seconds after it was sent.
-		await driver.RunAsync(States(Thermostat(5.0, setAt: Morning.AddSeconds(3))), Morning.AddMinutes(1), CancellationToken.None);
+		// The thermostat took the 4 °C asked for as 5 °C.
+		await driver.RunAsync(States(Thermostat(5.0, setAt: Morning.AddSeconds(landsAfterSeconds))), Morning.AddMinutes(1), CancellationToken.None);
 
 		// Never sent again either way: neither a landed echo nor a hand change is a reason to command.
 		Assert.Single(open.Core.Calls);

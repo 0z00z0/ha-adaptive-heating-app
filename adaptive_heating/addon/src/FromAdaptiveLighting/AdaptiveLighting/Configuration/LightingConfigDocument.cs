@@ -79,7 +79,13 @@ public static class HeatingConfigDocument
 
 	/// <summary>Keys this build has retired, which a save no longer carries back from the file.</summary>
 	// Matched by name alone, which holds while each name is used nowhere else in the document.
-	internal static readonly HashSet<string> Retired = new(StringComparer.Ordinal) { "SmoothTransitions", "BlendMinutes", "PresenceSelector", "SunEntity" };
+	internal static readonly HashSet<string> Retired = new(StringComparer.Ordinal)
+	{
+		"SmoothTransitions", "BlendMinutes", "PresenceSelector", "SunEntity", "ConfigName", "Persons", "AwayDebounceMinutes",
+		"GateEntity", "GateActiveWhenOff", "WarmUpSource", "PassCadenceSeconds", "SelfEchoWindowSeconds",
+		"OutdoorSensorStaleAfterMinutes", "CommandLog", "FrostTemperature", "FrostProtection", "Name",
+		"TreatAutomationsAsManual", "Enabled"
+	};
 
 	private static string Rendered(Dictionary<string, HeatingConfig> document, DefaultValuesHandling defaults) =>
 		new SerializerBuilder()
@@ -229,6 +235,8 @@ public static class HeatingConfigDocument
 
 		bool repaired = RepairStructuralNulls(config, logger);
 
+		FillInWhichRoomsRun(config, yaml);
+
 		// After the repair, so the migration walks lists it can rely on.
 		bool mintedStableKeys = StableKeyMigration.Apply(config);
 
@@ -238,6 +246,26 @@ public static class HeatingConfigDocument
 				+ "and every reference repointed at it, so renaming one no longer breaks what pointed at it.");
 
 		return new DocumentReadResult(config, repaired, mintedStableKeys);
+	}
+
+	/// <summary>Gives every room without an <c>Enabled</c> of its own the state it ran in.</summary>
+	/// <remarks>That is <c>Defaults.Enabled</c>, a key read here and never written, and on where the file has none.</remarks>
+	private static void FillInWhichRoomsRun(HeatingConfig config, string yaml)
+	{
+		if (config.Areas.TrueForAll(area => area.Enabled is not null))
+			return;
+
+		YamlStream stream = new();
+		stream.Load(new StringReader(yaml));
+
+		bool runs = SectionOf(stream) is not YamlMappingNode section
+			|| Child(section, nameof(HeatingConfig.Defaults)) is not YamlMappingNode defaults
+			|| Child(defaults, nameof(AreaConfig.Enabled)) is not YamlScalarNode { Value: { } written }
+			|| !bool.TryParse(written, out bool enabled)
+			|| enabled;
+
+		foreach (AreaConfig area in config.Areas)
+			area.Enabled ??= runs;
 	}
 
 	/// <summary>Puts back the collections and sub-objects the model says are never <c>null</c>.</summary>
@@ -260,9 +288,6 @@ public static class HeatingConfigDocument
 
 		repaired |= NullSafeList(config.Areas, out List<AreaConfig> areas);
 		config.Areas = areas;
-
-		repaired |= NullSafeList(global.Persons, out List<string> persons);
-		global.Persons = persons;
 
 		if (global.HouseMode is { } houseMode)
 		{

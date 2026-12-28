@@ -77,13 +77,13 @@ public static class LearningTest
 			: new LearningTestDecision(LearningTestStep.HoldLost, phase, TimeSpan.Zero);
 	}
 
-	/// <summary>The off half's temperature: the frost temperature, never below what the room or the hold action accepts.</summary>
-	public static double OffTemperature(double frostTemperature, double? thermostatMinimum, PlannerDefaults defaults)
+	/// <summary>The off half's temperature: the Away temperature, never below what the room or the hold action accepts.</summary>
+	public static double OffTemperature(double awayTemperature, double? thermostatMinimum, PlannerDefaults defaults)
 	{
 		ArgumentNullException.ThrowIfNull(defaults);
 
 		double lowest = Math.Max(defaults.LowestHoldTemperature, thermostatMinimum ?? defaults.LowestHoldTemperature);
 
-		return Math.Clamp(Math.Max(frostTemperature, lowest), defaults.LowestHoldTemperature, defaults.LearningTestFullTemperature);
+		return Math.Clamp(Math.Max(awayTemperature, lowest), defaults.LowestHoldTemperature, defaults.LearningTestFullTemperature);
 	}
 }

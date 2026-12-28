@@ -30,7 +30,6 @@ internal static class WhatTheDocumentNames
 				global.PeriodSelect?.EntityId,
 				global.OutdoorSensor,
 				global.ForecastEntity,
-				global.GateEntity,
 				global.ArrivalCalendar,
 				global.RecordCalendar
 			})
@@ -55,8 +54,7 @@ internal static class WhatTheDocumentNames
 			OurOwnEntityIds = house.IsUp ? OurOwn(house) : null,
 			LiveSelectOptions = ReadSelectOptions(house.Context, document.Global.HouseMode?.EntityId),
 			LivePeriodSelectOptions = ReadSelectOptions(house.Context, document.Global.PeriodSelect?.EntityId),
-			KnownLabelIds = house.Registry is { } registry ? [.. registry.KnownLabels().Select(label => label.Id)] : null,
-			DefaultGateEntity = AddOnSwitch.EntityId
+			KnownLabelIds = house.Registry is { } registry ? [.. registry.KnownLabels().Select(label => label.Id)] : null
 		};
 	}
 

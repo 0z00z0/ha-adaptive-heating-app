@@ -51,6 +51,9 @@ public sealed record RoomVerdict(bool Enabled, string? PausedBy, string? HeldBy)
 	/// <summary>The thermostat's own minimum where it is the floor tonight's setback stops at, or <c>null</c>.</summary>
 	public double? SetbackThermostatFloor { get; init; }
 
+	/// <summary>The room's last evaluation by the integration, or <c>null</c> while it still evaluates the room.</summary>
+	public DateTimeOffset? NotEvaluatedSince { get; init; }
+
 	/// <summary>When the room's Boost ends by itself, or <c>null</c> where the room is not in Boost.</summary>
 	public DateTimeOffset? BoostUntil { get; init; }
 

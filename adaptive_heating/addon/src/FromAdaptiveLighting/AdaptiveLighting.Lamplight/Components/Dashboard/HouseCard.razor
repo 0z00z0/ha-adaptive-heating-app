@@ -27,16 +27,6 @@
 	}
 
 	@* The master switch itself lives under Settings → House, not here — see the "Master switch" fold. *@
-
-	@if (Model.People.Count > 0)
-	{
-		<ul class="people" aria-label="Who is home">
-			@foreach (PersonView person in Model.People)
-			{
-				<li class="@PersonClass(person)">@person.Name</li>
-			}
-		</ul>
-	}
 </section>
 
 @code {
@@ -55,7 +45,4 @@
 
 		return -1;
 	}
-
-	private static string? PersonClass(PersonView person) =>
-		!person.IsAvailable ? "unknown" : person.IsHome ? null : "away";
 }

@@ -3,15 +3,16 @@ using AdaptiveLighting.Configuration;
 namespace AdaptiveLighting.Web.Presentation;
 
 /// <summary>One house mode as the House tab reads it: its name, its kind, and what it does as a sentence.</summary>
-public sealed record ModeLine(string Name, ModeKind Kind, IReadOnlyList<Sentence> Sentences);
+public sealed record ModeLine(string Name, ModeKind Kind, IReadOnlyList<Sentence> Sentences)
+{
+	/// <summary>What the mode does in a few words; the sentences carry the rest.</summary>
+	public string Short { get; init; } = "";
+}
 
-/// <summary>The house's own behaviour written as prose: its modes and its idea of an empty house.</summary>
+/// <summary>The house's own behaviour written as prose: its modes.</summary>
 public static class HouseSentences
 {
 	private const string ModePrefix = "mode";
-
-	public static IReadOnlyList<TokenChoice> AwayDebounceChoices { get; } =
-		TokenChoices.DurationsInMinutes(1, 5, 10, 15, 30);
 
 	public static IReadOnlyList<TokenChoice> AutoAwayChoices { get; } =
 		TokenChoices.DurationsInMinutes(60, 120, 240, 360, 720);
@@ -19,20 +20,6 @@ public static class HouseSentences
 	/// <summary>How long an arrival is ignored before it can end a mode.</summary>
 	public static IReadOnlyList<TokenChoice> GraceChoices { get; } =
 		TokenChoices.DurationsInMinutes(0, 5, 15, 30);
-
-	public static Sentence AwayDebounce(GlobalConfig global)
-	{
-		ArgumentNullException.ThrowIfNull(global);
-
-		return SentenceBuilder.Start("Show the house as empty ")
-			.Duration(
-				nameof(GlobalConfig.AwayDebounceMinutes),
-				"Show the house as empty after",
-				global.AwayDebounceMinutes * 60,
-				AwayDebounceChoices)
-			.Text(" after the last person leaves.")
-			.Build();
-	}
 
 	/// <summary>One sentence per house-mode option: what it does, what turns it on, and what ends it.</summary>
 	public static IReadOnlyList<ModeLine> Modes(HouseModeConfig? houseMode, IReadOnlyList<TimePeriodConfig> periods, int boostMinutes)
@@ -51,11 +38,21 @@ public static class HouseSentences
 		{
 			HouseModeOptionConfig option = houseMode.Options[index];
 
-			lines.Add(new ModeLine(Name(option), option.Kind, [Mode(option, index, periods, ReferenceEquals(option, houseMode.NormalOption), boostLasts)]));
+			lines.Add(new ModeLine(Name(option), option.Kind, [Mode(option, index, periods, ReferenceEquals(option, houseMode.NormalOption), boostLasts)]) { Short = InShort(option, periods) });
 		}
 
 		return lines;
 	}
+
+	private static string InShort(HouseModeOptionConfig option, IReadOnlyList<TimePeriodConfig> periods) => option.Kind switch
+	{
+		ModeKind.Normal => "Everyday heating",
+		ModeKind.Sleep => HouseModeConfig.SleepClampPeriodFor(option, periods) is { Name: { Length: > 0 } clamp } ? $"At most {clamp}" : "No upper limit",
+		ModeKind.Away or ModeKind.PlannedToArrive => "Away temperature",
+		ModeKind.Boost => "Boost temperature",
+		ModeKind.Guest => "Nothing changes",
+		_ => "Home temperature"
+	};
 
 	/// <summary>The token key one mode option's setting is carried under.</summary>
 	public static string ModeKey(int index, string property) =>

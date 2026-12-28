@@ -23,7 +23,6 @@ public sealed record AreaSnapshot(
 	AutoOnBlock? AutoOnBlockedBy = null,
 	string? AutoOnBlockingEntity = null,
 	bool? LevelsFromRoom = null,
-	bool? IsAnyoneHome = null,
 	ForcedMode? Forced = null,
 	bool? IsHeld = null,
 	string? HeldBy = null,
@@ -51,7 +50,6 @@ public sealed record AreaSnapshot(
 		Nullable.Equals(NextChangeAt, other.NextChangeAt) &&
 		Nullable.Equals(NextChangeFrom, other.NextChangeFrom) &&
 		Nullable.Equals(LevelsFromRoom, other.LevelsFromRoom) &&
-		Nullable.Equals(IsAnyoneHome, other.IsAnyoneHome) &&
 		Nullable.Equals(IsHeld, other.IsHeld) &&
 		HeatersNotResponding == other.HeatersNotResponding &&
 		HeaterCount == other.HeaterCount &&

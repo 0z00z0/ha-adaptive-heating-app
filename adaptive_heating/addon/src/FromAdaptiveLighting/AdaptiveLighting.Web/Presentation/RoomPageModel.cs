@@ -182,7 +182,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	public AreaSettings Effective => Area is { } room ? room.Effective(Defaults) : Defaults;
 
 	/// <summary>Whether the add-on commands this room at all.</summary>
-	public bool IsEnabled => Area is { } room && room.Effective(Defaults).Enabled;
+	public bool IsEnabled => Area is { IsEnabled: true };
 
 	/// <summary>What discovery resolves in this room right now.</summary>
 	public AreaPreview Preview { get; private set; } = new(null, null);
@@ -233,6 +233,9 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	public string? RoomFailure { get; private set; }
 
 	public string? NotResponding => IsEnabled && Card is { } card ? RoomFacts.NotResponding(card) : null;
+
+	/// <summary>When the room was last evaluated, or <c>null</c> while the integration still evaluates it.</summary>
+	public string? NotEvaluated => Verdict?.NotEvaluatedSince is { } since ? RoomFacts.NotEvaluated(since) : null;
 
 	public string? Fault => Card is { } card ? RoomFacts.Fault(card) : null;
 
@@ -481,17 +484,12 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>The period in force right now by id, which is what the levels table matches its rows on.</summary>
 	public string? ActivePeriodId => _activePeriod?.Key;
 
-	/// <summary>What the room runs in Away: its own value or the house's, never below its frost limit.</summary>
+	/// <summary>What the room runs in Away: its own value or the house's.</summary>
 	public double AwayTemperature => Effective.AwayTemperature;
 
 	public bool AwayIsOwn => Area?.AwayTemperature is not null;
 
-	/// <summary>The house's Away as this room would run it, held at this room's frost limit.</summary>
-	public double HouseAwayTemperature =>
-		AdaptiveHeating.Core.AwayFloor.Of(Defaults.AwayTemperature, Effective.FrostProtection, Effective.FrostTemperature);
-
-	/// <summary>The lowest Away the slider offers: the room's frost temperature while its limit is on.</summary>
-	public double? AwayFloorTemperature => Effective.FrostProtection ? Effective.FrostTemperature : null;
+	public double HouseAwayTemperature => Defaults.AwayTemperature;
 
 	public double BoostTemperature => Effective.BoostTemperature;
 
@@ -561,18 +559,6 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	public Task SetHoldWhenOnInverted(bool inverted) => SetInvert(inverted, value => Area!.HoldWhenOnInverted = value);
 
-	/// <summary>The room's own answer on automations, or the house's while it states none.</summary>
-	public bool AutomationsCountAsManual => Area?.TreatAutomationsAsManual ?? Document.Global.TreatAutomationsAsManual;
-
-	/// <summary>Whether that answer is this room's own.</summary>
-	public bool AutomationsAreOwn => Area?.TreatAutomationsAsManual is not null;
-
-	/// <summary>What the house says, for the road back.</summary>
-	public string AutomationsHouseText => Document.Global.TreatAutomationsAsManual ? "yes" : "no";
-
-	/// <summary>Sets the room's answer on automations, or clears it with <c>null</c>.</summary>
-	public Task SetAutomationsAsManual(bool? value) => Set(() => Area!.TreatAutomationsAsManual = value);
-
 	// ---- night setback ---------------------------------------------------------------------------------
 
 	/// <summary>Offered only to a Fast room with a temperature sensor and a power meter of its own.</summary>
@@ -590,30 +576,6 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	public Task SetLowestNightTemperature(double? value) => Set(() => Area!.LowestNightTemperature = value);
 
-	public double FrostTemperature => Effective.FrostTemperature;
-
-	public bool FrostProtection => Effective.FrostProtection;
-
-	public bool FrostIsOwn => Area is { FrostTemperature: not null } or { FrostProtection: not null };
-
-	public string FrostText => FrostWords(Effective);
-
-	public string FrostHouseText => FrostWords(Defaults);
-
-	public Task SetFrostTemperature(double value) => Set(() => Area!.FrostTemperature = value);
-
-	public Task SetFrostProtection(bool on) => Set(() => Area!.FrostProtection = on);
-
-	/// <summary>Back to the house's frost temperature and its limit.</summary>
-	public Task RevertFrost() => Set(() =>
-	{
-		Area!.FrostTemperature = null;
-		Area.FrostProtection = null;
-	});
-
-	private static string FrostWords(AreaSettings settings) =>
-		settings.FrostProtection ? Degrees(settings.FrostTemperature) : "No limit";
-
 	private static string Degrees(double value) => $"{value.ToString("0.#", CultureInfo.CurrentCulture)} °C";
 
 	/// <summary>Why the last pass gave this room no setback, or what it gave, in a few words.</summary>
@@ -622,43 +584,10 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>The thermostat's own minimum where tonight's setback stops at it, or <c>null</c>.</summary>
 	public double? NightSetbackThermostatFloor => NightSetbackOn ? Verdict?.SetbackThermostatFloor : null;
 
-	/// <summary>What the room's sensors are held to, from the settings store.</summary>
-	public RoomSensorSettings? SensorSettings => Slice?.Sensors;
-
-	/// <summary>Why the last sensor setting was refused, or <c>null</c>.</summary>
-	public string? SensorRefused { get; private set; }
-
-	/// <summary>Writes the room's sensor values through the settings store, which carries them to the room.</summary>
-	public void SetSensorSettings(Func<RoomSensorSettings, RoomSensorSettings> change)
-	{
-		ArgumentNullException.ThrowIfNull(change);
-
-		if (SensorSettings is not { } held)
-			return;
-
-		SaveOutcome outcome = _stamps.SaveSensorSettings(RoomId, change(held));
-		SensorRefused = outcome.Written ? null : outcome.Message;
-		Changed?.Invoke();
-	}
-
 	// ---- room identity ---------------------------------------------------------------------------------
-
-	/// <summary>The name this room states for itself, empty while it follows the area's.</summary>
-	public string? OwnName => Area?.Name;
 
 	/// <summary>The Home Assistant area this room is.</summary>
 	public string? AreaId => Area?.AreaId;
-
-	/// <summary>Renames the room, or clears the name so it follows the area's again.</summary>
-	public Task SetOwnName(string? typed)
-	{
-		if (!IsAdministrator || Area is not { } room)
-			return Task.CompletedTask;
-
-		room.Name = string.IsNullOrWhiteSpace(typed) ? null : typed.Trim();
-
-		return MarkDirty();
-	}
 
 	// ---- what is in the room ---------------------------------------------------------------------------
 

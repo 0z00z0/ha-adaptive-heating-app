@@ -6,27 +6,6 @@ using ChangeOrigin = AdaptiveHeating.Planner.ChangeOrigin;
 
 namespace AdaptiveHeating.Page.Settings;
 
-/// <summary>What a room's sensors are held to, every value settable per room.</summary>
-/// <param name="FreshWindow">How recently a sensor must have reported to count.</param>
-/// <param name="StuckWindow">How long a reading may sit at one value before it reads as stuck.</param>
-/// <param name="Spread">How far a fresh reading may sit from the others in the same room.</param>
-/// <param name="WindowDelay">The delay each way before an open window stops the room and a closed one resumes it.</param>
-/// <param name="BorrowsFrom">The area of the room this one takes its reading from, or <c>null</c> where it has sensors of its own.</param>
-public sealed record RoomSensorSettings(
-	TimeSpan FreshWindow,
-	TimeSpan StuckWindow,
-	double Spread,
-	TimeSpan WindowDelay,
-	string? BorrowsFrom)
-{
-	public static RoomSensorSettings Standard(PlannerDefaults defaults)
-	{
-		ArgumentNullException.ThrowIfNull(defaults);
-
-		return new(defaults.SensorFreshness, defaults.StuckReading, defaults.SensorSpread, TimeSpan.FromMinutes(2), null);
-	}
-}
-
 /// <summary>The three numbers the system works out for a room, each with its own reset and its own lock.</summary>
 public sealed record RoomLearntNumbers(LearntNumber WarmingRate, LearntNumber OutdoorTerm, LearntNumber Band)
 {
@@ -64,12 +43,10 @@ public readonly record struct ModeStamp(Stamp Stamp, ChangeOrigin Origin)
 /// <summary>One room, as the page edits it. Saving sends this slice and never the rest of the document.</summary>
 /// <param name="Id">The room id the integration minted, which both halves name the room by.</param>
 /// <param name="Name">What a person calls it.</param>
-/// <param name="Sensors">The per-room sensor values.</param>
 /// <param name="Learnt">The three learnt numbers.</param>
 public sealed record RoomSlice(
 	string Id,
 	string Name,
-	RoomSensorSettings Sensors,
 	RoomLearntNumbers Learnt)
 {
 	/// <summary>The area the room is in now, which joins it to its entry in the settings document.</summary>
@@ -130,6 +107,9 @@ public sealed record RoomSlice(
 	[JsonIgnore]
 	public IReadOnlyList<AdaptiveLighting.Engine.MotionBattery>? Batteries { get; init; }
 
+	/// <summary>The area of the room this one takes its reading from, or <c>null</c> where it has sensors of its own.</summary>
+	public string? BorrowsFrom { get; init; }
+
 	[JsonIgnore]
-	public bool Borrows => Sensors.BorrowsFrom is { Length: > 0 };
+	public bool Borrows => BorrowsFrom is { Length: > 0 };
 }

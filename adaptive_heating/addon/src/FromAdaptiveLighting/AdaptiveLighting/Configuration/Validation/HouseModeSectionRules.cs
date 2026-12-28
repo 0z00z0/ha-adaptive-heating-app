@@ -30,7 +30,7 @@ internal static class HouseModeSectionRules
 			if (option is null && !isLiveOption)
 				result.AddError($"Period '{period.Name}' switches the house mode to '{setsMode}', which matches no house-mode option — neither a configured one nor a live option of the select.");
 			else if (option?.Kind == ModeKind.Normal)
-				result.AddWarning($"Period '{period.Name}' switches the house mode to '{option.Value}', which is a Normal option — the period would schedule a reset to the baseline.");
+				result.AddWarning($"Period '{period.Name}' changes the house mode to '{option.Value}', which is Normal, so its start ends any other mode.");
 		}
 
 		ValidateSleepPath(config, houseMode, result);
@@ -71,7 +71,7 @@ internal static class HouseModeSectionRules
 	/// <summary>Home Assistant's authority stands the engine's own mode rules down; this names the ones gone quiet.</summary>
 	/// <remarks>
 	///     Warnings throughout. Each rule degrades to one that no longer fires, and an error would block the save from
-	///     the page that hands the authority back.
+	///     the page that hands the authority back. Resets are not named: whatever moves the dropdown also ends the modes.
 	/// </remarks>
 	private static void ValidateAuthority(
 		HeatingConfig config,
@@ -85,8 +85,8 @@ internal static class HouseModeSectionRules
 		if (!houseMode.HomeAssistantDecides)
 		{
 			result.AddWarning(
-				"HouseMode.Authority is HomeAssistant but no Entity is named, so there is no dropdown to read and this "
-				+ "application keeps deciding the mode. Name the input_select, or set Authority back to AdaptiveLighting.");
+				"Home Assistant is set to decide the house mode, but no dropdown is picked, so Adaptive Heating still "
+				+ "decides it. Pick the dropdown, or choose Adaptive Heating.");
 			return;
 		}
 
@@ -96,9 +96,8 @@ internal static class HouseModeSectionRules
 
 		if (setsMode.Count > 0)
 			result.AddWarning(
-				$"HouseMode.Authority is HomeAssistant, so the mode switch on period(s) {string.Join(", ", setsMode)} is "
-				+ "dormant: the engine reads the select and never writes it. Clear it, or set Authority back to "
-				+ "AdaptiveLighting.");
+				$"Home Assistant decides the house mode, so Adaptive Heating does not change it when {string.Join(", ", setsMode)} "
+				+ "starts. Clear the mode there, or let Adaptive Heating decide.");
 
 		foreach (HouseModeOptionConfig option in houseMode.Options)
 		{
@@ -107,21 +106,13 @@ internal static class HouseModeSectionRules
 			// never ran: Normal is exempt from both no-motion and reset, and a zero minute count arms nothing.
 			if (option.Kind != ModeKind.Normal && option.ActivateAfterNoMotionMinutes is > 0)
 				result.AddWarning(
-					$"HouseMode option '{option.Value}' sets ActivateAfterNoMotionMinutes, which is dormant while "
-					+ "HouseMode.Authority is HomeAssistant — only the dropdown moves the house.");
+					$"Home Assistant decides the house mode, so Adaptive Heating does not turn on '{option.Value}' after a "
+					+ "time without movement.");
 
 			if (option.ActivateWhileOn.Count > 0)
 				result.AddWarning(
-					$"HouseMode option '{option.Value}' lists ActivateWhileOn entities, which are dormant while "
-					+ "HouseMode.Authority is HomeAssistant — only the dropdown moves the house.");
-
-			// The fourth rule. A reset writes the select back to Normal, so it stands down with the rest.
-			// HasResetTrigger, not the sensor list: presence is gated on ResetOnPresence alone, so sensors listed
-			// with the toggle off are inert and the toggle on with no sensors is live.
-			if (option.Kind != ModeKind.Normal && option.HasResetTrigger)
-				result.AddWarning(
-					$"HouseMode option '{option.Value}' carries a reset trigger, which is dormant while "
-					+ "HouseMode.Authority is HomeAssistant — a reset writes the select, and the engine never does.");
+					$"Home Assistant decides the house mode, so Adaptive Heating does not turn on '{option.Value}' while a "
+					+ "listed entity is on.");
 		}
 	}
 
@@ -134,9 +125,9 @@ internal static class HouseModeSectionRules
 
 		int normals = configured.Count(o => o.Kind == ModeKind.Normal);
 		if (normals == 0)
-			result.AddWarning($"No option is marked Normal — '{configured[0].Value}' is being treated as Normal (the reset target). Pick one explicitly.");
+			result.AddWarning($"No house mode is marked Normal, so Adaptive Heating treats '{configured[0].Value}' as Normal. Mark one as Normal.");
 		else if (normals > 1)
-			result.AddWarning("More than one option is marked Normal; the first wins as the reset target.");
+			result.AddWarning("More than one house mode is marked Normal. Adaptive Heating uses the first.");
 	}
 
 	/// <summary>Warns when nothing is marked Away, which makes every away behaviour unreachable.</summary>
@@ -147,7 +138,7 @@ internal static class HouseModeSectionRules
 			return;
 
 		result.AddWarning(
-			"No option is marked Away, so this house can never be away. Mark the option the household uses for leaving as Away.");
+			"No house mode is marked Away, so Adaptive Heating never lowers the rooms for an empty house. Mark the one the household uses when leaving.");
 	}
 
 	/// <summary>Per-option rules: reset triggers, and reset fields set on a Normal option.</summary>
@@ -159,31 +150,33 @@ internal static class HouseModeSectionRules
 	{
 		bool isNormal = option.Kind == ModeKind.Normal;
 		bool isAwayOrGuest = option.Kind is ModeKind.Away or ModeKind.Guest;
+		// Whatever moves the dropdown under Home Assistant's authority also ends the modes.
+		bool resetsAreOurs = config.Global.HouseMode?.HomeAssistantDecides is not true;
 
 		// ClampPeriodId is load-bearing only on Sleep, so a dangling id errors only there.
 		if (option.ClampPeriodId is { Length: > 0 } clamp)
 		{
 			if (option.Kind != ModeKind.Sleep)
-				result.AddWarning($"HouseMode option '{option.Value}' has a ClampPeriodId but its kind is {option.Kind}; it is inert.");
+				result.AddWarning($"House mode '{option.Value}' names a period as its upper limit, but it is {option.Kind} and only Sleep uses one. Nothing happens.");
 			else if (ValidationRanges.PeriodWithKey(config.Periods, clamp) is null)
 				result.AddError($"HouseMode option '{option.Value}' ClampPeriodId '{clamp.Trim()}' matches no configured period.");
 		}
 
 		if (option.NightSetback && option.Kind != ModeKind.Sleep)
-			result.AddWarning($"HouseMode option '{option.Value}' sets rooms back for the night but its kind is {option.Kind}; it is inert.");
+			result.AddWarning($"House mode '{option.Value}' has night setback on, but it is {option.Kind} and only Sleep uses it. Nothing happens.");
 
 		// Normal is the reset target, so a trigger on it is inert.
-		if (isNormal && option.HasResetTrigger)
-			result.AddWarning($"HouseMode option '{option.Value}' is Normal but carries reset triggers; they are inert on the reset target.");
+		if (resetsAreOurs && isNormal && option.HasResetTrigger)
+			result.AddWarning($"House mode '{option.Value}' is Normal, the one Adaptive Heating goes back to, so its own reset does nothing.");
 
-		if (isAwayOrGuest && !option.HasResetTrigger)
-			result.AddWarning($"HouseMode option '{option.Value}' is {option.Kind} but has no reset trigger; it will stay active until a manual change.");
+		if (resetsAreOurs && isAwayOrGuest && !option.HasResetTrigger)
+			result.AddWarning($"House mode '{option.Value}' is {option.Kind} and has no reset, so it stays on until somebody changes it.");
 
 		if (option.ResetOnPeriodStartId is { Length: > 0 } resetPeriod
 			&& ValidationRanges.PeriodWithKey(config.Periods, resetPeriod) is null)
 		{
 			if (isNormal)
-				result.AddWarning($"HouseMode option '{option.Value}' ResetOnPeriodStartId '{resetPeriod.Trim()}' matches no period, but the option is Normal so it is inert.");
+				result.AddWarning($"House mode '{option.Value}' resets when a period starts that does not exist. It is Normal, so nothing happens.");
 			else
 				result.AddError($"HouseMode option '{option.Value}' ResetOnPeriodStartId '{resetPeriod.Trim()}' matches no configured period.");
 		}
@@ -197,30 +190,30 @@ internal static class HouseModeSectionRules
 			if (idleMinutes <= 0)
 				result.AddError($"HouseMode option '{option.Value}' ActivateAfterNoMotionMinutes must be positive (is {idleMinutes}).");
 			else if (isNormal)
-				result.AddWarning($"HouseMode option '{option.Value}' is Normal but sets ActivateAfterNoMotionMinutes; a Normal option is the reset target, so it is inert.");
+				result.AddWarning($"House mode '{option.Value}' is Normal, so Adaptive Heating never turns it on after a time without movement.");
 		}
 
 		if (isNormal && option.ActivateWhileOn.Any(s => !string.IsNullOrWhiteSpace(s)))
-			result.AddWarning($"HouseMode option '{option.Value}' is Normal but lists ActivateWhileOn entities; a Normal option is the reset target, so they are inert.");
+			result.AddWarning($"House mode '{option.Value}' is Normal, so the entities listed to turn it on do nothing.");
 
 		// Read as on/off, so only input_boolean, switch and binary_sensor can force the mode.
 		foreach (string? sensor in option.ActivateWhileOn.Where(s => !isNormal && !string.IsNullOrWhiteSpace(s)))
 		{
 			if (sensor.Domain() is not ("input_boolean" or "switch" or "binary_sensor"))
-				result.AddWarning($"HouseMode option '{option.Value}' ActivateWhileOn includes '{sensor}', which is not an input_boolean, switch or binary_sensor; it cannot turn the mode on.");
+				result.AddWarning($"House mode '{option.Value}' lists '{sensor}' to turn it on. Only an input_boolean, a switch or a binary_sensor can, so it does nothing.");
 
 			if (knownEntityIds is not null && !knownEntityIds.Contains(sensor))
-				result.AddWarning($"HouseMode option '{option.Value}' ActivateWhileOn refers to '{sensor}', which Home Assistant does not know, so it never turns the mode on.");
+				result.AddWarning($"House mode '{option.Value}' lists '{sensor}' to turn it on, but Home Assistant does not know it, so it does nothing.");
 		}
 
 		// Presence is detected on binary_sensor turn-on, or person/device_tracker moving to home. Nothing else.
-		foreach (string? sensor in option.ResetPresenceSensors.Where(s => !string.IsNullOrWhiteSpace(s)))
+		foreach (string? sensor in option.ResetPresenceSensors.Where(s => resetsAreOurs && !string.IsNullOrWhiteSpace(s)))
 		{
 			if (sensor.Domain() is not ("binary_sensor" or "person" or "device_tracker"))
-				result.AddWarning($"HouseMode option '{option.Value}' ResetPresenceSensors includes '{sensor}', which is not a binary_sensor, person or device_tracker; its presence will not reset the mode.");
+				result.AddWarning($"House mode '{option.Value}' lists '{sensor}' to end it. Only a binary_sensor, a person or a device_tracker can, so it does nothing.");
 
 			if (knownEntityIds is not null && !knownEntityIds.Contains(sensor))
-				result.AddWarning($"HouseMode option '{option.Value}' ResetPresenceSensors refers to '{sensor}', which Home Assistant does not know, so it never resets the mode.");
+				result.AddWarning($"House mode '{option.Value}' lists '{sensor}' to end it, but Home Assistant does not know it, so it does nothing.");
 		}
 	}
 
@@ -234,7 +227,7 @@ internal static class HouseModeSectionRules
 			if (HouseModeConfig.SleepClampPeriodFor(option, config.Periods) is null)
 				result.AddError(
 					$"Sleep option '{option.Value}' has no period to hold the rooms at or below: " +
-					"set its ClampPeriodId, have a period switch to this option, or add a period named 'night'.");
+					"pick one under the option on the House modes tab.");
 		}
 	}
 
@@ -247,6 +240,6 @@ internal static class HouseModeSectionRules
 			if (option.Value is { Length: > 0 }
 				&& !liveSelectOptions.Any(live => live.SameName(option.Value)))
 				result.AddWarning(
-					$"HouseMode option {HelperOrphan.NoLongerOffered(option.Value)} — its kind and reset triggers are inert.");
+					$"House mode {HelperOrphan.NoLongerOffered(option.Value)}, so Adaptive Heating never sees it.");
 	}
 }

@@ -28,7 +28,7 @@ public sealed class AreaDiscoveryScheduler
 	/// <param name="timesOpened">Which connection this is, so one connection gets one first scan.</param>
 	/// <param name="registry">The house's Areas.</param>
 	/// <param name="resolver">What each Area holds.</param>
-	/// <param name="ha">The house's entities, which name the people the first scan seeds.</param>
+	/// <param name="ha">The house's entities, which the first scan finds the house-mode dropdown among.</param>
 	/// <param name="newOnTheIntegration">Areas the integration has a room in that this app holds no room for.</param>
 	/// <returns>The rooms proposed and written, empty where nothing was.</returns>
 	// Never throws: the caller is a hosted service whose death would take the Home Assistant connection with it.
@@ -100,7 +100,6 @@ public sealed class AreaDiscoveryScheduler
 		config.Global.AreasAutoDiscovered = true;
 
 		// First setup only, never a re-run: an emptied list must stay empty next start.
-		IReadOnlyList<string> seeded = ha is null ? [] : AreaSetupService.SeedPersons(config, ha);
 		bool periodsSeeded = AdaptiveHeating.Core.StartingPeriods.SeedInto(config);
 
 		// Never overwrites a select the household has already chosen.
@@ -134,12 +133,6 @@ public sealed class AreaDiscoveryScheduler
 			_logger.LogInformation(
 				"The schedule starts with {Count} periods: {Periods}. Change them on the Schedule tab.",
 				config.Periods.Count, string.Join(", ", config.Periods.Select(period => $"{period.Name} {period.Start}")));
-
-		if (seeded.Count > 0)
-			_logger.LogInformation(
-				"The house will show who is home from {Count} people ({Persons}); the house-mode dropdown is what "
-				+ "decides whether the house is away. Change who under Configuration → House.",
-				seeded.Count, string.Join(", ", seeded));
 
 		return proposed;
 	}

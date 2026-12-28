@@ -49,16 +49,4 @@ public sealed class AMissingEntityWarnsTests
 		Assert.Empty(result.AreaErrors);
 		Assert.Empty(result.AreaWarnings);
 	}
-
-	[Fact]
-	public void An_unknown_person_warns_and_the_document_still_saves()
-	{
-		HeatingConfig document = ARecordedHouse.Document();
-		document.Global.Persons = ["person.gone"];
-
-		ValidationResult result = ConfigValidator.Validate(document, new ValidationContext { KnownEntityIds = [] });
-
-		Assert.True(result.IsValid);
-		Assert.Contains(result.Warnings, warning => warning.Contains("person.gone", StringComparison.Ordinal));
-	}
 }

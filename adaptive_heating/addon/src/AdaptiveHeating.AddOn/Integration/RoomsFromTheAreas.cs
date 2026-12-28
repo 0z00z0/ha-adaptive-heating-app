@@ -116,7 +116,7 @@ internal static class RoomsFromTheAreas
 				|| !string.Equals(was.Thermostat, now.Thermostat, StringComparison.Ordinal)
 				|| was.NoReadingAtAll != now.NoReadingAtAll
 				|| was.Batteries?.Count != now.Batteries?.Count
-				|| !string.Equals(was.Sensors.BorrowsFrom, now.Sensors.BorrowsFrom, StringComparison.Ordinal);
+				|| !string.Equals(was.BorrowsFrom, now.BorrowsFrom, StringComparison.Ordinal);
 
 			rooms.Add(now);
 		}
@@ -148,15 +148,11 @@ internal static class RoomsFromTheAreas
 				continue;
 
 			RoomSlice? slice = held.RoomIn(areaId);
-			RoomSensorSettings sensors = slice?.Sensors ?? RoomSensorSettings.Standard(PlannerDefaults.Standard);
 			bool slow = RoomTypes.IsSlow(area.RoomType);
 
 			sending.Add(new RoomRegulation(
 				thermostat,
-				sensors.FreshWindow,
-				sensors.StuckWindow,
-				sensors.Spread,
-				sensors.WindowDelay,
+				TimeSpan.FromMinutes(document.Global.SensorStaleAfterMinutes),
 				area.Heaters is { Count: > 0 } ? room.Heaters : null,
 				// An empty list is a room with no sensor, and travels as one.
 				area.TemperatureSensors is not null ? room.TemperatureSensors : null,
@@ -165,7 +161,7 @@ internal static class RoomsFromTheAreas
 				// The neighbour's own thermostat, not its area id: the action's field takes one entity id.
 				NeighbourThermostat(room.Neighbour, document, resolver),
 				document.Global.OutdoorSensor,
-				FrostTemperature(area.Effective(document.Defaults)))
+				area.Effective(document.Defaults).AwayTemperature)
 			{
 				CycleLength = TimeSpan.FromMinutes(document.Global.CycleMinutes),
 				// One malformed entry would make the integration refuse the whole call.
@@ -191,10 +187,6 @@ internal static class RoomsFromTheAreas
 			.Select(state => state.AttrString(HeatingActions.IntegrationVersionAttribute))
 			.FirstOrDefault(version => version is { Length: > 0 });
 
-	// The house default or the room's own; no limit is null.
-	private static double? FrostTemperature(AreaSettings settings) =>
-		settings.FrostProtection ? settings.FrostTemperature : null;
-
 	private static RoomSlice Slice(
 		RoomSlice? was,
 		AreaConfig area,
@@ -213,11 +205,7 @@ internal static class RoomsFromTheAreas
 		bool noReading = room is not null && room.TemperatureSensors.Count == 0 && room.Neighbour is null;
 
 		RoomSlice slice = was is null
-			? new RoomSlice(
-				roomId,
-				name,
-				RoomSensorSettings.Standard(defaults),
-				RoomLearntNumbers.Starting(defaults))
+			? new RoomSlice(roomId, name, RoomLearntNumbers.Starting(defaults))
 			: was;
 
 		slice = slice with
@@ -227,7 +215,7 @@ internal static class RoomsFromTheAreas
 			Thermostat = room?.Thermostat,
 			NoReadingAtAll = noReading,
 			Batteries = room is null ? null : resolver.BatteriesOf(room.TemperatureSensors),
-			Sensors = slice.Sensors with { BorrowsFrom = room?.Neighbour }
+			BorrowsFrom = room?.Neighbour
 		};
 
 		// A room with nothing to measure it needs its on-or-off cells, and the away cell starts on.

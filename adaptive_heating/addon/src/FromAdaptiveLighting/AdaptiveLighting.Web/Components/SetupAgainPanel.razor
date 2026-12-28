@@ -222,7 +222,7 @@
 	{
 		// Re-planned against what is ticked: the plan the warning counts must be the plan Confirm applies.
 		_plan = PlanFor(_ticked);
-		_lines = SetupWarning.Lines(_plan, Config);
+		_lines = SetupWarning.Lines(_plan, NameOf);
 		_step = Step.Confirm;
 		_moveFocus = true;
 	}

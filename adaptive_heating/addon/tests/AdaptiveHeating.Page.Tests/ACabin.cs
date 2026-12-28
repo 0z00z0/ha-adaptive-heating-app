@@ -32,7 +32,6 @@ internal static class ACabin
 				new RoomSlice(
 					RoomId,
 					"Kitchen",
-					RoomSensorSettings.Standard(PlannerDefaults.Standard),
 					RoomLearntNumbers.Starting(PlannerDefaults.Standard))
 				{
 					// One string for both: a test telling the room id from the area id names its own.

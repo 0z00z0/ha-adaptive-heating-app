@@ -51,7 +51,7 @@ public sealed class RoomSensorTests
 	[Fact]
 	public void AQuietSensorAndAStuckOneLeaveTheAverageWithoutTakingTheRoomDown()
 	{
-		SensorReading quiet = new("a", 20.0, Now.AddHours(-3), Now.AddHours(-3));
+		SensorReading quiet = new("a", 20.0, Now.AddHours(-5), Now.AddHours(-5));
 		SensorReading stuck = new("b", 21.0, Now.AddMinutes(-1), Now.AddHours(-9));
 		RoomReading reading = RoomSensors.Read([quiet, stuck, Fresh("c", 19.5)], Now, Defaults);
 

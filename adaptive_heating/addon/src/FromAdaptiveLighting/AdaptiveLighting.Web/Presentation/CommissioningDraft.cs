@@ -11,14 +11,6 @@ namespace Adaptive.UI;
 public sealed class CommissioningDraft
 {
 	private readonly HashSet<string> _picked = new(StringComparer.Ordinal);
-	private readonly HashSet<string> _dropped = new(StringComparer.OrdinalIgnoreCase);
-
-	/// <summary>The house name as typed, or <c>null</c> while the sheet has not been answered.</summary>
-	/// <remarks>An answered-and-cleared name is <see cref="string.Empty"/>, not <c>null</c>.</remarks>
-	public string? HouseName { get; private set; }
-
-	/// <summary>The empty-house delay in minutes, or <c>null</c> while the token has not been picked.</summary>
-	public int? AwayDebounceMinutes { get; private set; }
 
 	/// <summary>Whether the adopted house-mode select is kept, or <c>null</c> while the sheet is unanswered.</summary>
 	/// <remarks><c>true</c> and <c>null</c> both leave the document alone, but the checklist tells them apart.</remarks>
@@ -26,8 +18,7 @@ public sealed class CommissioningDraft
 
 	public int PickedCount => _picked.Count;
 
-	public bool HasAnswers =>
-		HouseName is not null || AwayDebounceMinutes is not null || KeepHouseMode is not null || _dropped.Count > 0;
+	public bool HasAnswers => KeepHouseMode is not null;
 
 	/// <summary>How a room is identified across the board, the draft and the document.</summary>
 	/// <remarks>
@@ -41,25 +32,8 @@ public sealed class CommissioningDraft
 		return area.AreaId is { Length: > 0 } areaId ? areaId : area.DisplayName;
 	}
 
-	/// <summary>Stages the house name. An empty or blank box is an answer, "no name", not an unanswered sheet.</summary>
-	public void SetHouseName(string? typed) => HouseName = typed ?? string.Empty;
-
-	/// <summary>Stages the empty-house delay, clamping a negative span to zero.</summary>
-	public void SetAwayDebounce(int minutes) => AwayDebounceMinutes = Math.Max(0, minutes);
-
 	/// <summary>Stages the mode sheet's answer: keep the adopted select, or detach from it.</summary>
 	public void SetHouseMode(bool keep) => KeepHouseMode = keep;
-
-	/// <summary>Whether a person is still counted for Home and Away.</summary>
-	public bool Counts(string entityId) => !_dropped.Contains(entityId);
-
-	public void TogglePerson(string entityId)
-	{
-		ArgumentNullException.ThrowIfNull(entityId);
-
-		if (!_dropped.Remove(entityId))
-			_dropped.Add(entityId);
-	}
 
 	/// <param name="key">The room's <see cref="RoomKey"/>.</param>
 	public bool IsPicked(string key) => _picked.Contains(key);
@@ -114,26 +88,9 @@ public sealed class CommissioningDraft
 	///     path. An unanswered sheet writes nothing, since restating a value can pin it.
 	/// </summary>
 	/// <param name="config">The working copy, freshly read from disk. Mutated in place.</param>
-	/// <param name="watchedPersons">
-	///     The people the chips were drawn from, in order. Passed in, not derived from the document, since an empty
-	///     <see cref="GlobalConfig.Persons"/> means "watch everyone" and filtering it would do nothing.
-	/// </param>
-	public void Apply(HeatingConfig config, IReadOnlyList<string> watchedPersons)
+	public void Apply(HeatingConfig config)
 	{
 		ArgumentNullException.ThrowIfNull(config);
-		ArgumentNullException.ThrowIfNull(watchedPersons);
-
-		if (HouseName is { } typed)
-			config.ConfigName = IdentitySentence.Normalize(typed);
-
-		if (AwayDebounceMinutes is { } minutes)
-			config.Global.AwayDebounceMinutes = minutes;
-
-		// Both conditions matter. Writing Persons when nobody was evicted turns "watch everyone" into a pinned
-		// list. Writing it when watchedPersons is empty is worse: a Home Assistant reader answers with an empty
-		// list when it cannot answer at all, so a hiccup would write Persons = [], which means watch everyone.
-		if (_dropped.Count > 0 && watchedPersons.Count > 0)
-			config.Global.Persons = [.. watchedPersons.Where(person => !_dropped.Contains(person))];
 
 		// Detach only. Keeping is the do-nothing answer; the select is already in the document.
 		if (KeepHouseMode is false)

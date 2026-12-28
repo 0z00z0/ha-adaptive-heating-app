@@ -27,6 +27,7 @@
 						   LiveOptions="@Model.LiveSelectOptions">
 		<Body Context="state">
 			<HouseModeStatusLine Now="@Model.Now" />
+			<ForeignChangeNotice Dropdown="WatchedDropdown.HouseMode" Now="@Model.Now" />
 
 			@if (Model.HelperDiff.Differs)
 			{
@@ -75,8 +76,10 @@
 			ModeLine mode = line;
 
 			<div class="rows one">
-				<Row Label="@mode.Name" Value="@(Model.IsActiveMode(mode) ? "active now" : "")" IsWide="true">
-					<ChildContent><SentenceView Sentences="@mode.Sentences" Edited="@Model.OnModeEdited" Note="@HousePageModel.TokenNote" ShowLegend="false" /></ChildContent>
+				<Row Label="@mode.Name" Value="@Said(mode)" IsWide="true">
+					<Help><SentenceView Sentences="@mode.Sentences" Edited="@Model.OnModeEdited" Note="@HousePageModel.TokenNote" ShowLegend="false" /></Help>
+					@* A wide row never draws its Value, so the line is its content. *@
+					<ChildContent>@Said(mode)</ChildContent>
 				</Row>
 			</div>
 		}
@@ -113,6 +116,8 @@
 @code {
 	[Parameter, EditorRequired]
 	public HousePageModel Model { get; set; } = null!;
+
+	private string Said(ModeLine mode) => Model.IsActiveMode(mode) ? $"{mode.Short} · active now" : mode.Short;
 
 	private SelectAuthorityCopy Copy => Model.HouseModePanelCopy with
 	{

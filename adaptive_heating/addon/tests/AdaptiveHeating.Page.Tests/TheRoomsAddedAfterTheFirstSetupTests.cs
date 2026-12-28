@@ -33,7 +33,6 @@ public sealed class TheRoomsAddedAfterTheFirstSetupTests
 
 		Assert.Equal((true, 15.0), (stue.Enabled, stue.AwayTemperature));
 		Assert.Empty(written.Periods);
-		Assert.Empty(written.Global.Persons);
 	}
 
 	[Fact]

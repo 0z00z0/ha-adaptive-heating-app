@@ -68,7 +68,7 @@
 			 Value="@(Model.LearningTestNow ?? "Not running")"
 			 IsEditing="@(_editingKey == "test")"
 			 OnToggleEdit="@(() => ToggleEdit("test"))">
-			<Help>Heater off for 36 hours, then full output for 12, so the room is learnt in about two days. Frost protection stays on.</Help>
+			<Help>Heater off for 36 hours, then full output for 12, so the room is learnt in about two days. It never falls below the Away temperature.</Help>
 			<ChildContent>
 				@if (Model.SlowRecord.Test is null)
 				{

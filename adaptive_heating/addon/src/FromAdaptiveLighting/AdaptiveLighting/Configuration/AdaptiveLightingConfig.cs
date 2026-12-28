@@ -8,8 +8,6 @@ namespace Adaptive.Settings;
 /// </summary>
 public class HeatingConfig
 {
-	public string? ConfigName { get; set; }
-
 	public GlobalConfig Global { get; set; } = new();
 
 	/// <summary>Baseline for every per-area knob. A <see cref="AreaConfig"/> overrides only what differs.</summary>
@@ -23,13 +21,12 @@ public class HeatingConfig
 
 	/// <summary>How many areas the engine is meant to be commanding, which is the denominator of "n of m running".</summary>
 	[YamlIgnore]
-	public int ManagedAreaCount => Areas.Count(area => area.Effective(Defaults).Enabled);
+	public int ManagedAreaCount => Areas.Count(area => area.IsEnabled);
 
 	/// <summary>The document a fresh installation starts from: no entity named, no room, no period.</summary>
 	public static HeatingConfig CreateDefault() =>
 		new()
 		{
-			ConfigName = "Adaptive Heating",
 			Global = new GlobalConfig(),
 			Defaults = new AreaSettings(),
 			Periods = [],
@@ -40,24 +37,8 @@ public class HeatingConfig
 /// <summary>Settings that apply to the whole house, not to a single area.</summary>
 public class GlobalConfig
 {
-	/// <summary><c>person.*</c> / <c>device_tracker.*</c> ids to watch. Empty means "discover every person entity".</summary>
-	public List<string> Persons { get; set; } = [];
-
-	/// <summary>Entity gating the whole engine; <c>null</c> means the built-in switch. Read through <see cref="EffectiveGateEntity"/>, never directly.</summary>
-	public string? GateEntity { get; set; }
-
-	/// <summary>When <c>true</c> the switch is an enabled flag, so <c>off</c> stops the engine commanding.</summary>
-	public bool GateActiveWhenOff { get; set; } = true;
-
-	/// <summary>The gate actually read: this document's own, else <paramref name="defaultGateEntity"/>.</summary>
-	// The default is the add-on's own switch, known only to the host, so it is passed in and never stored here.
-	public string? EffectiveGateEntity(string? defaultGateEntity) =>
-		GateEntity is { Length: > 0 } ? GateEntity : defaultGateEntity;
-
-	/// <summary>Whether the effective gate is the built-in default, not an operator's own entity.</summary>
-	/// <remarks>While defaulted the switch is always an enabled flag, whatever <see cref="GateActiveWhenOff"/> says.</remarks>
-	public bool GateIsDefaulted(string? defaultGateEntity) =>
-		string.IsNullOrWhiteSpace(GateEntity) && defaultGateEntity is { Length: > 0 };
+	/// <summary>The master switch: <c>false</c> pauses every heating command in the house. No Home Assistant entity stands in for it.</summary>
+	public bool Enabled { get; set; } = true;
 
 	public HouseModeConfig? HouseMode { get; set; }
 
@@ -69,20 +50,11 @@ public class GlobalConfig
 	/// <summary>The weather entity a warm-up's forecast is read from.</summary>
 	public string? ForecastEntity { get; set; }
 
-	/// <summary>Which reading a warm-up is planned against.</summary>
-	public WarmUpSource WarmUpSource { get; set; } = WarmUpSource.Forecast;
-
 	/// <summary>The calendar the planned arrivals are read from, by entity id, or <c>null</c> where none is chosen.</summary>
 	public string? ArrivalCalendar { get; set; }
 
 	/// <summary>The calendar each finished warm-up is written to, by entity id, or <c>null</c> where none is chosen.</summary>
 	public string? RecordCalendar { get; set; }
-
-	/// <summary>How often a room re-evaluates its target. A pass that finds nothing changed commands nothing.</summary>
-	public int PassCadenceSeconds { get; set; } = 60;
-
-	/// <summary>How long after a command a state change on the same room is still read as the engine's own.</summary>
-	public int SelfEchoWindowSeconds { get; set; } = 8;
 
 	/// <summary>Whether a change carrying a parent context (another automation) counts as a hand.</summary>
 	public bool TreatAutomationsAsManual { get; set; } = true;
@@ -92,11 +64,10 @@ public class GlobalConfig
 	public string? LogLevel { get; set; }
 
 	/// <summary>The exclude label a document gets when nothing says otherwise.</summary>
-	// Underscores, so the value can be the label id Home Assistant generates: it slugs a hyphen to an underscore,
-	// and a hyphenated default could only ever match by name.
+	// Underscores, as in the label id Home Assistant generates: it slugs a hyphen to an underscore.
 	public const string DefaultExcludeLabel = "adaptive_exclude";
 
-	/// <summary>Registry label marking an entity the engine must never touch.</summary>
+	/// <summary>Id of the registry label marking an entity the engine must never touch.</summary>
 	public string ExcludeLabel { get; set; } = DefaultExcludeLabel;
 
 	/// <summary>
@@ -117,9 +88,8 @@ public class GlobalConfig
 	public IReadOnlyList<string> EffectiveMotionDeviceClasses =>
 		MotionDeviceClasses.Count > 0 ? MotionDeviceClasses : DefaultMotionDeviceClasses;
 
-	/// <summary>How long the outdoor sensor may go without reporting before the engine stops believing it.</summary>
-	/// <remarks>Zero or less switches the rule off.</remarks>
-	public int OutdoorSensorStaleAfterMinutes { get; set; } = 120;
+	/// <summary>How long any sensor, indoors or outdoors, may go without reporting before its reading is ignored.</summary>
+	public int SensorStaleAfterMinutes { get; set; } = 240;
 
 	/// <summary>Origins allowed to show this UI inside a frame. Empty leaves the framework's refusal untouched.</summary>
 	public List<string> EmbedFrom { get; set; } = [];
@@ -131,16 +101,11 @@ public class GlobalConfig
 	/// <summary>Area ids of rooms a person removed, which are never added again by themselves.</summary>
 	public List<string> RemovedAreas { get; set; } = [];
 
-	public int AwayDebounceMinutes { get; set; } = 5;
-
 	/// <summary>How long a Boost lasts, house mode or a room's card, before the room returns by itself.</summary>
 	public int BoostMinutes { get; set; } = 60;
 
 	/// <summary>How long each relay room's on-and-off cycle runs, sent to every room's thermostat.</summary>
 	public int CycleMinutes { get; set; } = 15;
-
-	/// <summary>Whether every thermostat command is written to a file per thermostat under <c>log/commands</c> beside the document.</summary>
-	public bool CommandLog { get; set; }
 }
 
 /// <summary>
@@ -154,28 +119,9 @@ public class AreaSettings
 
 	public double LowestNightTemperature { get; set; } = 15.0;
 
-	public double FrostTemperature { get; set; } = 5.0;
-
-	// Off is no frost limit. A bool, since the writer omits nulls and a null would load back as 5 °C.
-	public bool FrostProtection { get; set; } = true;
-
-	/// <summary>What a room runs in Away where it sets nothing of its own.</summary>
+	/// <summary>What a room runs in Away where it sets nothing of its own, and the floor under a night setback.</summary>
 	public double AwayTemperature { get; set; } = 5.0;
 
 	/// <summary>What a room runs in Boost where it sets nothing of its own.</summary>
 	public double BoostTemperature { get; set; } = 25.0;
-
-	/// <summary>Whether the engine commands this area at all. A disabled area is still observed and published.</summary>
-	public bool Enabled { get; set; } = true;
-}
-
-/// <summary>Which reading a warm-up's deadline is planned against.</summary>
-/// <remarks>Ordinals pinned: an unknown key is silence in the binder, while an unknown enum value is a parse failure.</remarks>
-public enum WarmUpSource
-{
-	/// <summary>The weather entity's forecast, and the default: a warm-up is then planned ahead.</summary>
-	Forecast = 0,
-
-	/// <summary>The house's outdoor temperature sensor as it reads now.</summary>
-	OutdoorMeasurement = 1
 }

@@ -34,6 +34,36 @@ public sealed class ARoomMovedInHomeAssistantTests
 	}
 
 	[Fact]
+	public async Task A_card_still_naming_the_area_the_page_moved_the_room_out_of_waits_a_minute_before_it_counts()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+		AHouse house = AHouse.Over(open, Pantry);
+
+		Assert.True((await house.Store.CarryRoomAsync(ACabin.RoomId, Pantry)).Written);
+		house.Store.LinkRoom(ACabin.RoomId, Pantry);
+
+		Assert.Equal(0, await house.Follower.FollowAsync([Card(ACabin.RoomId, ACabin.RoomId)], Now, CancellationToken.None));
+		Assert.Equal(Pantry, Assert.Single(house.Document.Host.Store.Load().Areas).AreaId);
+
+		// The card has caught up, so the next change of area is Home Assistant's own and is followed at once.
+		Assert.Equal(0, await house.Follower.FollowAsync([Card(ACabin.RoomId, Pantry)], Now.AddSeconds(1), CancellationToken.None));
+		Assert.Equal(1, await house.Follower.FollowAsync([Card(ACabin.RoomId, ACabin.RoomId)], Now.AddSeconds(2), CancellationToken.None));
+	}
+
+	[Fact]
+	public async Task A_card_that_never_catches_up_moves_the_room_back_after_a_minute()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+		AHouse house = AHouse.Over(open, Pantry);
+
+		await house.Store.CarryRoomAsync(ACabin.RoomId, Pantry);
+		house.Store.LinkRoom(ACabin.RoomId, Pantry);
+
+		Assert.Equal(0, await house.Follower.FollowAsync([Card(ACabin.RoomId, ACabin.RoomId)], Now, CancellationToken.None));
+		Assert.Equal(1, await house.Follower.FollowAsync([Card(ACabin.RoomId, ACabin.RoomId)], Now.AddMinutes(1), CancellationToken.None));
+	}
+
+	[Fact]
 	public async Task An_area_the_settings_already_hold_keeps_the_room_where_it_is()
 	{
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync();

@@ -21,8 +21,6 @@ internal static class AreaAutoDiscovery
 			AreaDiscovery found = resolver.DiscoverArea(areaId);
 
 			// Heaters alone qualify; a room with no sensor borrows a neighbour's reading or takes on and off.
-			// Explicit false, never a flipped Defaults.Enabled: that would switch off every room in a document
-			// that never wrote the value.
 			if (found.Heaters.Count > 0)
 				proposed.Add(AreaConfig.NewRoom(areaId));
 		}

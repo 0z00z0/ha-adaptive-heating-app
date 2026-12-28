@@ -87,7 +87,7 @@ else
 									  AtDefault="@(!_model.AwayIsOwn)"
 									  Inheritable="true"
 									  DefaultValue="@_model.HouseAwayTemperature"
-									  Options="@AwayChoices"
+									  Options="@Presets.TemperatureCelsius"
 									  Unit="°C"
 									  Label="Away"
 									  AriaLabel="Temperature while away"
@@ -349,12 +349,6 @@ else
 
 	private string ModesSummary =>
 		$"{Celsius(_model.AwayTemperature)} away · {Celsius(_model.BoostTemperature)} boost";
-
-	// Away is the frost protection, so no stop below the room's frost limit is offered.
-	private IReadOnlyList<PresetChoice> AwayChoices =>
-		_model.AwayFloorTemperature is { } floor
-			? [.. Presets.TemperatureCelsius.Where(choice => choice.Value >= floor)]
-			: Presets.TemperatureCelsius;
 
 	private static string Celsius(double? value) =>
 

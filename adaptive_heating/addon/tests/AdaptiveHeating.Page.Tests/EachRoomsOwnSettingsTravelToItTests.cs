@@ -107,8 +107,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	public async Task Detected_then_none_then_detected_sensors_are_sent_at_each_step()
 	{
 		RoomRegulation detected = new(
-			"climate.stue", TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), 0.5, TimeSpan.FromMinutes(2),
-			null, null, null, null, null, null);
+			"climate.stue", TimeSpan.FromHours(4), null, null, null, null, null, null, 5.0);
 		RoomRegulation none = detected with { TemperatureSensors = [] };
 
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
@@ -121,10 +120,10 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	[Fact]
 	public void A_room_discovery_refuses_keeps_its_name_and_loses_its_thermostat()
 	{
-		ARecordedHouse house = new([ARecordedHouse.Area("loft")], [ARecordedHouse.OurThermostat("climate.loft", "loft")]);
+		ARecordedHouse house = new([new RecordedArea("loft", []) { Name = "Loft" }], [ARecordedHouse.OurThermostat("climate.loft", "loft")]);
 
 		HeatingConfig document = ARecordedHouse.Document();
-		document.Areas.Add(new AreaConfig { AreaId = "loft", Name = "Loft" });
+		document.Areas.Add(new AreaConfig { AreaId = "loft" });
 
 		MergedRooms merged = RoomsFromTheAreas.Merge(
 			HeatingDocument.NothingHeardYet(), document, new Dictionary<string, string> { ["loft"] = "room_001" }, house, house.Resolver(),
@@ -159,7 +158,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	}
 
 	[Fact]
-	public async Task The_room_s_frost_temperature_travels_and_no_limit_travels_as_off()
+	public async Task The_away_temperature_the_house_sensor_limit_and_the_fixed_values_travel()
 	{
 		ARecordedHouse house = new(
 			[ARecordedHouse.Area("stue"), ARecordedHouse.Area("bad")],
@@ -171,24 +170,30 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 			]);
 
 		HeatingConfig document = ARecordedHouse.Document();
-		document.Defaults.FrostTemperature = 6.5;
+		document.Defaults.AwayTemperature = 6.5;
+		document.Global.SensorStaleAfterMinutes = 90;
 		document.Areas.Add(new AreaConfig { AreaId = "stue" });
-		document.Areas.Add(new AreaConfig { AreaId = "bad", FrostProtection = false });
-
-		IReadOnlyList<RoomRegulation> sending =
-			RoomsFromTheAreas.Regulation(ACabin.WithOneRoom(), document, house.Resolver());
+		document.Areas.Add(new AreaConfig { AreaId = "bad", AwayTemperature = 12 });
 
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
 
-		await open.RoomSettings.SendWhatChangedAsync(sending, CancellationToken.None);
+		await open.RoomSettings.SendWhatChangedAsync(
+			RoomsFromTheAreas.Regulation(ACabin.WithOneRoom(), document, house.Resolver()), CancellationToken.None);
 
 		string stue = Assert.Single(open.Core.Calls, call => call.Json.Contains("climate.stue", StringComparison.Ordinal)).Json;
 		string bad = Assert.Single(open.Core.Calls, call => call.Json.Contains("climate.bad", StringComparison.Ordinal)).Json;
 
-		Assert.Contains("\"frost_temperature\":6.5", stue, StringComparison.Ordinal);
-		Assert.Contains("\"frost_limit\":\"on\"", stue, StringComparison.Ordinal);
-		Assert.Contains("\"frost_limit\":\"off\"", bad, StringComparison.Ordinal);
-		Assert.DoesNotContain("frost_temperature", bad, StringComparison.Ordinal);
+		Assert.Contains("\"away_temperature\":6.5", stue, StringComparison.Ordinal);
+		Assert.Contains("\"away_temperature\":12", bad, StringComparison.Ordinal);
+
+		foreach (string sent in new[] { stue, bad })
+		{
+			Assert.DoesNotContain("frost", sent, StringComparison.Ordinal);
+			Assert.Contains("\"sensor_freshness\":5400", sent, StringComparison.Ordinal);
+			Assert.Contains("\"stuck_reading\":21600", sent, StringComparison.Ordinal);
+			Assert.Contains("\"sensor_spread\":2", sent, StringComparison.Ordinal);
+			Assert.Contains("\"window_delay\":120", sent, StringComparison.Ordinal);
+		}
 	}
 
 	[Fact]
@@ -214,8 +219,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	public async Task A_slot_with_nothing_in_it_travels_as_empty_text_so_the_integration_clears_it()
 	{
 		RoomRegulation room = new(
-			"climate.stue", TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), 0.5, TimeSpan.FromMinutes(2),
-			null, null, null, null, null, null)
+			"climate.stue", TimeSpan.FromHours(4), null, null, null, null, null, null, 5.0)
 		{
 			Slow = new SlowRegulation(true, null, null, null)
 		};
@@ -235,8 +239,7 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 	{
 		SlowFigures inForce = new(TimeSpan.FromHours(3), TimeSpan.FromHours(6), 33.0);
 		RoomRegulation room = new(
-			"climate.stue", TimeSpan.FromMinutes(30), TimeSpan.FromHours(2), 0.5, TimeSpan.FromMinutes(2),
-			null, null, null, null, null, null)
+			"climate.stue", TimeSpan.FromHours(4), null, null, null, null, null, null, 5.0)
 		{
 			Slow = new SlowRegulation(true, inForce, null, null)
 			{

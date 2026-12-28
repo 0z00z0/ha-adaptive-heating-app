@@ -79,16 +79,6 @@ public sealed class TheOutdoorReadingTests
 		Assert.Equal(OutdoorFrom.Sensors, Read(chosen with { StaleAfterMinutes = 120 }).From);
 		Assert.Equal(OutdoorFrom.Forecast, Read(chosen with { StaleAfterMinutes = 60 }).From);
 
-		// Zero switches the rule off, so even a day of silence is believed.
-		DateTimeOffset aDayAgo = Morning.AddDays(-1);
-		OutdoorReading off = TheOutdoorTemperature.Read(
-			States(Sensor(ACabin.OutdoorSensor, -4.0, aDayAgo, Morning.AddMinutes(-10)), Forecast(2.0)),
-			chosen with { StaleAfterMinutes = 0 },
-			Morning,
-			PlannerDefaults.Standard);
-
-		Assert.Equal(OutdoorFrom.Sensors, off.From);
-
 		OutdoorReading Read(OutdoorChoice choice) =>
 			TheOutdoorTemperature.Read(States(states), choice, Morning, PlannerDefaults.Standard);
 	}

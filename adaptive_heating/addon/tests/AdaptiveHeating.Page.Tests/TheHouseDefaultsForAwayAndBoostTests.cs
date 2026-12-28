@@ -15,7 +15,7 @@ using Xunit;
 
 namespace AdaptiveHeating.Page.Tests;
 
-/// <summary>The house's Away and Boost reach every room that sets none, Away never runs below frost, and Boost ends by itself.</summary>
+/// <summary>The house's Away and Boost reach every room that sets none, and Boost ends by itself.</summary>
 public sealed class TheHouseDefaultsForAwayAndBoostTests
 {
 	private const string HouseMode = "input_select.house_mode";
@@ -25,7 +25,7 @@ public sealed class TheHouseDefaultsForAwayAndBoostTests
 	[Fact]
 	public void A_room_with_no_away_or_boost_of_its_own_runs_the_houses_and_a_room_with_its_own_keeps_it()
 	{
-		HeatingConfig document = new() { Defaults = { AwayTemperature = 6, BoostTemperature = 24, FrostTemperature = 5 } };
+		HeatingConfig document = new() { Defaults = { AwayTemperature = 6, BoostTemperature = 24 } };
 		document.Areas.Add(new AreaConfig { AreaId = "own", AwayTemperature = 12, BoostTemperature = 23 });
 		document.Areas.Add(new AreaConfig { AreaId = "inherits" });
 
@@ -35,19 +35,6 @@ public sealed class TheHouseDefaultsForAwayAndBoostTests
 		Assert.Equal(24, rooms["inherits"][HeatingMode.Boost].Value);
 		Assert.Equal(12, rooms["own"][HeatingMode.Away].Value);
 		Assert.Equal(23, rooms["own"][HeatingMode.Boost].Value);
-	}
-
-	// The room's own frost limit counts, own Away or inherited; with no limit Away is what was set.
-	[Theory]
-	[InlineData(5.0, null, 8.0, true, 8.0)]
-	[InlineData(5.0, 4.0, 9.0, true, 9.0)]
-	[InlineData(5.0, null, 8.0, false, 5.0)]
-	public void Away_never_runs_below_the_frost_temperature(double houseAway, double? roomAway, double frost, bool limit, double expected)
-	{
-		HeatingConfig document = new() { Defaults = { AwayTemperature = houseAway } };
-		document.Areas.Add(new AreaConfig { AreaId = "room", AwayTemperature = roomAway, FrostTemperature = frost, FrostProtection = limit });
-
-		Assert.Equal(expected, Composed(document)["room"][HeatingMode.Away].Value);
 	}
 
 	// Started after the end, which is a restart: the end comes from the select's own last change, not from memory.

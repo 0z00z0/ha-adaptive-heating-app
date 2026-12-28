@@ -77,6 +77,9 @@
 		{
 			List<NowCard.Warning> warnings = [];
 
+			if (Model.NotEvaluated is { Length: > 0 } notEvaluated)
+				warnings.Add(new NowCard.Warning("not-evaluated", "warn", notEvaluated, NotEvaluatedHelp));
+
 			if (Model.NotResponding is { Length: > 0 } notResponding)
 				warnings.Add(new NowCard.Warning("not-responding", "warn", notResponding, NotRespondingHelp));
 
@@ -104,6 +107,10 @@
 		builder => builder.AddContent(
 			0,
 			$"{string.Join(", ", shared.Select(Model.NameOf))}: another integration's thermostat drives this as well. The two work against each other, so remove one of them.");
+
+	private static readonly RenderFragment NotEvaluatedHelp = @<text>
+		The integration no longer works out this room's heating, so its heaters stay as they are. Restart Home Assistant.
+	</text>;
 
 	private static readonly RenderFragment NotRespondingHelp = @<text>
 		The room runs on the heaters that still answer, so one that dropped out while it was on may still be on.

@@ -101,7 +101,7 @@ public class HouseModeConfig
 	[YamlIgnore]
 	public bool HasAwayOption => Options.Any(o => o.Kind == ModeKind.Away);
 
-	/// <summary>The upper limit while asleep: the option's clamp, else the period that sets it, else one named <c>night</c>.</summary>
+	/// <summary>The upper limit while asleep: the option's clamp, else the first period that sets it, else <c>null</c>. Never a period's name.</summary>
 	public static TimePeriodConfig? SleepClampPeriodFor(HouseModeOptionConfig option, IReadOnlyList<TimePeriodConfig> periods)
 	{
 		ArgumentNullException.ThrowIfNull(option);
@@ -110,12 +110,7 @@ public class HouseModeConfig
 		if (option.ClampPeriodId is { Length: > 0 } clamp)
 			return periods.ByKey(clamp);
 
-		TimePeriodConfig? bySetsMode = periods.FirstOrDefault(p =>
-			p.SetsModeId is { Length: > 0 } && p.SetsModeId.SameName(option.Key));
-		if (bySetsMode is not null)
-			return bySetsMode;
-
-		return periods.ByName("night");
+		return periods.FirstOrDefault(p => p.SetsModeId is { Length: > 0 } && p.SetsModeId.SameName(option.Key));
 	}
 }
 

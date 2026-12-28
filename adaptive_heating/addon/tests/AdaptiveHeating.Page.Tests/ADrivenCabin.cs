@@ -101,7 +101,6 @@ internal sealed class ADrivenCabin
 			open.Areas,
 			() => document,
 			new HistoricalScheduler(startsAt ?? ACabin.Typed),
-			defaultGate: null,
 			NullLoggerFactory.Instance,
 			() => new SunTimes(null, null),
 			lastPeriod: null,

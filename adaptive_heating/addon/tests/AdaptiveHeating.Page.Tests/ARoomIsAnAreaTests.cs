@@ -96,14 +96,18 @@ public sealed class ARoomIsAnAreaTests
 	}
 
 	[Fact]
-	public void An_Area_whose_only_heater_is_unavailable_is_skipped_with_the_reason_naming_availability()
+	public void An_Area_whose_only_heater_does_not_answer_is_a_room_and_one_whose_only_heater_is_disabled_is_none()
 	{
 		ARecordedHouse house = new(
-			[ARecordedHouse.Area("stue")],
-			[ARecordedHouse.Heater("switch.stue", "stue") with { Available = false }]);
+			[ARecordedHouse.Area("bod"), ARecordedHouse.Area("stue")],
+			[
+				ARecordedHouse.Heater("switch.bod", "bod") with { Available = false },
+				ARecordedHouse.Heater("switch.stue", "stue") with { Disabled = true }
+			]);
 
+		Assert.Equal(["switch.bod"], house.Resolver().DiscoverArea("bod").Heaters);
 		Assert.Empty(house.Resolver().DiscoverArea("stue").Heaters);
-		Assert.Contains("unavailable", house.Resolver().ExplainWhyNotARoom("stue"), StringComparison.Ordinal);
+		Assert.Contains("disabled", house.Resolver().ExplainWhyNotARoom("stue"), StringComparison.Ordinal);
 	}
 
 	[Fact]

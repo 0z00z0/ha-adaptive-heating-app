@@ -28,7 +28,7 @@ public sealed class NightSetbackTests(ITestOutputHelper output)
 			NightTemperature = 19.0,
 			PeriodTemperature = 19.0,
 			LowestNightTemperature = 16.0,
-			FrostLimit = 10.0,
+			AwayTemperature = 10.0,
 			WarmingRate = rate,
 			OutdoorTemperature = -5.0,
 			HeatLoss = new HeatLossEstimate(loss, heater),
@@ -63,20 +63,20 @@ public sealed class NightSetbackTests(ITestOutputHelper output)
 	}
 
 	[Fact]
-	public void ASetbackNeverFallsBelowTheLowestNightTemperatureOrTheFrostLimit()
+	public void ASetbackNeverFallsBelowTheLowestNightTemperatureOrTheAwayTemperature()
 	{
 		// The fast room left free would cool far below either.
 		SetbackPlan lowest = NightSetback.Plan(Fast with { UntilThePeriodStarts = TimeSpan.FromHours(12) }, Defaults).Plan!;
 		Assert.Equal(16.0, lowest.Temperature);
 
-		SetbackPlan frost = NightSetback.Plan(Fast with { UntilThePeriodStarts = TimeSpan.FromHours(12), LowestNightTemperature = 12.0, FrostLimit = 17.0 }, Defaults).Plan!;
-		Assert.Equal(17.0, frost.Temperature);
+		SetbackPlan away = NightSetback.Plan(Fast with { UntilThePeriodStarts = TimeSpan.FromHours(12), LowestNightTemperature = 12.0, AwayTemperature = 17.0 }, Defaults).Plan!;
+		Assert.Equal(17.0, away.Temperature);
 	}
 
 	[Fact]
 	public void ASetbackNeverFallsBelowTheThermostatsOwnMinimumAndSaysSo()
 	{
-		NightSetbackInputs longNight = Fast with { UntilThePeriodStarts = TimeSpan.FromHours(12), LowestNightTemperature = 12.0, FrostLimit = 5.0 };
+		NightSetbackInputs longNight = Fast with { UntilThePeriodStarts = TimeSpan.FromHours(12), LowestNightTemperature = 12.0, AwayTemperature = 5.0 };
 
 		SetbackVerdict above = NightSetback.Plan(longNight with { ThermostatMinimum = 14.0 }, Defaults);
 		SetbackVerdict below = NightSetback.Plan(longNight with { ThermostatMinimum = 7.0 }, Defaults);

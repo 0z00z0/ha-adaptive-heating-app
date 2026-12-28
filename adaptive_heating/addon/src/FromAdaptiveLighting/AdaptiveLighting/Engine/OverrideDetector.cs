@@ -28,17 +28,14 @@ public enum ChangeOrigin
 internal sealed class OverrideDetector
 {
 	private readonly GlobalConfig _global;
-	private readonly bool? _roomTreatsAutomationsAsManual;
 	private readonly Func<string?> _ownUserId;
 
-	// roomTreatsAutomationsAsManual null follows the house; ownUserId is read at each change, as it is learned late.
+	// ownUserId is read at each change, as it is learned late.
 	public OverrideDetector(
 		GlobalConfig global,
-		bool? roomTreatsAutomationsAsManual = null,
 		Func<string?>? ownUserId = null)
 	{
 		_global = global ?? throw new ArgumentNullException(nameof(global));
-		_roomTreatsAutomationsAsManual = roomTreatsAutomationsAsManual;
 		_ownUserId = ownUserId ?? (() => null);
 	}
 
@@ -71,7 +68,7 @@ internal sealed class OverrideDetector
 	{
 		ChangeOrigin.PhysicalDevice or ChangeOrigin.HaUser => true,
 		// Read at the call, not copied at construction: the house value is the live document's.
-		ChangeOrigin.Automation => _roomTreatsAutomationsAsManual ?? _global.TreatAutomationsAsManual,
+		ChangeOrigin.Automation => _global.TreatAutomationsAsManual,
 		_ => false
 	};
 }

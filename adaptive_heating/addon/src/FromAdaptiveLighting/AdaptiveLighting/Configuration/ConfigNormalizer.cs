@@ -56,7 +56,6 @@ public static class ConfigNormalizer
 
 		// Null and not an empty string: both read as unset, and only null is omitted by the serialiser, so an
 		// emptied field would put its key back into every document.
-		global.GateEntity = Blank(global.GateEntity);
 		global.OutdoorSensor = Blank(global.OutdoorSensor);
 		global.ForecastEntity = Blank(global.ForecastEntity);
 		global.ArrivalCalendar = Blank(global.ArrivalCalendar);
@@ -70,8 +69,6 @@ public static class ConfigNormalizer
 		foreach (AreaConfig area in config.Areas)
 		{
 			area.AreaId = area.AreaId?.Trim() ?? "";
-			area.Name = Blank(area.Name);
-
 			area.ExcludeEntities = Trimmed(area.ExcludeEntities);
 		}
 

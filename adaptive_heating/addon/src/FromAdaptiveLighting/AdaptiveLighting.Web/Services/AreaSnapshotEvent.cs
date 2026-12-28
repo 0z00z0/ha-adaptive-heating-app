@@ -94,9 +94,6 @@ public sealed record AreaSnapshotEvent
 	[JsonPropertyName("levels_from_room")]
 	public bool? LevelsFromRoom { get; init; }
 
-	[JsonPropertyName("is_anyone_home")]
-	public bool? IsAnyoneHome { get; init; }
-
 	[JsonPropertyName("mode_forced_kind")]
 	public string? ModeForcedKind { get; init; }
 
@@ -140,7 +137,6 @@ public sealed record AreaSnapshotEvent
 			Enum.TryParse(AutoOnBlockedBy, out AutoOnBlock block) ? block : null,
 			AutoOnBlockingEntity,
 			LevelsFromRoom,
-			IsAnyoneHome,
 			Enum.TryParse(ModeForcedKind, out ModeKind kind) && Enum.TryParse(ModeForcedSource, out ModeForceSource source)
 				? new ForcedMode(kind, ModeForcedOption ?? "", source, ModeForcedBy, ModeForcedByState)
 				: null,

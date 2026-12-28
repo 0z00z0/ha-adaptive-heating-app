@@ -149,7 +149,7 @@ public sealed class OnlyAnAdministratorReachesSettingsTests
 			WebApplicationFactory<Program> factory = new();
 
 			HeatingConfig document = ARecordedHouse.Document();
-			document.Areas = [new AreaConfig { AreaId = Room, Name = "Living room" }];
+			document.Areas = [new AreaConfig { AreaId = Room }];
 			File.WriteAllText(Path.Combine(data.FullName, "heating.json"), HeatingConfigDocument.Serialize(document));
 
 			WebApplicationFactory<Program> running = factory.WithWebHostBuilder(host =>

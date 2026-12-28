@@ -282,6 +282,10 @@ public static class RoomFacts
 		return card.HoldEndsAt is { } ends && ends > now ? $"Back to the schedule {In(ends, now)}" : null;
 	}
 
+	/// <summary>When the room was last evaluated, to the minute and with its date.</summary>
+	public static string NotEvaluated(DateTimeOffset since) =>
+		$"Stopped updating, last {since.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}";
+
 	/// <summary>How many of the room's heaters have stopped answering, or <c>null</c> while every one answers.</summary>
 	/// <remarks>Read off the count the integration published, never off Home Assistant.</remarks>
 	public static string? NotResponding(RoomCard card)

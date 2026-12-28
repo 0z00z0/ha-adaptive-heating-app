@@ -7,14 +7,10 @@ namespace Adaptive.Engine;
 // next read.
 public static class AreaNaming
 {
-	// Order is the rule: a Name in the document overrules Home Assistant, then the registry's name, then the
-	// area id. A null registryName skips the registry, which is what a caller with no connection has.
+	// Order is the rule: the registry's name, then the area id. A null registryName skips the registry, which is what a caller with no connection has.
 	public static string? Resolve(AreaConfig area, Func<string, string?>? registryName)
 	{
 		ArgumentNullException.ThrowIfNull(area);
-
-		if (Named(area.Name) is { } stated)
-			return stated;
 
 		if (Named(area.AreaId) is not { } areaId)
 			return null;
@@ -48,7 +44,7 @@ public static class AreaNaming
 		}
 	}
 
-	// Whitespace is not a name: a hand-edited Name of "  " must fall through to the id.
+	// Whitespace is not a name: a blank one must fall through to the id.
 	private static string? Named(string? candidate) => string.IsNullOrWhiteSpace(candidate) ? null : candidate;
 
 	private static Func<string, string?>? NameSource(IAreaRegistry? registry) =>

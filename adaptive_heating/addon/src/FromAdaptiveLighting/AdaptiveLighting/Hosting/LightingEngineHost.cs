@@ -113,9 +113,6 @@ public sealed class HeatingDocumentHost
 		_logLevel = logLevel ?? NoLogLevelControl.Instance;
 	}
 
-	/// <summary>The add-on's built-in enable switch, the gate when the document names none.</summary>
-	public string? DefaultGateEntity => AddOnSwitch.EntityId;
-
 	/// <summary>The house-wide things the add-on did to itself: it started, or a save was taken up.</summary>
 	public IObservable<EngineNotice> Notices => _notices;
 

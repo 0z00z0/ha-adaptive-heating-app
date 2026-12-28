@@ -8,7 +8,7 @@ public sealed record SetupWarningLine(string Name, string Consequence, string? N
 
 /// <summary>Turns a <see cref="SetupPlan"/> into the words the re-setup warning shows.</summary>
 /// <remarks>
-///     The three things counted are the three <c>AreaSetupService.Apply</c> destroys, and they are read off the
+///     The two things counted are the two <c>AreaSetupService.Apply</c> destroys, and they are read off the
 ///     plan, never off the document, so the warning cannot describe a different rebuild from the one about to happen.
 /// </remarks>
 public static class SetupWarning
@@ -27,36 +27,17 @@ public static class SetupWarning
 	}
 
 	/// <summary>One line per row the plan rebuilds, in the plan's own order.</summary>
-	public static IReadOnlyList<SetupWarningLine> Lines(SetupPlan plan, HeatingConfig config)
+	public static IReadOnlyList<SetupWarningLine> Lines(SetupPlan plan, Func<string, string>? nameOf)
 	{
 		ArgumentNullException.ThrowIfNull(plan);
-		ArgumentNullException.ThrowIfNull(config);
 
-		List<SetupWarningLine> lines = [];
-
-		// A document can carry two rows for one area id, and Plan emits one rebuild per row. Rows are taken by
-		// position among those sharing an id, never by first match, or the second rebuild would be warned about
-		// under the first row's custom name.
-		ILookup<string, AreaConfig> rows = config.Areas
-			.Where(candidate => candidate.AreaId is { Length: > 0 })
-			.ToLookup(candidate => candidate.AreaId!, StringComparer.Ordinal);
-
-		Dictionary<string, int> taken = new(StringComparer.Ordinal);
-
-		foreach (AreaRebuildPlan rebuild in plan.Rebuilds)
-		{
-			int position = taken.GetValueOrDefault(rebuild.AreaId);
-			taken[rebuild.AreaId] = position + 1;
-
-			AreaConfig? area = rows[rebuild.AreaId].ElementAtOrDefault(position);
-
-			lines.Add(new SetupWarningLine(
-				area?.DisplayName ?? rebuild.AreaId,
-				Consequence(rebuild, area?.Name),
-				rebuild.SkipReason is { Length: > 0 } reason ? $"It {reason}" : null));
-		}
-
-		return lines;
+		return
+		[
+			.. plan.Rebuilds.Select(rebuild => new SetupWarningLine(
+				nameOf?.Invoke(rebuild.AreaId) ?? rebuild.AreaId,
+				Consequence(rebuild),
+				rebuild.SkipReason is { Length: > 0 } reason ? $"It {reason}" : null))
+		];
 	}
 
 	/// <summary>The sentence about rooms the run adds, or <c>null</c> when it adds none.</summary>
@@ -75,16 +56,9 @@ public static class SetupWarning
 		return $"{Count(plan.NewAreas.Count, "new room")} will be added, switched off: {string.Join(", ", names)}.";
 	}
 
-	private static string Consequence(AreaRebuildPlan rebuild, string? customName)
+	private static string Consequence(AreaRebuildPlan rebuild)
 	{
 		List<string> losses = [];
-
-		if (rebuild.HasCustomName)
-		{
-			losses.Add(customName is { Length: > 0 } name
-				? $"its custom name (“{name}”)"
-				: "its custom name");
-		}
 
 		if (rebuild.PinnedEntityCount > 0)
 			losses.Add($"{Count(rebuild.PinnedEntityCount, "hand-picked entity", "hand-picked entities")}");

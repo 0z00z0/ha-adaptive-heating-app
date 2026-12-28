@@ -17,4 +17,15 @@ public static class DocumentWrite
 
 		return host.Save(draft, new StampCheck(stamp, ConfigStamp.OfDocument));
 	}
+
+	/// <summary>Writes the master switch and nothing else, over the document as the file holds it.</summary>
+	public static SaveResult SetHeatingOn(HeatingDocumentHost host, bool on)
+	{
+		ArgumentNullException.ThrowIfNull(host);
+
+		HeatingConfig document = host.Store.Load();
+		document.Global.Enabled = on;
+
+		return host.Save(document);
+	}
 }

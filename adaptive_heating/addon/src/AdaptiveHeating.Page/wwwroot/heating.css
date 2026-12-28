@@ -187,18 +187,12 @@
 	.commit-bar:has(.info-panel) { z-index: 41; }
 }
 
-/* The first-run board's people chips. A name wraps: it is never cut. */
-.comm-sheet .people-row { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; padding: 0; }
-.person-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--t-sm); max-width: 100%; cursor: pointer; }
-.person-chip-name { font-weight: var(--w-semi); overflow-wrap: anywhere; }
-.person-chip-state { color: var(--ink-3); font-size: var(--t-xs); }
-.person-chip.home .person-chip-state { color: var(--ok); }
-.person-chip.out { opacity: 0.55; background: none; border-color: var(--line); }
-.person-chip.out .person-chip-name { text-decoration: line-through; }
-.person-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--ink-3); background: transparent; }
-.person-dot.home { background: var(--ok); border-color: var(--ok); }
-.person-dot.unknown { border-style: dashed; }
 /* ==== end A. Components only lighting's first design draws ==== */
+
+/* ==== A button that is only an icon ==== */
+.icon-only { display: inline-flex; align-items: center; justify-content: center; }
+.icon-only svg { width: 1.25em; height: 1.25em; }
+/* ==== end A button that is only an icon ==== */
 
 /* ==== H. House mode settings ==== */
 .reset-grace { line-height: 2; font-size: var(--t-sm); color: var(--ink); }
@@ -225,6 +219,8 @@
 .rt-now { font-size: var(--t-sm); font-weight: var(--w-semi); font-variant-numeric: tabular-nums; }
 .rt-now small { font-weight: var(--w-body); color: var(--ink-3); }
 .rt-rate { font-size: var(--t-xs); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rt-stopped { display: block; font-size: var(--t-xs); color: var(--ink); font-variant-numeric: tabular-nums; }
+.rt-stopped .bang { margin-right: 5px; vertical-align: -4px; }
 .rt-graph { display: block; width: 100%; }
 .rt-plot { position: relative; display: block; height: 104px; padding-left: 38px; }
 .rt-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }

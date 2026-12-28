@@ -1,7 +1,9 @@
+using System.Net;
 using System.Security.Claims;
 
 using AdaptiveHeating.AddOn.Ingress;
 
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
 using Xunit;
@@ -28,6 +30,34 @@ public sealed class IngressIdentityTests
 		// The control: without this failing, the check above proves nothing about what it refuses.
 		Assert.False(OnPort8099.IsIngress(Arriving(on: 8098)));
 		Assert.False(OnPort8099.IsIngress(Arriving(on: 80)));
+	}
+
+	[Theory]
+	[InlineData("172.30.32.2", true)]
+	[InlineData("::ffff:172.30.32.2", true)]
+	[InlineData("127.0.0.1", true)]
+	[InlineData("::1", true)]
+	[InlineData("172.30.33.5", false)]
+	[InlineData("::ffff:172.30.33.5", false)]
+	[InlineData("172.30.32.1", false)]
+	[InlineData(null, false)]
+	public async Task Another_app_on_the_box_is_refused_before_anything_reads_its_headers(string? from, bool served)
+	{
+		bool read = false;
+		ApplicationBuilder pipeline = new(new NoServices());
+		pipeline.UseOnlyTheIngress(OnPort8099);
+		pipeline.Run(_ =>
+		{
+			read = true;
+			return Task.CompletedTask;
+		});
+
+		HttpContext context = Arriving(on: 8099, from);
+		context.Request.Headers["X-Remote-User-Id"] = "an-administrator";
+		await pipeline.Build()(context);
+
+		Assert.Equal(served, read);
+		Assert.Equal(served ? StatusCodes.Status200OK : StatusCodes.Status403Forbidden, context.Response.StatusCode);
 	}
 
 	[Fact]
@@ -78,10 +108,16 @@ public sealed class IngressIdentityTests
 		Assert.Null(IngressIdentity.Read(context.Request));
 	}
 
-	private static HttpContext Arriving(int on)
+	private sealed class NoServices : IServiceProvider
+	{
+		public object? GetService(Type serviceType) => null;
+	}
+
+	private static HttpContext Arriving(int on, string? from = "172.30.32.2")
 	{
 		DefaultHttpContext context = new();
 		context.Connection.LocalPort = on;
+		context.Connection.RemoteIpAddress = from is null ? null : IPAddress.Parse(from);
 
 		return context;
 	}

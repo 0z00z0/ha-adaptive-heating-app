@@ -16,7 +16,11 @@ internal static class PeriodRules
 			.Select(g => g.Key);
 
 		foreach (string key in duplicateKeys)
-			result.AddError($"Two periods share the id '{key}'. Give one of them an Id of its own, or delete it and add it again.");
+			result.AddError($"Two periods share the id '{key}'. Ids are issued once and never edited; give one of them back its own, or delete it and add it again.");
+
+		// A missing id is an error, never a lookup by name.
+		foreach (TimePeriodConfig period in periods.Where(p => p.Key.Length == 0))
+			result.AddError($"Period '{period.Name}' has no Id. Delete it and add it again.");
 
 		Dictionary<TimeOnly, string> fixedStarts = new();
 

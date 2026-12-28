@@ -24,7 +24,6 @@ public static class SetupAgainEffects
 		]),
 		new("Neighbouring room", [nameof(AreaConfig.Neighbour)]),
 		new("Excluded entities", [nameof(AreaConfig.ExcludeEntities)]),
-		new("Room name", [nameof(AreaConfig.Name)]),
 		new("Room settings", [], CoversTheRest: true)
 	];
 

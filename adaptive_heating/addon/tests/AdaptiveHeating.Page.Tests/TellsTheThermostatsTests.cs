@@ -31,6 +31,22 @@ public sealed class TellsTheThermostatsTests
 	}
 
 	[Fact]
+	public async Task A_warming_rate_back_at_its_starting_value_is_sent_as_not_measured()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		TellsTheThermostats store = Store(open);
+
+		store.SetLearntByHand(ACabin.RoomId, LearntKind.WarmingRate, 1.75);
+		store.SetLearntByHand(ACabin.RoomId, LearntKind.WarmingRate, null);
+		store.ResetLearnt(ACabin.RoomId, LearntKind.WarmingRate);
+		await store.SendWhatIsWaitingAsync(CancellationToken.None);
+
+		// The integration reads a rate it is sent as a measured one.
+		Assert.Equal([true, false, false], open.Core.Calls.Select(call => call.Json.Contains(HeatingActions.DegreesPerHour, StringComparison.Ordinal)));
+	}
+
+	[Fact]
 	public async Task A_band_set_by_hand_reaches_the_regulation_action()
 	{
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync();

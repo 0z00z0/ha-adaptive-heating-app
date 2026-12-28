@@ -113,8 +113,7 @@ public sealed class AnOutdoorCardThatDidNotArriveTests
 	/// <summary>Both chosen sensors quiet past the house's stale-after limit, which is what two dead batteries look like, and a forecast above them.</summary>
 	private static List<EntityState> EveryOutdoorSensorQuiet()
 	{
-		// An outdoor sensor is out only after the house's stale-after limit, never after a room sensor's freshness.
-		DateTimeOffset longAgo = Morning - TimeSpan.FromMinutes(new GlobalConfig().OutdoorSensorStaleAfterMinutes) - TimeSpan.FromMinutes(5);
+		DateTimeOffset longAgo = Morning - TimeSpan.FromMinutes(new GlobalConfig().SensorStaleAfterMinutes) - TimeSpan.FromMinutes(5);
 
 		return States(
 			Sensor(ACabin.OutdoorSensor, -4.0, longAgo),

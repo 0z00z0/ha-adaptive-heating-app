@@ -9,9 +9,9 @@ internal static class ValidationRanges
 	internal const double MinTemperature = 2;
 	internal const double MaxTemperature = 30;
 
-	// The frost and the lowest night temperature. Below the thermostat's own bounds: the device's minimum still
-	// holds wherever either is written.
-	internal const double MinFrostTemperature = -20;
+	// The lowest night temperature. Below the thermostat's own bounds: the device's minimum still holds where it is
+	// written.
+	internal const double MinNightTemperature = -20;
 
 	/// <summary>The period a reference names, or <c>null</c> when nothing does.</summary>
 	internal static TimePeriodConfig? PeriodWithKey(IReadOnlyList<TimePeriodConfig> periods, string? key) =>

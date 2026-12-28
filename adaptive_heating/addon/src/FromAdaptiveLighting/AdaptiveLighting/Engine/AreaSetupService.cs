@@ -16,8 +16,8 @@ public sealed record SetupPlan(
 /// <summary>One Area a "set up rooms again" run will not add, and why.</summary>
 public sealed record SkippedArea(string AreaId, string Reason);
 
-/// <summary>One existing room's rebuild; the three counts are what a rebuild destroys.</summary>
-public sealed record AreaRebuildPlan(string AreaId, int PinnedEntityCount, int OverrideCount, bool HasCustomName)
+/// <summary>One existing room's rebuild; the two counts are what a rebuild destroys.</summary>
+public sealed record AreaRebuildPlan(string AreaId, int PinnedEntityCount, int OverrideCount)
 {
 	/// <summary>Why the Area does not qualify, set only where a rebuild would drop the room.</summary>
 	public string? SkipReason { get; init; }
@@ -64,8 +64,7 @@ public static class AreaSetupService
 			rebuilds.Add(new AreaRebuildPlan(
 				areaId,
 				PinnedEntityCount(area),
-				OverrideCount(area),
-				area.Name is { Length: > 0 })
+				OverrideCount(area))
 			{
 				SkipReason = skipReason
 			});
@@ -124,30 +123,6 @@ public static class AreaSetupService
 			.Where(areaId => areaId is { Length: > 0 })
 			.Select(areaId => areaId!);
 
-	// A person with no device tracker is never seeded: one can never resolve to home or away.
-	/// <summary>Names the people Home Assistant knows in <c>Global.Persons</c>, while nobody is named yet; the ids written.</summary>
-	public static IReadOnlyList<string> SeedPersons(HeatingConfig config, IHaContext ha)
-	{
-		ArgumentNullException.ThrowIfNull(config);
-		ArgumentNullException.ThrowIfNull(ha);
-
-		if (config.Global.Persons.Count > 0)
-			return [];
-
-		List<string> persons = [.. ha.GetAllEntities()
-			.Select(entity => entity.EntityId)
-			.Where(entityId => entityId.HasDomain("person"))
-			.Where(entityId => ha.AttrStringList(entityId, "device_trackers").Count > 0)
-			.Distinct(StringComparer.Ordinal)
-			.Order(StringComparer.Ordinal)];
-
-		if (persons.Count == 0)
-			return [];
-
-		config.Global.Persons = persons;
-		return persons;
-	}
-
 	private static int PinnedEntityCount(AreaConfig area) =>
 		(area.Heaters?.Count ?? 0)
 		+ (area.TemperatureSensors?.Count ?? 0)
@@ -160,7 +135,6 @@ public static class AreaSetupService
 	public static int OverrideCount(AreaConfig area) =>
 		(area.OverrideDurationMinutes is not null ? 1 : 0)
 		+ (area.LowestNightTemperature is not null ? 1 : 0)
-		+ (area.FrostTemperature is not null || area.FrostProtection is not null ? 1 : 0)
 		+ (area.AwayTemperature is not null ? 1 : 0)
 		+ (area.BoostTemperature is not null ? 1 : 0);
 }

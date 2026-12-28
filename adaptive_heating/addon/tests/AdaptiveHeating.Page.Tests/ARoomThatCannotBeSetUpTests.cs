@@ -65,7 +65,7 @@ public sealed class ARoomThatCannotBeSetUpTests
 	public void A_fault_is_kept_under_the_room_id_and_under_the_area_where_the_room_has_none()
 	{
 		HeatingDocument held = new(
-			[new RoomSlice("room_002", "Loft", RoomSensorSettings.Standard(PlannerDefaults.Standard), RoomLearntNumbers.Starting(PlannerDefaults.Standard)) { AreaId = "loft" }],
+			[new RoomSlice("room_002", "Loft", RoomLearntNumbers.Starting(PlannerDefaults.Standard)) { AreaId = "loft" }],
 			HeatingDocument.NothingHeardYet().Versions);
 
 		HeatingConfig document = Document(loftEnabled: true);
@@ -80,7 +80,7 @@ public sealed class ARoomThatCannotBeSetUpTests
 		RoomLearntNumbers starting = RoomLearntNumbers.Starting(PlannerDefaults.Standard);
 		RoomLearntNumbers learnt = starting with { WarmingRate = starting.WarmingRate with { SystemValue = 1.35, MeasurementCount = 47 } };
 		HeatingDocument held = new(
-			[new RoomSlice("room_001", "Living room", RoomSensorSettings.Standard(PlannerDefaults.Standard), learnt) { AreaId = "stue" }],
+			[new RoomSlice("room_001", "Living room", learnt) { AreaId = "stue" }],
 			HeatingDocument.NothingHeardYet().Versions);
 
 		HeatingConfig moved = ARecordedHouse.Document();

@@ -65,7 +65,8 @@ public sealed class ThePeriodTrackerTests
 			CoreUnderTest.State(HouseMode, "Hjemme", """{ "options": ["Hjemme", "Sover", "Borte"] }"""),
 			CoreUnderTest.State(Dropdown, Theirs, """{ "options": ["Morgen", "Natt"] }"""));
 
-		DateTimeOffset start = Day + TimeSpan.FromHours(23.5);
+		// A day earlier than the others: the pause this ends in is kept per process and would silence theirs.
+		DateTimeOffset start = Day - TimeSpan.FromDays(1) + TimeSpan.FromHours(23.5);
 		HistoricalScheduler scheduler = new(start);
 		LogUnderTest<ModeMonitor> log = new();
 

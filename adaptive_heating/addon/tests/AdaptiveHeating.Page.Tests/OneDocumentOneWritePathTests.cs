@@ -120,12 +120,86 @@ public sealed class OneDocumentOneWritePathTests
 	}
 
 	[Fact]
+	public void Removed_keys_load_without_a_warning_and_are_gone_after_the_next_save()
+	{
+		AHostedDocument document = AHostedDocument.Holding(
+			$"""
+			{HeatingConfigDocument.RootKey}:
+			  ConfigName: Cabin
+			  Global:
+			    ForecastEntity: weather.cabin
+			    Persons:
+			    - person.anna
+			    AwayDebounceMinutes: 5
+			    GateEntity: input_boolean.heating_on
+			    GateActiveWhenOff: true
+			    WarmUpSource: OutdoorSensor
+			    PassCadenceSeconds: 30
+			    SelfEchoWindowSeconds: 20
+			    OutdoorSensorStaleAfterMinutes: 45
+			    CommandLog: true
+			    TreatAutomationsAsManual: true
+			  Defaults:
+			    Enabled: true
+			    FrostTemperature: 7
+			    FrostProtection: false
+			  Areas:
+			  - AreaId: kitchen
+			    Name: Spisestue
+			    Enabled: true
+			    TreatAutomationsAsManual: false
+			    FrostTemperature: 9
+			    FrostProtection: true
+			""");
+
+		SaveResult loaded = document.Host.Reload();
+
+		Assert.Equal(SaveStatus.Saved, loaded.Status);
+		Assert.Empty(loaded.Validation.Errors);
+		Assert.Empty(loaded.Validation.Warnings);
+
+		HeatingConfig config = document.Host.Store.Load();
+		Assert.True(document.Host.Save(config).Written);
+
+		string written = File.ReadAllText(document.Host.Store.FilePath);
+
+		foreach (string key in new[]
+			{
+				"ConfigName", "Persons", "AwayDebounceMinutes", "GateEntity", "GateActiveWhenOff", "WarmUpSource",
+				"PassCadenceSeconds", "SelfEchoWindowSeconds", "OutdoorSensorStaleAfterMinutes", "CommandLog",
+				"FrostTemperature", "FrostProtection", "Spisestue"
+			})
+			Assert.DoesNotContain(key, written, StringComparison.Ordinal);
+
+		// The house's own answer stays; the room's does not.
+		Assert.Contains("TreatAutomationsAsManual: true", written, StringComparison.Ordinal);
+		Assert.DoesNotContain("TreatAutomationsAsManual: false", written, StringComparison.Ordinal);
+	}
+
+	[Theory]
+	[InlineData("    Enabled: false\n", false)]
+	[InlineData("    Enabled: true\n", true)]
+	[InlineData("", true)]
+	public void A_room_that_followed_the_house_keeps_the_state_it_ran_in(string houseAnswer, bool runs)
+	{
+		AHostedDocument document = AHostedDocument.Holding(
+			$"{HeatingConfigDocument.RootKey}:\n  Defaults:\n    AwayTemperature: 6\n{houseAnswer}"
+			+ "  Areas:\n  - AreaId: follows\n  - AreaId: \"on\"\n    Enabled: true\n  - AreaId: \"off\"\n    Enabled: false\n");
+
+		Assert.True(document.Host.Save(document.Host.Store.Load()).Written);
+
+		// Read back from the file as saved, where the house's answer is no longer written.
+		HeatingConfig again = document.Host.Store.Load();
+
+		Assert.Equal([runs, true, false], again.Areas.Select(area => area.Enabled));
+	}
+
+	[Fact]
 	public void A_document_naming_the_forecast_with_no_forecast_entity_is_saved_with_a_warning()
 	{
 		AHostedDocument document = AHostedDocument.Holding(HeatingConfigDocument.Serialize(ARecordedHouse.Document()));
 
 		HeatingConfig naming = document.Host.Store.Load();
-		naming.Global.WarmUpSource = WarmUpSource.Forecast;
 		naming.Global.ForecastEntity = null;
 
 		SaveResult saved = document.Host.Save(naming);
@@ -354,16 +428,16 @@ public sealed class OneDocumentOneWritePathTests
 			  SavedAt: 2099-01-01T00:00:00Z
 			  Global:
 			    ForecastEntity: weather.cabin
-			    PassCadenceSeconds: 45
+			    CycleMinutes: 45
 			""");
 
 		HeatingConfig loaded = document.Host.Store.Load();
 
 		Assert.Equal("weather.cabin", loaded.Global.ForecastEntity);
 
-		// The other direction: 60 is what a fresh document holds, so reading 60 would be a discarded file.
-		Assert.Equal(45, loaded.Global.PassCadenceSeconds);
-		Assert.NotEqual(60, loaded.Global.PassCadenceSeconds);
+		// The other direction: 15 is what a fresh document holds, so reading 15 would be a discarded file.
+		Assert.Equal(45, loaded.Global.CycleMinutes);
+		Assert.NotEqual(new GlobalConfig().CycleMinutes, loaded.Global.CycleMinutes);
 
 		// By construction, not by inspection: nothing on the way to or from the file is handed a clock, so no
 		// comparison against one can be reintroduced without this failing.

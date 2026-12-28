@@ -4,8 +4,8 @@ using AdaptiveHeating.Page.Settings;
 
 namespace AdaptiveHeating.AddOn.Driving;
 
-/// <summary>One room's own gates on this pass: enabled, paused or held while something is on, and who counts as a hand.</summary>
-internal sealed record RoomGates(bool Enabled, string? PausedBy, string? HeldBy, bool AutomationsCountAsHand, TimeSpan HandHoldsFor)
+/// <summary>One room's own gates on this pass: enabled, and paused or held while something is on.</summary>
+internal sealed record RoomGates(bool Enabled, string? PausedBy, string? HeldBy, TimeSpan HandHoldsFor)
 {
 	public RoomVerdict Verdict => new(Enabled, PausedBy, HeldBy);
 
@@ -15,17 +15,13 @@ internal sealed record RoomGates(bool Enabled, string? PausedBy, string? HeldBy,
 		ArgumentNullException.ThrowIfNull(states);
 
 		if (area is null)
-			return new RoomGates(
-				true, null, null, document.Global.TreatAutomationsAsManual, Minutes(document.Defaults.OverrideDurationMinutes));
-
-		AreaSettings effective = area.Effective(document.Defaults);
+			return new RoomGates(true, null, null, Minutes(document.Defaults.OverrideDurationMinutes));
 
 		return new RoomGates(
-			effective.Enabled,
+			area.IsEnabled,
 			FirstThatApplies(area.PauseWhenOn, area.PauseWhenOnInverted is true, states),
 			FirstThatApplies(area.HoldWhenOn, area.HoldWhenOnInverted is true, states),
-			area.TreatAutomationsAsManual ?? document.Global.TreatAutomationsAsManual,
-			Minutes(effective.OverrideDurationMinutes));
+			Minutes(area.Effective(document.Defaults).OverrideDurationMinutes));
 	}
 
 	private static TimeSpan Minutes(int minutes) => TimeSpan.FromMinutes(minutes);

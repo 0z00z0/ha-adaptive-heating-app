@@ -79,15 +79,13 @@ public sealed class TheFirstScanOfTheHouseTests
 	}
 
 	[Fact]
-	public async Task A_first_scan_names_the_tracked_people_and_the_save_check_accepts_them()
+	public async Task A_first_scan_over_a_live_connection_passes_the_save_check()
 	{
 		ARecordedHouse house = AHouseOfThree();
 
 		await using AnOpenConnection open = await AnOpenConnection.StartAsync(
 			null,
-			CoreUnderTest.State(AHostedDocument.Forecast, "sunny", "{ }"),
-			CoreUnderTest.State("person.anna", "home", """{ "device_trackers": ["device_tracker.anna_phone"] }"""),
-			CoreUnderTest.State("person.bo", "not_home", """{ "device_trackers": ["device_tracker.bo_phone"] }"""));
+			CoreUnderTest.State(AHostedDocument.Forecast, "sunny", "{ }"));
 
 		// The save check reads the connection's house; the registry comes from the recorded one.
 		AHostedDocument document = AHostedDocument.Holding(
@@ -101,7 +99,6 @@ public sealed class TheFirstScanOfTheHouseTests
 		HeatingConfig written = document.Host.Store.Load();
 
 		Assert.Equal(["bad", "stue"], written.Areas.Select(area => area.AreaId).Order(StringComparer.Ordinal));
-		Assert.Equal(["person.anna", "person.bo"], written.Global.Persons);
 	}
 
 	[Fact]

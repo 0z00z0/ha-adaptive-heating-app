@@ -8,7 +8,11 @@ using AdaptiveLighting.Web.Services;
 namespace AdaptiveLighting.Web.Presentation;
 
 /// <summary>A room as the grid draws it; Target is null before it has reported one, Rate null unless it is heating up.</summary>
-public sealed record RoomTile(string Name, string? AreaId, double? Target, bool IsHandHeld, double? Measured = null, double? Rate = null, RoomGraph? Graph = null, string? Failure = null);
+public sealed record RoomTile(string Name, string? AreaId, double? Target, bool IsHandHeld, double? Measured = null, double? Rate = null, RoomGraph? Graph = null, string? Failure = null)
+{
+	/// <summary>The room's last evaluation, or <c>null</c> while the integration still evaluates it.</summary>
+	public DateTimeOffset? NotEvaluatedSince { get; init; }
+}
 
 /// <summary>Everything the dashboard holds, decides and says; it never writes the document.</summary>
 public sealed class DashboardPageModel : IPageClock, IDisposable
@@ -125,8 +129,6 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 
 	public HouseModeView? HouseMode { get; private set; }
 
-	public IReadOnlyList<PersonView> People { get; private set; } = [];
-
 	/// <summary>Why a mode could not be switched, which stands until the next press.</summary>
 	public string? ModeMessage { get; private set; }
 
@@ -156,7 +158,7 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	// ---- what the page is looking at -------------------------------------------------------------------
 
 	/// <summary>Whether any room reports the master switch as holding everything.</summary>
-	public bool KillSwitchActive => _snapshots.Any(area => area.KillSwitchActive);
+	public bool KillSwitchActive => !_service.AdaptiveHeatingOn;
 
 	public bool EngineIsRunning => _engine.Fault is null;
 
@@ -173,7 +175,7 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 
 	/// <summary>Whether the house has rooms but none has been switched on yet, with Home Assistant answering.</summary>
 	public bool AwaitingRoomChoice =>
-		AreaView.IsAwaitingRoomChoice(_engine.Current.Areas, _engine.Current.Defaults, _catalog.IsHomeAssistantResponding(_engine.Current.Global));
+		AreaView.IsAwaitingRoomChoice(_engine.Current.Areas, _catalog.IsHomeAssistantResponding(_engine.Current.Global));
 
 	/// <summary>The summary log's rows.</summary>
 	public IReadOnlyList<ActivityRow> LogRows { get; private set; } = [];
@@ -268,16 +270,14 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 	private void ReadHouseState()
 	{
 		HouseMode = _service.GetHouseMode();
-		People = _service.GetPeople();
 	}
 
 	/// <summary>Everything the house bar draws, so it is redrawn only when one of them has moved.</summary>
 	private HouseBarState HouseBar =>
-		new(HouseMode, People.Count, ModeMessage, _modeConfirmation.TextAt(Now));
+		new(HouseMode, ModeMessage, _modeConfirmation.TextAt(Now));
 
 	private readonly record struct HouseBarState(
 		HouseModeView? HouseMode,
-		int PeopleCount,
 		string? ModeMessage,
 		string? ModeConfirmation);
 
@@ -296,7 +296,7 @@ public sealed class DashboardPageModel : IPageClock, IDisposable
 				.Select(room => _cache.Find(room.AreaId, room.Name) is { } snapshot
 					? TileOf(room, snapshot, held, planned)
 					: new RoomTile(room.Name, room.AreaId, null, false))
-				.Select(tile => tile with { Failure = FailureOf(tile.AreaId) })
+				.Select(tile => tile with { Failure = FailureOf(tile.AreaId), NotEvaluatedSince = held.VerdictFor(held.RoomIn(tile.AreaId)?.Id ?? "")?.NotEvaluatedSince })
 		];
 		FailedRooms = [.. _roomTiles.Where(tile => tile.Failure is not null)];
 

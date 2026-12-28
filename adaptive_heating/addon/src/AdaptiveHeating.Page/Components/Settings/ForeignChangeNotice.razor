@@ -1,0 +1,32 @@
+@namespace Adaptive.UI
+@using System.Globalization
+@using AdaptiveLighting.Lamplight.Components.Kit
+@inject IServiceProvider Services
+@inject HaCatalog Catalog
+
+@if (_change is { } change)
+{
+	<div class="notice warn">
+		<span class="info-line">
+			<strong>@(Dropdown is WatchedDropdown.Period ? "Period" : "House mode") changed by something else</strong>
+			<Info Label="Changed by something else" Severity="InfoSeverity.Warn">
+				<span class="info-para">@Catalog.FriendlyNameOrId(change.EntityId) went from @change.From to @change.To at @change.At.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture).</span>
+				<span class="info-para">Adaptive Heating sets this dropdown. Find the automation or app that also sets it, or let Home Assistant decide.</span>
+			</Info>
+		</span>
+	</div>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public WatchedDropdown Dropdown { get; set; }
+
+	// A tick from the page, so the notice re-reads the engine as the page does.
+	[Parameter]
+	public DateTimeOffset Now { get; set; }
+
+	private ForeignChange? _change;
+
+	protected override void OnParametersSet() =>
+		_change = (Services.GetService(typeof(IForeignChanges)) as IForeignChanges)?.To(Dropdown);
+}

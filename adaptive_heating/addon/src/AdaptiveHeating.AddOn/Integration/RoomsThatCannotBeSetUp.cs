@@ -81,7 +81,7 @@ internal sealed class RoomsThatCannotBeSetUp
 				continue;
 
 			// The exclude label and a room switched off are both the owner's act, so neither is a fault.
-			if (resolver.IsExcludedArea(area.AreaId) || !area.Effective(document.Defaults).Enabled)
+			if (resolver.IsExcludedArea(area.AreaId) || !area.IsEnabled)
 				continue;
 
 			yield return (area, error ?? "It could not be set up.");

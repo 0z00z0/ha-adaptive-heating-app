@@ -132,7 +132,7 @@ public static class RoomTemperatures
 		double? home = highest ?? ValueIn(area, inForce);
 		double? cap = highest is null ? ValueIn(area, upperLimit) : null;
 
-		// The room's own value, else the house's; Away is already held at the frost limit.
+		// The room's own value, else the house's.
 		Put(values, room, HeatingMode.Away, effective.AwayTemperature, null);
 		Put(values, room, HeatingMode.Boost, effective.BoostTemperature, null);
 

@@ -57,10 +57,8 @@ public sealed record ForcedMode(
 /// <summary>An immutable snapshot of everything house-wide an area needs.</summary>
 // The orchestrator owns the stream of these; areas only read them. ActiveKind is the kind of the option the
 // select stands on, Normal when unconfigured, and is the whole answer on which mode the house is in.
-// KillSwitchActive forbids the engine from commanding anything. IsAnyoneHome is published so a person can see
-// the trackers working and is never composed in, so a phone left on a worktop cannot hold a house away.
+// KillSwitchActive forbids the engine from commanding anything.
 public sealed record HouseState(
-	bool IsAnyoneHome,
 	ModeKind ActiveKind,
 	bool KillSwitchActive)
 {
@@ -79,6 +77,6 @@ public sealed record HouseState(
 	// ActiveKind and ModeValue have not moved.
 	public ForcedMode? Forced { get; init; }
 
-	/// <summary>The state the engine starts in, before presence and mode have reported.</summary>
-	public static readonly HouseState Initial = new(true, ModeKind.Normal, false);
+	/// <summary>The state the engine starts in, before the mode has reported.</summary>
+	public static readonly HouseState Initial = new(ModeKind.Normal, false);
 }

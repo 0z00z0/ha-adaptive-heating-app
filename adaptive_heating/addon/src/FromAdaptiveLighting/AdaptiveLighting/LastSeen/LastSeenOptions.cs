@@ -38,8 +38,8 @@ public sealed class LastSeenOptions
 	// Lighting's own defaults as values: the heating document carries no motion or illuminance settings, and the
 	// buckets only sort the cache into files.
 
-	/// <summary>The label that files an entity as motion, the engine's escape hatch for odd presence hardware.</summary>
-	public string MotionLabel { get; init; } = "adaptive_motion";
+	/// <summary>Id of the label that files an entity as motion. Empty, as the engine's default: none.</summary>
+	public string MotionLabel { get; init; } = string.Empty;
 
 	/// <summary>The binary-sensor device classes filed as motion.</summary>
 	public IReadOnlyList<string> MotionDeviceClasses { get; init; } = ["motion", "occupancy", "presence"];

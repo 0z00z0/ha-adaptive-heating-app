@@ -11,16 +11,13 @@ namespace AdaptiveHeating.AddOn.Integration;
 internal sealed record RoomRegulation(
 	string Thermostat,
 	TimeSpan FreshWindow,
-	TimeSpan StuckWindow,
-	double Spread,
-	TimeSpan WindowDelay,
 	IReadOnlyList<string>? Heaters,
 	IReadOnlyList<string>? TemperatureSensors,
 	string? WindowSensor,
 	string? PowerSensor,
 	string? Neighbour,
 	string? OutdoorSensor,
-	double? FrostTemperature = null)
+	double AwayTemperature)
 {
 	/// <summary>What the room page left out of this room, always sent so the call names every room slot.</summary>
 	public IReadOnlyList<string> LeftOut { get; init; } = [];
@@ -128,9 +125,6 @@ internal sealed class TellsEachRoomItsSettings
 		string.Join(
 			'|',
 			Number(room.FreshWindow.TotalSeconds),
-			Number(room.StuckWindow.TotalSeconds),
-			Number(room.Spread),
-			Number(room.WindowDelay.TotalSeconds),
 			string.Join(',', room.Heaters ?? []),
 			// Null is "detected" and empty is "none": two different instructions to the room.
 			room.TemperatureSensors is { } sensors ? string.Join(',', sensors) : "detected",
@@ -139,7 +133,7 @@ internal sealed class TellsEachRoomItsSettings
 			string.Join(',', room.LeftOut),
 			room.Neighbour ?? "",
 			room.OutdoorSensor ?? "",
-			room.FrostTemperature is { } frost ? Number(frost) : "none",
+			Number(room.AwayTemperature),
 			room.CycleLength is { } cycle ? Number(cycle.TotalSeconds) : "",
 			room.Slow is not { } slow ? "" : string.Join(
 				',',

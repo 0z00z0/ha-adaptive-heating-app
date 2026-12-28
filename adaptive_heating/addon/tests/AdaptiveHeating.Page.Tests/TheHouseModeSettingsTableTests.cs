@@ -164,7 +164,6 @@ public sealed class TheHouseModeSettingsTableTests
 			recorded,
 			() => document,
 			scheduler,
-			defaultGate: null,
 			NullLoggerFactory.Instance,
 			() => new SunTimes(null, null),
 			lastPeriod: null,

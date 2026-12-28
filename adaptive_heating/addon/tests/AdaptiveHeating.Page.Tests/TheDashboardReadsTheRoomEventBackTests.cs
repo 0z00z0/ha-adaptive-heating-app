@@ -28,7 +28,7 @@ public sealed class TheDashboardReadsTheRoomEventBackTests
 		AreaSnapshot sent = new(
 			"Living room", AreaState.OverriddenOn, TransitionReason.ManualOn, ModeKind.Away, true, "Morning", 21.5, 20.25,
 			at, at.AddMinutes(-1), at.AddHours(2), at, "Away", "stue", AutoOnBlock.EntityOn, "input_boolean.fire",
-			true, false, new ForcedMode(ModeKind.Away, "Away", ModeForceSource.WhileEntityOn, "input_boolean.trip", "on"),
+			true, new ForcedMode(ModeKind.Away, "Away", ModeForceSource.WhileEntityOn, "input_boolean.trip", "on"),
 			true, "input_boolean.guests", "the mode", 1, 2, "Alex", at.AddMinutes(-3),
 			[new SensorBattery("sensor.thermometer", 12)], "Away");
 

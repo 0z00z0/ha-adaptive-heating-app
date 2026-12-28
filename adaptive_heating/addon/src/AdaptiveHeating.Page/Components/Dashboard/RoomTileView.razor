@@ -50,6 +50,7 @@ else if (Room.Target is { } target)
 				</span>
 			</span>
 		}
+		@Stopped
 		@if (Room.Rate is { } rate)
 		{
 			<span class="rt-rate">@HeatingUpLine.Words(rate)</span>
@@ -65,6 +66,7 @@ else
 	<a class="tile dark" href="@HouseView.RoomHref(Room.AreaId)">
 		<b>@Room.Name</b>
 		<span class="pct"><i class="lampdot dark" aria-hidden="true"></i>not heard from</span>
+		@Stopped
 	</a>
 }
 
@@ -75,6 +77,10 @@ else
 	/// <summary>The dashboard stacks the heading; the dashboard card puts it on one line or two.</summary>
 	[Parameter]
 	public TileHeader Header { get; set; } = TileHeader.Stacked;
+
+	private RenderFragment? Stopped => Room.NotEvaluatedSince is { } since
+		? @<span class="rt-stopped"><Bang Kind="warn" Title="Needs attention" />@RoomFacts.NotEvaluated(since)</span>
+		: null;
 
 	private string HeaderClass => Header switch
 	{

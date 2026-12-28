@@ -30,83 +30,23 @@
 	<FindingsStrip Rooms="_rows.Count"
 				   Heaters="_heaters"
 				   Sensors="_sensors"
-				   People="People.Count"
 				   HouseMode="@_houseModeName" />
 
-	<div class="comm-list">
-		<button type="button"
-				class="comm-item @(_sheet == Sheet.Identity ? "open" : null)"
-				aria-expanded="@(_sheet == Sheet.Identity ? "true" : "false")"
-				@onclick="() => Open(Sheet.Identity)">
-			<span class="ti">Name it &amp; who lives here</span>
-			<span class="st">@IdentitySentence.StatusLine(HouseNameNow, KeptPeopleNames, DebounceNow)</span>
-		</button>
-
-		@if (_modes.Count > 0)
-		{
+	@if (_modes.Count > 0)
+	{
+		<div class="comm-list">
 			<button type="button"
-					class="comm-item @(_sheet == Sheet.Mode ? "open" : null)"
-					aria-expanded="@(_sheet == Sheet.Mode ? "true" : "false")"
-					@onclick="() => Open(Sheet.Mode)">
+					class="comm-item @(_modeOpen ? "open" : null)"
+					aria-expanded="@(_modeOpen ? "true" : "false")"
+					@onclick="() => _modeOpen = !_modeOpen">
 				<span class="ti">House mode</span>
 				<span class="st">@ModeStatus</span>
 			</button>
-		}
-	</div>
+		</div>
+	}
 </div>
 
-@if (_sheet == Sheet.Identity)
-{
-	<div class="panel comm-sheet">
-		<div class="sheet-head">
-			<span class="lab info-host">
-				<span class="info-line">
-					Name it &amp; who lives here
-					<InfoPopover Label="Who lives here">
-						The facts discovery cannot know. Tap a person to leave them out &mdash; a car tracker reads
-						<i>home</i> whenever it is parked. Nothing here changes a temperature: the house mode decides
-						whether the house is away. The delay applies at commit; nothing is written until then.
-					</InfoPopover>
-				</span>
-			</span>
-		</div>
-		<div class="sheet-body">
-			<div class="sentences">
-				<p class="sentence">
-					@* No stray whitespace in this paragraph: a newline between a control and the punctuation after
-					   it renders as a space before the full stop. The runs carry their own spacing. *@
-					@IdentitySentence.Parts.BeforeName<input class="tok tok-text"
-						   type="text"
-						   aria-label="What this house is called"
-						   placeholder="@IdentitySentence.DefaultHouseName"
-						   value="@HouseNameBox"
-						   @onchange="OnHouseNameChanged" />@IdentitySentence.Parts.AfterName<span class="people-row">
-						@foreach (PersonView person in People)
-						{
-							string entityId = person.EntityId;
-							bool counted = _draft.Counts(entityId);
-
-							<button type="button"
-									class="person-chip @(person.IsHome ? "home" : null) @(counted ? null : "out")"
-									title="@PersonTitle(person, counted)"
-									@key="entityId"
-									@onclick="() => TogglePerson(entityId)">
-								<span class="person-dot @(person.IsHome ? "home" : null)" aria-hidden="true"></span>
-								<span class="person-chip-name">@person.Name</span>
-								<span class="person-chip-state">@PresenceWord(person)</span>
-							</button>
-						}
-					</span>@IdentitySentence.Parts.BeforeDelay<SentenceTokenView Token="IdentitySentence.Delay(DebounceNow)"
-																			   Note="Applies at commit"
-																			   Edited="OnDelayEdited" />@IdentitySentence.Parts.AfterDelay
-				</p>
-			</div>
-
-		</div>
-	</div>
-}
-
-@if (_sheet == Sheet.Mode && _modes.Count > 0)
+@if (_modeOpen && _modes.Count > 0)
 {
 	@* An adopted select carries kinds only, so the engine never writes the dropdown. *@
 	<div class="panel comm-sheet">
@@ -140,7 +80,7 @@
 	</div>
 }
 
-@* The pick zone bounds the phone's sticky commit bar. Unbounded, it floats over the question sheets. *@
+@* The pick zone bounds the phone's sticky commit bar. Unbounded, it floats over the house-mode sheet. *@
 <div class="comm-pickzone">
 	<CommissioningRollCall Groups="_groups"
 						   Draft="_draft"
@@ -179,18 +119,6 @@
 </div>
 
 @code {
-	/// <summary>Which question sheet is open, one at a time.</summary>
-	private enum Sheet
-	{
-		None,
-		Identity,
-		Mode
-	}
-
-	/// <summary>The people the add-on watches, from the mode service's own read, so the chips and Home/Away agree.</summary>
-	[Parameter, EditorRequired]
-	public IReadOnlyList<PersonView> People { get; set; } = [];
-
 	/// <summary>Raised once the commit has landed, so the page can re-read and become the board.</summary>
 	[Parameter]
 	public EventCallback Committed { get; set; }
@@ -211,7 +139,7 @@
 	private int _heaters;
 	private int _sensors;
 
-	private Sheet _sheet = Sheet.None;
+	private bool _modeOpen;
 	private bool _busy;
 	private string? _saveMessage;
 	private IReadOnlyList<string> _saveErrors = [];
@@ -300,34 +228,7 @@
 			? AreaNaming.DisplayName(lender, Catalog.AreaRegistry)
 			: neighbour;
 
-	private void Open(Sheet sheet) => _sheet = _sheet == sheet ? Sheet.None : sheet;
-
-	private void TogglePerson(string entityId) => _draft.TogglePerson(entityId);
-
 	private void SetMode(bool keep) => _draft.SetHouseMode(keep);
-
-	private void OnHouseNameChanged(ChangeEventArgs args) => _draft.SetHouseName(args.Value?.ToString());
-
-	private void OnDelayEdited(SentenceEdit edit) => _draft.SetAwayDebounce(edit.Minutes);
-
-	private int DebounceNow => _draft.AwayDebounceMinutes ?? _config.Global.AwayDebounceMinutes;
-
-	private IReadOnlyList<string> KeptPeopleNames =>
-		[.. People.Where(person => _draft.Counts(person.EntityId)).Select(person => person.Name)];
-
-	private static string PersonTitle(PersonView person, bool counted) => counted
-		? $"{person.EntityId} — shown on the dashboard. Tap to leave them out."
-		: $"{person.EntityId} — left out. Tap to count them again.";
-
-	/// <summary>Where a person is, or that Home Assistant cannot say; "unknown" is not "away".</summary>
-	private static string PresenceWord(PersonView person) =>
-		!person.IsAvailable ? "unknown" : person.IsHome ? "home" : "away";
-
-	/// <summary>The house name as it stands: the draft's answer if there is one, otherwise the document's.</summary>
-	private string? HouseNameNow => _draft.HouseName ?? _config.ConfigName;
-
-	/// <summary>What the box shows, empty when the name was cleared so the placeholder can stand in.</summary>
-	private string HouseNameBox => _draft.HouseName ?? _config.ConfigName ?? string.Empty;
 
 	private string ModeStatus => _draft.KeepHouseMode switch
 	{
@@ -363,7 +264,7 @@
 		try
 		{
 			HeatingConfig working = Engine.Store.Load();
-			_draft.Apply(working, [.. People.Select(person => person.EntityId)]);
+			_draft.Apply(working);
 
 			SaveResult result = Engine.Save(working);
 

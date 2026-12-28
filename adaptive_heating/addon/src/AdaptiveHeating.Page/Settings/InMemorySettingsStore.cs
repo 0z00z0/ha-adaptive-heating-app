@@ -131,28 +131,6 @@ public sealed class InMemorySettingsStore : ISettingsStore
 	}
 
 	/// <inheritdoc/>
-	public SaveOutcome SaveSensorSettings(string roomId, RoomSensorSettings settings)
-	{
-		ArgumentNullException.ThrowIfNull(settings);
-
-		// A room whose own reading is borrowed cannot lend, so a lender that starts borrowing is refused here
-		// rather than leaving every borrowing room to discover it.
-		if (settings.BorrowsFrom is { Length: > 0 } lender)
-		{
-			HeatingDocument document = Read();
-			RoomSlice? lending = document.RoomIn(lender);
-
-			if (lending is not null && string.Equals(lending.Id, roomId, StringComparison.Ordinal))
-				return SaveOutcome.Refused("A room cannot borrow from itself.");
-
-			if (lending is { Borrows: true })
-				return SaveOutcome.Refused("That room borrows its own reading.");
-		}
-
-		return Change(roomId, room => (room with { Sensors = settings }, SaveOutcome.Ok));
-	}
-
-	/// <inheritdoc/>
 	public SaveOutcome SaveModeSwitch(string roomId, HeatingMode mode, bool on, Stamp stamp) =>
 		Change(roomId, room =>
 		{

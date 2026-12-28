@@ -99,7 +99,7 @@ public sealed class ARoomMovedToAnotherAreaTests
 			string path = Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
 
 			HeatingConfig document = ARecordedHouse.Document();
-			document.Areas = [new AreaConfig { AreaId = ACabin.RoomId, Name = "Kitchen" }];
+			document.Areas = [new AreaConfig { AreaId = ACabin.RoomId }];
 			File.WriteAllText(path, HeatingConfigDocument.Serialize(document));
 
 			HeatingDocumentHost host = new(

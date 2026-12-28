@@ -56,7 +56,8 @@ public sealed record NightSetbackInputs
 
 	public required double LowestNightTemperature { get; init; }
 
-	public double? FrostLimit { get; init; }
+	/// <summary>What the room runs in Away, which no setback goes below.</summary>
+	public required double AwayTemperature { get; init; }
 
 	/// <summary>The lowest the room's thermostat underneath accepts; <c>null</c> for a room heated through a switch.</summary>
 	public double? ThermostatMinimum { get; init; }
@@ -78,7 +79,7 @@ public sealed record SetbackVerdict(SetbackPlan? Plan, NoSetback? Reason)
 {
 	public static SetbackVerdict None(NoSetback reason) => new(null, reason);
 
-	/// <summary>The thermostat's minimum where it is the floor in use, above the lowest night and the frost limit.</summary>
+	/// <summary>The thermostat's minimum where it is the floor in use, above the lowest night and the Away temperature.</summary>
 	public double? ThermostatFloor { get; init; }
 }
 
@@ -105,7 +106,7 @@ public static class NightSetback
 		double rate = inputs.WarmingRate!.Value;
 		double loss = inputs.HeatLoss!.WattsPerDegree;
 		TimeSpan until = inputs.UntilThePeriodStarts!.Value;
-		double settings = Math.Max(inputs.LowestNightTemperature, inputs.FrostLimit ?? double.MinValue);
+		double settings = Math.Max(inputs.LowestNightTemperature, inputs.AwayTemperature);
 		double floor = Math.Max(settings, inputs.ThermostatMinimum ?? double.MinValue);
 		double? thermostatFloor = floor > settings ? floor : null;
 

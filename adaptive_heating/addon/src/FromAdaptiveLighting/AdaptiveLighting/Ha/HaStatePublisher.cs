@@ -71,7 +71,6 @@ public sealed class HaStatePublisher : IStatePublisher
 				changed_at = snapshot.ChangedAt,
 				levels_from_room = snapshot.LevelsFromRoom,
 				// Flat fields, so an automation trigger can read one without walking an object.
-				is_anyone_home = snapshot.IsAnyoneHome,
 				mode_forced_kind = snapshot.Forced?.Kind.ToString(),
 				mode_forced_option = snapshot.Forced?.OptionValue,
 				mode_forced_source = snapshot.Forced?.Source.ToString(),

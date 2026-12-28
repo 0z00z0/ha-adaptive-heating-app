@@ -3,8 +3,8 @@ using Adaptive.Settings;
 namespace AdaptiveHeating.AddOn.Settings;
 
 /// <summary>The outdoor sensors a person chose, and the forecast that stands in when every one of them fails.</summary>
-/// <param name="StaleAfterMinutes">How long a sensor may stay silent before it is left out; zero or less never.</param>
-internal sealed record OutdoorChoice(IReadOnlyList<string> Sensors, string? Forecast, int StaleAfterMinutes = 120)
+/// <param name="StaleAfterMinutes">How long a sensor may stay silent before it is left out.</param>
+internal sealed record OutdoorChoice(IReadOnlyList<string> Sensors, string? Forecast, int StaleAfterMinutes = 240)
 {
 	public static OutdoorChoice Nothing { get; } = new([], null);
 
@@ -23,6 +23,6 @@ internal sealed record OutdoorChoice(IReadOnlyList<string> Sensors, string? Fore
 
 		return sensors.Length == 0 && global.ForecastEntity is not { Length: > 0 }
 			? Nothing
-			: new OutdoorChoice(sensors, global.ForecastEntity, global.OutdoorSensorStaleAfterMinutes);
+			: new OutdoorChoice(sensors, global.ForecastEntity, global.SensorStaleAfterMinutes);
 	}
 }

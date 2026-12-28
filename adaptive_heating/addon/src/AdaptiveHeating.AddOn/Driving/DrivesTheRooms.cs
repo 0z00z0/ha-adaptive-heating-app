@@ -150,7 +150,7 @@ internal sealed class DrivesTheRooms
 		await ReportTheHouseholdClockAsync(now, token).ConfigureAwait(false);
 
 		OutdoorReading outdoor = await TheOutdoorTemperature
-			.ReadAsync(states, OutdoorChoice.From(House), House.WarmUpSource, _api, now, _defaults, token, _lastSeen)
+			.ReadAsync(states, OutdoorChoice.From(House), _api, now, _defaults, token, _lastSeen)
 			.ConfigureAwait(false);
 
 		await ReportTheOutdoorSensorsAsync(outdoor, now, token).ConfigureAwait(false);
@@ -234,7 +234,11 @@ internal sealed class DrivesTheRooms
 				|| !reporting.TryGetValue(room.Id, out ThermostatNow? thermostat))
 			{
 				_picked.Discard(room.Id);
-				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with { BoostUntil = boostUntil };
+				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with
+				{
+					BoostUntil = boostUntil,
+					NotEvaluatedSince = reporting.GetValueOrDefault(room.Id)?.NotEvaluatedSince
+				};
 				rooms.Add(room);
 				Publish(room, reporting.GetValueOrDefault(room.Id), gate, applied, house, roomMode, document.PeriodInForce, document.PeriodKeyInForce, byId, now);
 				continue;
@@ -265,6 +269,7 @@ internal sealed class DrivesTheRooms
 				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with
 				{
 					BoostUntil = boostUntil,
+					NotEvaluatedSince = thermostat.NotEvaluatedSince,
 					Outdoor = OutdoorOf(outdoor, thermostat, driving, now)
 				};
 				rooms.Add(outcome.Room);
@@ -375,7 +380,6 @@ internal sealed class DrivesTheRooms
 			},
 			gates.PausedBy,
 			room.LevelsFromRoom,
-			house.IsAnyoneHome,
 			house.Forced,
 			gates.HeldBy is not null,
 			gates.HeldBy,
@@ -790,7 +794,7 @@ internal sealed class DrivesTheRooms
 			NightTemperature = night,
 			PeriodTemperature = room.NextPeriodTemperature,
 			LowestNightTemperature = tonight.Settings.LowestNightTemperature,
-			FrostLimit = tonight.Settings.FrostProtection ? tonight.Settings.FrostTemperature : null,
+			AwayTemperature = tonight.Settings.AwayTemperature,
 			ThermostatMinimum = thermostat.ThermostatMinimum,
 			WarmingRate = room.RateMeasurements.Count > 0 ? Estimate(room, outside, now).DegreesPerHour : null,
 			OutdoorTemperature = outside,
@@ -911,7 +915,7 @@ internal sealed class DrivesTheRooms
 					token)
 				.ConfigureAwait(false);
 		}
-		else if (NoteAHandChange(thermostat, holding, asked.Value.Temperature, driving, gates.AutomationsCountAsHand, now) is { } noted)
+		else if (NoteAHandChange(thermostat, holding, asked.Value.Temperature, driving, now) is { } noted)
 		{
 			await _reports
 				.ReportAsync(
@@ -1232,7 +1236,7 @@ internal sealed class DrivesTheRooms
 			case LearningTestStep.AskHold:
 			{
 				double temperature = decision.Phase is LearningTestPhase.Off
-					? LearningTest.OffTemperature(settings.FrostTemperature, thermostat.ThermostatMinimum, _defaults)
+					? LearningTest.OffTemperature(settings.AwayTemperature, thermostat.ThermostatMinimum, _defaults)
 					: _defaults.LearningTestFullTemperature;
 
 				ActionOutcome outcome = await _thermostats
@@ -1298,7 +1302,6 @@ internal sealed class DrivesTheRooms
 		double holding,
 		double asked,
 		RoomDriving driving,
-		bool automationsCountAsHand,
 		DateTimeOffset now)
 	{
 		// While a warm-up or a hold runs, the published target is theirs and says nothing about a person.
@@ -1340,8 +1343,8 @@ internal sealed class DrivesTheRooms
 
 		ChangesAtTheThermostats.Who who = _changes.WhoSet(thermostat.EntityId, holding, thermostat.Context);
 
-		// Lighting's rule: a person or a device always counts, another automation where the room or the house says so.
-		if (!new OverrideDetector(House, automationsCountAsHand).IsManual(who.Origin))
+		// Lighting's rule: a person or a device always counts, another automation where the house says so.
+		if (!new OverrideDetector(House).IsManual(who.Origin))
 			return null;
 
 		driving.HandChange = new Stamped<double>(
@@ -1363,11 +1366,14 @@ internal sealed class DrivesTheRooms
 		&& driving.LandedAs is { } landed
 		&& Math.Abs(holding - landed) <= SameTemperature;
 
+	/// <summary>How long after a command a change on the same thermostat is still read as the add-on's own.</summary>
+	private static readonly TimeSpan OwnChangeWindow = TimeSpan.FromSeconds(8);
+
 	private bool IsOwnEcho(ThermostatNow thermostat, RoomDriving driving) =>
 		driving.CommandedAt is { } commandedAt
 		&& thermostat.TargetSetAt is { } setAt
 		&& setAt >= commandedAt
-		&& setAt - commandedAt <= TimeSpan.FromSeconds(House.SelfEchoWindowSeconds);
+		&& setAt - commandedAt <= OwnChangeWindow;
 
 	// The mode coming into force is itself a change, so its temperature is stamped at the later of the two: when
 	// somebody typed the number, and when the mode it belongs to took over. Without that, a hand change made after

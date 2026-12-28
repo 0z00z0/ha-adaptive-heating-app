@@ -46,90 +46,37 @@
 				<EntityPicker Value="@Model.ForecastEntity" ValueChanged="@Model.SetForecastEntity" Options="@Model.Forecasts" NoneLabel="(none)" EmptyNote="@Model.EmptyNote("No weather entities — type an id")" Placeholder="weather.home" Lookup="@Model.Lookup" />
 			</ChildContent>
 		</Row>
-		<Row Label="Plan a warm-up on" Value="@WarmUpSourceText" IsEditing="@(_editingRow == "warm-up")" OnToggleEdit="@(() => ToggleRow("warm-up"))">
-			<Help>The forecast plans ahead. The outdoor sensor reads only what it is now.</Help>
-			<ChildContent>
-				<select class="cell" aria-label="Plan a warm-up on" @bind:get="Model.WarmUpSourceValue" @bind:set="Model.SetWarmUpSource">
-					<option value="@nameof(WarmUpSource.Forecast)">the forecast</option>
-					<option value="@nameof(WarmUpSource.OutdoorMeasurement)">the outdoor sensor</option>
-				</select>
-			</ChildContent>
-		</Row>
-		<Row Label="Ignore the outdoor sensor after" Value="@StaleText" IsEditing="@(_editingRow == "stale")" OnToggleEdit="@(() => ToggleRow("stale"))">
-			<Help>A sensor silent for longer than this is left out, and the forecast stands in. 0 switches the rule off.</Help>
-			<ChildContent><Stepper Value="@Model.OutdoorSensorStaleAfterMinutes" Text="@StaleText" Label="Ignore the outdoor sensor after" Step="15" Min="0" ValueChanged="@(value => Model.OutdoorSensorStaleAfterMinutes = (int)value)" /></ChildContent>
+		<Row Label="Ignore a sensor after" Value="@StaleText" IsEditing="@(_editingRow == "stale")" OnToggleEdit="@(() => ToggleRow("stale"))">
+			<Help>Any sensor, indoors or outdoors, silent for longer than this is left out. The forecast stands in for the outdoor one.</Help>
+			<ChildContent><Stepper Value="@Model.SensorStaleAfterMinutes" Text="@StaleText" Label="Ignore a sensor after" Step="15" Min="15" Max="1440" ValueChanged="@(value => Model.SensorStaleAfterMinutes = (int)value)" /></ChildContent>
 		</Row>
 	</div>
 </Fold>
 
 <div class="tail-lab">House only</div>
 
-<Fold Id="people" Title="People" Summary="@PeopleSummary" Open="@IsOpen("people")" OpenChanged="@(open => SetOpen("people", open))">
-	<SentenceView Sentences="@Model.AwaySentence" Edited="@Model.OnGlobalEdited" Note="@HousePageModel.TokenNote" ShowLegend="false" />
-	<div class="rows">
-		<Row Label="Who lives here" Value="@(Model.Persons.Count == 0 ? "Everyone" : $"{Model.Persons.Count} named")" IsWide="true">
-			<Help>Whose phones are watched, so the dashboard can show who is home. Empty means everyone Home Assistant knows. Nobody's phone changes a temperature: the house mode decides.</Help>
-			<ChildContent>
-				<EntityListPicker Value="@Model.Persons" ValueChanged="@Model.SetPersons" Options="@Model.PersonOptions" Lookup="@Model.Lookup" EmptyLabel="Empty — everyone" AddLabel="Watch someone…" EmptyNote="@Model.EmptyNote("No people — type an id")" Placeholder="person.example" />
-			</ChildContent>
-		</Row>
-	</div>
-</Fold>
-
 <Fold Id="master" Title="Master switch" Summary="@MasterSummary" Open="@IsOpen("master")" OpenChanged="@(open => SetOpen("master", open))">
+	@* Written at once, apart from the save bar. *@
 	<div class="rows">
-		<Row Label="Adaptive Heating" Value="@MasterValue" IsWide="true" Severity="@Model.MasterNoteSeverity">
+		<Row Label="Adaptive Heating" Value="@MasterValue" IsWide="true" Severity="@(Model.MasterNoteMore is null ? InfoSeverity.Neutral : InfoSeverity.Warn)">
 			<Help>@MasterHelp</Help>
 			<ChildContent>
-				@if (Model.MasterSwitch is { IsAvailable: true } master)
-				{
-					<button type="button"
-							class="toggle @(master.AdaptiveLightingOn ? "on" : null)"
-							role="switch"
-							aria-checked="@(master.AdaptiveLightingOn ? "true" : "false")"
-							aria-label="Adaptive Heating for the whole house"
-							disabled="@(!master.Toggle.CanToggle)"
-							title="@Model.MasterTitle"
-							@onclick="Model.ToggleMaster">
-						<span class="knob"></span>
-					</button>
-				}
-				else
-				{
-					<Chip Kind="idle" Word="unknown" />
-				}
+				<button type="button"
+						class="toggle @(Model.HeatingIsOn ? "on" : null)"
+						role="switch"
+						aria-checked="@(Model.HeatingIsOn ? "true" : "false")"
+						aria-label="Adaptive Heating for the whole house"
+						title="@Model.MasterTitle"
+						@onclick="Model.ToggleMaster">
+					<span class="knob"></span>
+				</button>
 			</ChildContent>
 		</Row>
-		<Row Label="Which switch" Value="@(Model.EffectiveKillSwitchEntity ?? "not connected yet")" IsWide="true">
-			<Help>Which Home Assistant switch pauses everything. Left unset it uses this app's own switch.</Help>
-			<ChildContent>
-				<EntityPicker Value="@Model.KillSwitchEntity" ValueChanged="@Model.SetKillSwitchEntity" Options="@Model.Switches" NoneLabel="(default — this app's own enable switch)" EmptyNote="@Model.EmptyNote("No switches — type an id")" Placeholder="input_boolean.adaptive_heating" />
-			</ChildContent>
-		</Row>
-		@if (!Model.UsesBuiltInKillSwitch)
-		{
-			<Row Label="Which way round it reads" Value="@(Model.KillSwitchPolarityValue == "true" ? "on lets rooms heat" : "off lets rooms heat")" IsWide="true">
-				<ChildContent>
-					<select class="cell wide" @bind:get="Model.KillSwitchPolarityValue" @bind:set="Model.SetKillSwitchPolarity">
-						<option value="true">on lets rooms heat, off pauses everything</option>
-						<option value="false">off lets rooms heat, on pauses everything</option>
-					</select>
-				</ChildContent>
-			</Row>
-		}
 	</div>
 </Fold>
 
-<Fold Id="tuning" Title="Fine tuning" Summary="@($"{Model.PassCadenceSeconds} s · {Model.SelfEchoWindowSeconds} s · {Model.CycleMinutes} min")" Open="@IsOpen("tuning")" OpenChanged="@(open => SetOpen("tuning", open))">
+<Fold Id="tuning" Title="Fine tuning" Summary="@($"{Model.CycleMinutes} min")" Open="@IsOpen("tuning")" OpenChanged="@(open => SetOpen("tuning", open))">
 	<div class="rows">
-		<Row Label="Re-check the rooms every" Value="@($"{Model.PassCadenceSeconds} s")" IsEditing="@(_editingRow == "re-check")" OnToggleEdit="@(() => ToggleRow("re-check"))">
-			<Help>How often each room re-reads the time of day and the temperatures. 60 is plenty.</Help>
-			<ChildContent><Stepper Value="@Model.PassCadenceSeconds" Text="@($"{Model.PassCadenceSeconds} s")" Label="Re-check the rooms every" Step="5" Min="1" ValueChanged="@(value => Model.PassCadenceSeconds = (int)value)" /></ChildContent>
-		</Row>
-		<Row Label="Recognise own changes for" Value="@($"{Model.SelfEchoWindowSeconds} s")" IsEditing="@(_editingRow == "own-changes")" OnToggleEdit="@(() => ToggleRow("own-changes"))">
-			<Help>A thermostat that changes within this many seconds of one of the app's own commands is read as its echo, not as somebody at the thermostat. 8 s suits most houses.</Help>
-			<ChildContent><Stepper Value="@Model.SelfEchoWindowSeconds" Text="@($"{Model.SelfEchoWindowSeconds} s")" Label="Recognise own changes for" Step="1" Min="0" ValueChanged="@(value => Model.SelfEchoWindowSeconds = (int)value)" /></ChildContent>
-		</Row>
 		<Row Label="Other automations count as manual changes" Value="@(Model.TreatAutomationsAsManual ? "Yes" : "No")" IsEditing="@(_editingRow == "automations-manual")" OnToggleEdit="@(() => ToggleRow("automations-manual"))">
 			<Help>Ticked, a temperature another automation sets is treated as a manual change.</Help>
 			<ChildContent>
@@ -145,7 +92,7 @@
 	</div>
 </Fold>
 
-<Fold Id="logging" Title="Logging" Summary="@LoggingSummary" Open="@IsOpen("logging")" OpenChanged="@(open => SetOpen("logging", open))">
+<Fold Id="logging" Title="Logging" Summary="@Model.LogLevelText" Open="@IsOpen("logging")" OpenChanged="@(open => SetOpen("logging", open))">
 	<div class="rows">
 		<Row Label="Log level" Value="@Model.LogLevelText" IsEditing="@(_editingRow == "log-level")" OnToggleEdit="@(() => ToggleRow("log-level"))">
 			<Help>Takes effect while the app runs, without a restart.</Help>
@@ -159,23 +106,11 @@
 				</select>
 			</ChildContent>
 		</Row>
-		<Row Label="Log every thermostat command" Value="@(Model.CommandLog ? "On" : "Off")" IsEditing="@(_editingRow == "command-log")" OnToggleEdit="@(() => ToggleRow("command-log"))">
-			<Help>One file per thermostat, in log/commands beside the settings file. The files grow until this is switched off, and nothing deletes them.</Help>
-			<ChildContent>
-				<button type="button" class="toggle @(Model.CommandLog ? "on" : null)" role="switch" aria-checked="@(Model.CommandLog ? "true" : "false")" aria-label="Log every thermostat command" @onclick="() => Model.CommandLog = !Model.CommandLog">
-					<span class="knob"></span>
-				</button>
-			</ChildContent>
-		</Row>
 	</div>
 </Fold>
 
 <Fold Id="install" Title="This house" Summary="@Model.RoomsManagedLine" Open="@IsOpen("install")" OpenChanged="@(open => SetOpen("install", open))">
 	<div class="rows">
-		<Row Label="House name" Value="@(Model.HouseName ?? "Adaptive Heating")" IsWide="true">
-			<Help>A label for logs and notifications, so two houses can be told apart.</Help>
-			<ChildContent><input class="cell wide" value="@Model.HouseName" placeholder="Adaptive Heating" @onchange="args => Model.HouseName = args.Value as string" /></ChildContent>
-		</Row>
 		<Row Label="Embed in a dashboard" Value="@Model.EmbedFromValue" IsWide="true">
 			<Help>Home Assistant's own address, so a dashboard card can show this page in a frame. Empty means no other site may. Home network only — a dashboard reached over https refuses a frame served over http.</Help>
 			<ChildContent>
@@ -183,11 +118,6 @@
 			</ChildContent>
 		</Row>
 	</div>
-	<dl class="facts">
-		<dt>Engine</dt><dd>@(Model.EngineIsRunning ? "running · " + Model.RoomsManagedLine : "not running · " + Model.EngineFault)</dd>
-		<dt>File</dt><dd>@Model.ConfigFilePath@(Model.LocationDescription is { } where ? " · " + where : "")</dd>
-		<dt>Home Assistant</dt><dd>@(Model.HomeAssistantIsAnswering ? "connected · " + Model.AreasKnownLine : "not connected")</dd>
-	</dl>
 </Fold>
 
 @code {
@@ -202,32 +132,18 @@
 
 	private void SetOpen(string id, bool open) => _open[id] = open;
 
-	private string MasterSummary => Model.MasterSwitch is { IsAvailable: true } master
-		? (master.AdaptiveLightingOn ? "on" : "off")
-		: Model.UsesBuiltInKillSwitch ? "this app's own switch" : Model.KillSwitchEntity ?? "not connected yet";
+	private string MasterSummary => Model.HeatingIsOn ? "on" : "off";
 
-	private string MasterValue => Model.MasterSwitch is { IsAvailable: true } master
-		? (master.AdaptiveLightingOn ? "On" : "Off")
-		: "Unknown";
+	private string MasterValue => Model.MasterNote ?? "On";
 
 	private string MasterHelp => Model.MasterNoteMore ??
-		"On means rooms are heated automatically; off pauses everything at once — nothing is turned off, changes just stop.";
+		"On, rooms are heated automatically. Off, every change stops, and nothing is turned off. Saved at once.";
 
 	private string SensorsSummary => Model.IncludeLabel is { Length: > 0 } include
 		? Model.LabelText(include)
 		: Model.OutdoorSensor ?? "no label picked";
 
-	private string StaleText => Model.OutdoorSensorStaleAfterMinutes <= 0
-		? "never"
-		: $"{Model.OutdoorSensorStaleAfterMinutes.ToString(CultureInfo.CurrentCulture)} min";
-
-	private string WarmUpSourceText => Model.WarmUpSourceValue == nameof(WarmUpSource.OutdoorMeasurement)
-		? "the outdoor sensor"
-		: "the forecast";
-
-	private string LoggingSummary => $"{Model.LogLevelText} · {(Model.CommandLog ? "commands on" : "commands off")}";
-
-	private string PeopleSummary => Model.Persons.Count == 0 ? "everyone" : $"{Model.Persons.Count} named";
+	private string StaleText => $"{Model.SensorStaleAfterMinutes.ToString(CultureInfo.CurrentCulture)} min";
 
 	// Id beside the name, as SwitchOnNoteView orders it: the reason ends in advice.
 	private RenderFragment SharedLightsHelp => @<text>
@@ -248,7 +164,6 @@
 	[
 		new("defaults", "Every room starts with"),
 		new("sensors", "Heaters and sensors", null, Model.SharedLights.Count > 0 ? "warn" : null, Model.SharedLightsHeadline),
-		new("people", "People"),
 		new("master", "Master switch"),
 		new("tuning", "Fine tuning"),
 		new("logging", "Logging"),

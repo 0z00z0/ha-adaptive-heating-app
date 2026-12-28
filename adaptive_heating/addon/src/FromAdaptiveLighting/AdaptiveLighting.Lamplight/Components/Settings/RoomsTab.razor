@@ -13,7 +13,9 @@
 <section class="glass">
 	<div class="panel-actions">
 		<button type="button" @onclick="Model.ToggleAddRoom">@(Model.AddingRoom ? "Cancel" : "Add a room")</button>
-		<button type="button" @onclick="Model.ReloadFromHomeAssistant" disabled="@(!Model.CanReloadFromHomeAssistant)">Reload from Home Assistant</button>
+		<button type="button" @onclick="Model.ReloadFromHomeAssistant" disabled="@(!Model.CanReloadFromHomeAssistant)" class="icon-only" title="Reload from Home Assistant" aria-label="Reload from Home Assistant">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.7" /><path d="M20 4v4.7h-4.7" /></svg>
+		</button>
 		<Info Label="Reload from Home Assistant">
 			Rebuilds every room's heaters and sensors from what Home Assistant reports right now, the same rebuild a
 			save or a restart already does. Refused while an edit here sits unsaved, since it rebuilds from the

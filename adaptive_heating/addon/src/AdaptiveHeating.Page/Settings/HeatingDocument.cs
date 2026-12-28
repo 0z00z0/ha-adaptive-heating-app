@@ -157,8 +157,6 @@ public interface ISettingsStore
 	/// <summary>Stamps the modes whose value a save moved in the settings document; an older stamp is refused.</summary>
 	SaveOutcome SaveModeStamps(string roomId, IReadOnlyCollection<HeatingMode> modes, Stamp stamp);
 
-	SaveOutcome SaveSensorSettings(string roomId, RoomSensorSettings settings);
-
 	/// <summary>On or off in one mode, for a room with no reading; an older stamp is refused.</summary>
 	SaveOutcome SaveModeSwitch(string roomId, HeatingMode mode, bool on, Stamp stamp);
 

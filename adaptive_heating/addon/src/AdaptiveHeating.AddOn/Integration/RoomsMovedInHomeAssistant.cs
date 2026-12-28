@@ -16,6 +16,11 @@ internal sealed class RoomsMovedInHomeAssistant
 
 	private readonly HashSet<(string, string)> _refusedSaid = [];
 
+	/// <summary>How long a card may lag a move made on the page. Past it, the card is right and the room follows.</summary>
+	public static readonly TimeSpan CardMayLag = TimeSpan.FromMinutes(1);
+
+	private readonly Dictionary<string, DateTimeOffset> _lagging = new(StringComparer.Ordinal);
+
 	public RoomsMovedInHomeAssistant(
 		TellsTheThermostats tells,
 		HeatingDocumentHost document,
@@ -39,6 +44,9 @@ internal sealed class RoomsMovedInHomeAssistant
 
 		foreach ((string area, string roomId) in RoomsFromTheAreas.RoomInEachArea(states))
 		{
+			if (StillNamesTheAreaLeft(roomId, area, now))
+				continue;
+
 			if (held.Rooms.FirstOrDefault(room => string.Equals(room.Id, roomId, StringComparison.Ordinal)) is not { AreaId: { Length: > 0 } from }
 				|| string.Equals(from, area, StringComparison.Ordinal))
 				continue;
@@ -48,6 +56,25 @@ internal sealed class RoomsMovedInHomeAssistant
 		}
 
 		return moved;
+	}
+
+	private bool StillNamesTheAreaLeft(string roomId, string area, DateTimeOffset now)
+	{
+		if (!_tells.AreasLeft.TryGetValue(roomId, out string? left))
+			return false;
+
+		if (string.Equals(left, area, StringComparison.Ordinal))
+		{
+			_lagging.TryAdd(roomId, now);
+
+			if (now - _lagging[roomId] < CardMayLag)
+				return true;
+		}
+
+		_lagging.Remove(roomId);
+		_tells.ForgetTheAreaLeft(roomId);
+
+		return false;
 	}
 
 	private async Task<bool> MoveAsync(string roomId, string from, string to, DateTimeOffset now, CancellationToken token)

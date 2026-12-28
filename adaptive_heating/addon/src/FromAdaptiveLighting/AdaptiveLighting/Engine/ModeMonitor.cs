@@ -17,7 +17,10 @@ public sealed class ModeMonitor : IDisposable
 {
 	private readonly IHaContext _ha;
 	private readonly GlobalConfig _global;
-	private readonly string? _defaultKillSwitchEntity;
+
+	/// <summary>How often the house and its rooms are looked at again. A pass that finds nothing changed commands nothing.</summary>
+	private static readonly TimeSpan PassCadence = TimeSpan.FromSeconds(60);
+
 	private readonly ILogger _logger;
 	private readonly IScheduler _scheduler;
 	private readonly IReadOnlyList<TimePeriodConfig> _periods;
@@ -28,7 +31,7 @@ public sealed class ModeMonitor : IDisposable
 	private readonly PeriodSelectReader? _periodSelect;
 
 	// Wakes this monitor at the boundary itself, so a period's SetsModeId and the period mirror do not wait out a
-	// whole PassCadenceSeconds. The tick below is the safety net and still runs.
+	// whole PassCadence. The tick below is the safety net and still runs.
 	private readonly BoundaryTimer _boundary;
 
 	// The house's sun entity announcing that it has moved. Null for a house whose boundaries the tick alone re-arms.
@@ -60,11 +63,9 @@ public sealed class ModeMonitor : IDisposable
 		PeriodSelectReader? periodSelect = null,
 		TimeZoneInfo? zone = null,
 		IObservable<Unit>? sunMoved = null,
-		bool afterSave = false,
-		string? defaultKillSwitchEntity = null)
+		bool afterSave = false)
 	{
 		_sunMoved = sunMoved;
-		_defaultKillSwitchEntity = defaultKillSwitchEntity;
 		_ha = ha ?? throw new ArgumentNullException(nameof(ha));
 		_global = global ?? throw new ArgumentNullException(nameof(global));
 		_logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -92,7 +93,7 @@ public sealed class ModeMonitor : IDisposable
 				select.ReadPeriod is not null ? "Home Assistant" : "Adaptive Heating (the select mirrors the schedule)");
 
 		_modes = new HouseModeRules(
-			_ha, _global, defaultKillSwitchEntity, _logger, _scheduler, _areaMotionSensors, _gate, _subscriptions,
+			_ha, _global, _logger, _scheduler, _areaMotionSensors, _gate, _subscriptions,
 			() => IsDisposed, RaiseChanged);
 
 		_periodTracker = new PeriodTracker(
@@ -102,16 +103,11 @@ public sealed class ModeMonitor : IDisposable
 		_boundary = new BoundaryTimer(_scheduler, () => _circadian.NextBoundary(_scheduler.Now), OnTick, _logger);
 	}
 
-	/// <summary>Fires whenever the kill switch or the house-mode select changes state.</summary>
+	/// <summary>Fires whenever the house mode, or what forces it, may have changed.</summary>
 	public IObservable<Unit> Changed => _changed;
 
 	/// <summary>Whether the engine is currently forbidden from commanding anything.</summary>
 	public bool KillSwitchActive => _modes.KillSwitchActive;
-
-	/// <summary>Whether the master switch reading <paramref name="state"/> pauses the engine.</summary>
-	// The one copy of the rule; pages call this too.
-	public static bool KillSwitchPauses(GlobalConfig global, string? defaultKillSwitchEntity, EntityState? state) =>
-		HouseModeRules.KillSwitchPauses(global, defaultKillSwitchEntity, state);
 
 	/// <summary>The house-mode option string, or <c>null</c> when the select is unconfigured or has never answered.</summary>
 	public string? CurrentModeValue => _modes.CurrentModeValue;
@@ -148,33 +144,10 @@ public sealed class ModeMonitor : IDisposable
 			startingPeriod = _periodTracker.BeginRun(_scheduler.Now);
 		}
 
-		if (_global.EffectiveGateEntity(_defaultKillSwitchEntity) is { Length: > 0 } killSwitch)
-		{
-			_logger.LogInformation("Watching kill switch {EntityId}.", killSwitch);
-			_subscriptions.Add(_ha.Entity(killSwitch)
-				.StateChanges()
-				.SubscribeSafe(
-					_ =>
-					{
-						// Coming back from the master switch crosses no boundary, so nothing else re-asserts the
-						// helper and it would read the period paused in until the next tick.
-						if (!KillSwitchActive)
-						{
-							_periodTracker.MirrorPeriodSelect(_circadian.ActivePeriodId(_scheduler.Now));
-
-							// A grace that ran out while the engine was muzzled wrote nothing and left nothing armed.
-							_modes.ArmGraceExpiryCheck();
-						}
-
-						RaiseChanged();
-					},
-					_logger));
-		}
-
 		_modes.Subscribe();
 
 		// Watched in either direction. Under Home Assistant authority a flip is a boundary the clock did not cross,
-		// and waiting for the tick would delay a SetsMode by a whole PassCadenceSeconds. Under the engine's own
+		// and waiting for the tick would delay a SetsMode by a whole PassCadence. Under the engine's own
 		// authority it fires on the engine's echo and costs one idempotent re-evaluation.
 		if (_periodSelect is { } periodSelect)
 		{
@@ -197,7 +170,7 @@ public sealed class ModeMonitor : IDisposable
 		// booting into a forced mode would otherwise say nothing until somebody toggled the entity.
 		_modes.AnnounceForcedMode();
 
-		// SchedulePeriodic's first callback is a whole PassCadenceSeconds away, so without this a restart inside a
+		// SchedulePeriodic's first callback is a whole PassCadence away, so without this a restart inside a
 		// period leaves the select naming the period before it. A no-op under Home Assistant's authority.
 		_periodTracker.MirrorPeriodSelect(startingPeriod);
 
@@ -206,7 +179,7 @@ public sealed class ModeMonitor : IDisposable
 			_subscriptions.Add(sunMoved.SubscribeSafe((Unit _) => OnTick(), _logger));
 
 		_subscriptions.Add(_scheduler.SchedulePeriodic(
-			TimeSpan.FromSeconds(_global.PassCadenceSeconds),
+			PassCadence,
 			TickGuarded));
 
 		_boundary.Arm();

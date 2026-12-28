@@ -28,3 +28,9 @@ Thumbs.db
 
 # Never tracked: the name the shared rules say is off limits.
 appsettings*.Development.json
+
+# Claude files and instructions live in Nextcloud, never in this repository.
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+.claude/

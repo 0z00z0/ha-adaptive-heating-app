@@ -33,10 +33,6 @@
 	[Parameter]
 	public int Sensors { get; set; }
 
-	/// <summary>How many people decide Home and Away.</summary>
-	[Parameter]
-	public int People { get; set; }
-
 	/// <summary>The adopted select's friendly name, not its entity id.</summary>
 	[Parameter]
 	public string? HouseMode { get; set; }
@@ -45,7 +41,6 @@
 	[
 		(Rooms, Rooms == 1 ? "room" : "rooms"),
 		(Heaters, Heaters == 1 ? "heater" : "heaters"),
-		(Sensors, Sensors == 1 ? "temperature sensor" : "temperature sensors"),
-		(People, People == 1 ? "person" : "people")
+		(Sensors, Sensors == 1 ? "temperature sensor" : "temperature sensors")
 	];
 }

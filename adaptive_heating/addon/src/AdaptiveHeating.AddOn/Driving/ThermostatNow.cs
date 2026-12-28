@@ -37,6 +37,9 @@ internal sealed record ThermostatNow(
 	/// <summary>The integration reports a meter fault, a sensor left out, no reading or a heater not answering.</summary>
 	public bool ReportsAFault { get; init; }
 
+	/// <summary>The room's last evaluation, or <c>null</c> while the integration still evaluates it.</summary>
+	public DateTimeOffset? NotEvaluatedSince { get; init; }
+
 	/// <summary>How many heaters the room drives, as the integration counts them.</summary>
 	public int? HeaterCount { get; init; }
 
@@ -90,6 +93,7 @@ internal sealed record ThermostatNow(
 				&& ((long)features & HeatingActions.PresetModeFeature) != 0,
 			ReportsAFault = state.AttrString(HeatingActions.FaultAttribute) is { Length: > 0 }
 				|| Attributes.Flag(state, HeatingActions.ReportsAProblemAttribute) is true,
+			NotEvaluatedSince = state.AttrDateTimeOffset(HeatingActions.NotEvaluatedSinceAttribute),
 			HeaterCount = (int?)state.AttrDouble(HeatingActions.HeaterCountAttribute),
 			HeatersNotResponding = (int?)state.AttrDouble(HeatingActions.HeatersNotRespondingAttribute),
 			ThermostatMinimum = Highest(

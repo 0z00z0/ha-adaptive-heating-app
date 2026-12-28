@@ -23,7 +23,10 @@ public sealed record PlannerDefaults
 	/// <summary>How far a fresh reading may sit from the others in its room before it is left out.</summary>
 	public double SensorSpread { get; init; } = 2.0;
 
-	public TimeSpan SensorFreshness { get; init; } = TimeSpan.FromHours(1);
+	public TimeSpan SensorFreshness { get; init; } = TimeSpan.FromHours(4);
+
+	/// <summary>The delay each way before an open window stops the room and a closed one resumes it.</summary>
+	public TimeSpan WindowDelay { get; init; } = TimeSpan.FromMinutes(2);
 
 	/// <summary>How long a reading may sit at exactly one value before it reads as stuck.</summary>
 	public TimeSpan StuckReading { get; init; } = TimeSpan.FromHours(6);

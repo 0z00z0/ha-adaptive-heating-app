@@ -9,7 +9,7 @@
 			<span class="tl-track">
 				@foreach (DateTimeOffset tick in Model.Ticks)
 				{
-					<span class="tick" style="@At(Model.Window.PercentAt(tick))">@BoardView.Clock(tick)</span>
+					<span class="tick" style="@Tick(tick)">@BoardView.Clock(tick)</span>
 				}
 				<span class="tick now" style="@At(Model.NowPercent)">@Model.NowClock</span>
 			</span>
@@ -98,6 +98,12 @@
 
 	// Invariant: under nb-NO a double renders 62,5 and the declaration is dropped.
 	private static string At(double pct) => $"left:{InvariantNumber.Format(pct, 3)}%";
+
+	private string Tick(DateTimeOffset tick)
+	{
+		double at = Model.Window.PercentAt(tick);
+		return $"{At(at)};--away:{InvariantNumber.Format(Math.Abs(at - Model.NowPercent), 3)}";
+	}
 
 	// A temperature's own colour, so a block, a band and a tile draw the same scale.
 	private static string Span(double left, double width, double? temperature) =>

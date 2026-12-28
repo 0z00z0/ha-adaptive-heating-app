@@ -1,8 +1,7 @@
 @using AdaptiveLighting.Lamplight.Components.Kit
 @using AdaptiveLighting.Web.Components
 
-@* The rules that have no twin in the house defaults: the two gates, and whether another automation counts as a
-   hand. Row takes both Help and ChildContent as named fragments: once one is written explicitly, the other must
+@* The rules that have no twin in the house defaults: the two gates. Row takes both Help and ChildContent as named fragments: once one is written explicitly, the other must
    be too, or the control markup has nowhere recognised to land. *@
 
 <div class="rows">
@@ -43,21 +42,6 @@
 					while these are off instead
 				</label>
 			}
-		</ChildContent>
-	</Row>
-
-	<Row Label="Other automations count as manual changes"
-		 Value="@(Model.AutomationsCountAsManual ? "Yes" : "No")"
-		 IsOwn="@Model.AutomationsAreOwn"
-		 HouseText="@Model.AutomationsHouseText"
-		 OnRevert="@(() => Model.SetAutomationsAsManual(null))"
-		 IsWide="true">
-		<Help>Yes: a temperature set by another Home Assistant automation is treated like somebody at the thermostat.</Help>
-		<ChildContent>
-			<div class="seg" role="group" aria-label="Other automations count as manual changes">
-				<button type="button" aria-pressed="@(Model.AutomationsCountAsManual ? "true" : "false")" @onclick="@(() => Model.SetAutomationsAsManual(true))">Yes</button>
-				<button type="button" aria-pressed="@(Model.AutomationsCountAsManual ? "false" : "true")" @onclick="@(() => Model.SetAutomationsAsManual(false))">No</button>
-			</div>
 		</ChildContent>
 	</Row>
 </div>

@@ -13,40 +13,29 @@ using Xunit;
 
 namespace AdaptiveHeating.Page.Tests;
 
-/// <summary>The setback's floor; the room could reach about -8 °C, so the floor binds and away (9 °C) never does.</summary>
+/// <summary>The setback's floor; the room could reach about -8 °C, so the floor always binds.</summary>
 public sealed class TheNightSetbacksFloorTests
 {
 	private static readonly DateTimeOffset Asleep = new(2026, 10, 20, 23, 0, 0, TimeSpan.Zero);
 
-	[Fact]
-	public async Task A_room_with_no_frost_temperature_of_its_own_stops_at_the_houses()
-	{
-		Assert.Equal(5.0, await SetBackToAsync(new AreaSettings { LowestNightTemperature = 2 }, new AreaConfig()));
-	}
-
-	[Fact]
-	public async Task A_rooms_own_frost_temperature_wins_over_the_houses()
-	{
-		Assert.Equal(7.0, await SetBackToAsync(new AreaSettings { LowestNightTemperature = 2 }, new AreaConfig { FrostTemperature = 7 }));
-	}
-
 	[Theory]
-	[InlineData(false, null)]
-	[InlineData(true, false)]
-	public async Task With_no_frost_limit_the_setback_goes_below_0_where_the_lowest_night_temperature_allows(bool houseLimit, bool? roomLimit)
+	[InlineData(6, null, 6)]
+	[InlineData(6, 8.0, 8)]
+	[InlineData(8, 6.0, 6)]
+	public async Task The_setback_stops_at_the_away_temperature_the_rooms_own_first(double house, double? room, double expected)
 	{
-		AreaSettings house = new() { LowestNightTemperature = 2, FrostProtection = houseLimit };
-		AreaConfig room = new() { LowestNightTemperature = -3, FrostProtection = roomLimit };
-
-		Assert.Equal(-3.0, await SetBackToAsync(house, room));
+		Assert.Equal(
+			expected,
+			await SetBackToAsync(
+				new AreaSettings { LowestNightTemperature = 2, AwayTemperature = house }, new AreaConfig { AwayTemperature = room }));
 	}
 
 	[Theory]
 	[InlineData(8, 6, 8)]
 	[InlineData(4, 7, 7)]
-	public async Task The_setback_stops_at_the_higher_of_the_frost_and_the_lowest_night_temperature(double frost, double lowest, double expected)
+	public async Task The_setback_stops_at_the_higher_of_the_away_and_the_lowest_night_temperature(double away, double lowest, double expected)
 	{
-		Assert.Equal(expected, await SetBackToAsync(new AreaSettings { FrostTemperature = frost, LowestNightTemperature = lowest }, new AreaConfig()));
+		Assert.Equal(expected, await SetBackToAsync(new AreaSettings { AwayTemperature = away, LowestNightTemperature = lowest }, new AreaConfig()));
 	}
 
 	[Theory]
@@ -71,27 +60,11 @@ public sealed class TheNightSetbacksFloorTests
 	}
 
 	[Fact]
-	public async Task With_no_frost_limit_the_setback_stops_at_the_room_thermostats_own_lowest_setting()
+	public async Task The_setback_stops_at_the_room_thermostats_own_lowest_setting()
 	{
-		AreaSettings house = new() { LowestNightTemperature = 2, FrostProtection = false };
-		AreaConfig room = new() { LowestNightTemperature = -3 };
+		AreaSettings house = new() { LowestNightTemperature = 2, AwayTemperature = 2 };
 
-		Assert.Equal(2.0, await SetBackToAsync(house, room, cardMinimum: 2.0));
-	}
-
-	[Theory]
-	[InlineData(-20, true)]
-	[InlineData(-21, false)]
-	[InlineData(30, true)]
-	[InlineData(31, false)]
-	public void A_frost_temperature_is_held_to_minus_20_to_30(double frost, bool accepted)
-	{
-		HeatingConfig document = ARecordedHouse.Document();
-		document.Defaults.FrostTemperature = frost;
-
-		ValidationResult result = ConfigValidator.Validate(document);
-
-		Assert.Equal(accepted, !result.Errors.Any(error => error.Contains("FrostTemperature", StringComparison.Ordinal)));
+		Assert.Equal(6.0, await SetBackToAsync(house, new AreaConfig { LowestNightTemperature = -3 }, cardMinimum: 6.0));
 	}
 
 	[Theory]
@@ -108,28 +81,6 @@ public sealed class TheNightSetbacksFloorTests
 		ValidationResult result = ConfigValidator.Validate(document);
 
 		Assert.Equal(accepted, !result.Errors.Any(error => error.Contains("LowestNightTemperature", StringComparison.Ordinal)));
-	}
-
-	[Fact]
-	public void No_frost_limit_for_the_house_and_a_room_survives_a_save()
-	{
-		AHostedDocument document = AHostedDocument.Holding(
-			$"""
-			{HeatingConfigDocument.RootKey}:
-			  ConfigName: Adaptive Heating
-			  Areas:
-			  - AreaId: kitchen
-			""");
-
-		HeatingConfig loaded = document.Host.Store.Load();
-		loaded.Defaults.FrostProtection = false;
-		loaded.Areas[0].FrostProtection = false;
-		Assert.True(document.Host.Save(loaded).Written);
-
-		HeatingConfig again = document.Host.Store.Load();
-
-		Assert.False(again.Defaults.FrostProtection);
-		Assert.False(again.Areas[0].FrostProtection);
 	}
 
 	private static async Task<double> SetBackToAsync(AreaSettings defaults, AreaConfig room, double? thermostatMinimum = null, double? cardMinimum = null)

@@ -199,7 +199,7 @@ builder.Services.AddScoped(services =>
 	return new HaCatalog(() => house.Context, () => house.Registry, services.GetRequiredService<ILoggerFactory>(), areas, areas);
 });
 
-// Lighting's mode service: the house card sets the house mode, and the House tab flips the master switch.
+// Lighting's mode service: the house card sets the house mode.
 builder.Services.AddScoped(services =>
 {
 	TheHouseAsItIs house = services.GetRequiredService<TheHouseAsItIs>();
@@ -295,19 +295,7 @@ builder.Services.AddSingleton(services =>
 		services.GetRequiredService<CoreConnection>(),
 		services.GetRequiredService<ILogger<CoreApi>>()));
 
-// Lighting's command log, written beside the document while the House tab has it switched on.
-builder.Services.AddSingleton(services =>
-{
-	HeatingDocumentHost host = services.GetRequiredService<HeatingDocumentHost>();
-	Lazy<CommandLog> log = new(() => new CommandLog(
-		CommandLog.DirectoryBeside(host.Store.FilePath),
-		services.GetRequiredService<ILogger<CommandLog>>()));
-
-	return new Thermostats(
-		services.GetRequiredService<CoreApi>(),
-		() => host.Current.Global.CommandLog ? log.Value : null,
-		() => TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, household.Zone));
-});
+builder.Services.AddSingleton(services => new Thermostats(services.GetRequiredService<CoreApi>()));
 
 // Each room's own settings, sent against that room's own thermostat and only where they have moved.
 builder.Services.AddSingleton<TellsEachRoomItsSettings>();
@@ -427,7 +415,6 @@ builder.Services.AddSingleton(services =>
 		services.GetRequiredService<TheAreasOfTheHouse>(),
 		() => services.GetRequiredService<HeatingDocumentHost>().Current,
 		services.GetRequiredService<IScheduler>(),
-		AddOnSwitch.EntityId,
 		services.GetRequiredService<ILoggerFactory>(),
 		// The sun the page reads too, so the engine and the page agree on when a period begins.
 		() =>
@@ -443,11 +430,11 @@ builder.Services.AddSingleton(services =>
 			services,
 			"Could not place the note recording which circadian period the engine is in, beside {Path}. A period's "
 			+ "house mode will be applied only at a boundary the engine is running to see."),
-		household.Zone,
-		() => services.GetRequiredService<ConnectionToTheIntegration>().OnePassPlease());
+		household.Zone);
 });
 
 builder.Services.AddSingleton<IHouseModeStatus>(services => services.GetRequiredService<TheHouseMode>());
+builder.Services.AddSingleton<IForeignChanges>(services => services.GetRequiredService<TheHouseMode>());
 
 builder.Services.AddSingleton(services =>
 	new DrivesTheRooms(
@@ -570,6 +557,8 @@ _ = app.Services.GetRequiredService<LastSeenStore>();
 app.Services.GetRequiredService<HeatingDocumentHost>().Reload();
 
 app.Services.GetRequiredService<StateStoreRegistry>().ReportRestored();
+
+app.UseOnlyTheIngress(app.Services.GetRequiredService<WayIn>());
 
 app.UseRequestLocalization();
 

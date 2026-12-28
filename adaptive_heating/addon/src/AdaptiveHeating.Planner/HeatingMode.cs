@@ -8,7 +8,7 @@ namespace AdaptiveHeating.Planner;
 /// never learns what a mode is.</remarks>
 public enum HeatingMode
 {
-	/// <summary>The frost protection. Nothing anywhere falls below it.</summary>
+	/// <summary>The house is empty. No night setback goes below its temperature.</summary>
 	Away,
 
 	Night,

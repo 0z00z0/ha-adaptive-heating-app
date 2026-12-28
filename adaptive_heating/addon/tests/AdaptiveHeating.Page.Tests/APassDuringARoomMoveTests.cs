@@ -51,7 +51,7 @@ public sealed class APassDuringARoomMoveTests
 				if (moment is Moment.WhileTheIntegrationMovesTheThermostat)
 					pass = house!.PassDuring();
 				else if (moment is Moment.AfterAnotherTabSavedTheRoom)
-					house!.AnotherTabRenamesTheRoom();
+					house!.AnotherTabChangesTheRoom();
 			}
 
 			return CoreUnderTest.Worked(call.Id);
@@ -122,7 +122,7 @@ public sealed class APassDuringARoomMoveTests
 
 			string path = Path.Combine(ACabin.ScratchDirectory(), "heating.yaml");
 			HeatingConfig document = ARecordedHouse.Document();
-			document.Areas = [new AreaConfig { AreaId = Kitchen, Name = "Kitchen" }];
+			document.Areas = [new AreaConfig { AreaId = Kitchen }];
 			File.WriteAllText(path, HeatingConfigDocument.Serialize(document));
 
 			HeatingDocumentHost host = new(
@@ -171,10 +171,10 @@ public sealed class APassDuringARoomMoveTests
 			RoomsFromTheAreas.MergeInto(Store, Host, states, _registry, _registry.Resolver());
 		}
 
-		public void AnotherTabRenamesTheRoom()
+		public void AnotherTabChangesTheRoom()
 		{
 			HeatingConfig other = Host.Store.Load();
-			other.Areas[0].Name = "Kitchen and pantry";
+			other.Areas[0].AwayTemperature = 9;
 			Assert.True(Host.Save(other).Written);
 		}
 

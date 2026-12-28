@@ -10,30 +10,20 @@ public static class AreaView
 {
 	// Must equal what AreaSetupService.OverrideCount counts. Enabled is not in the list, since the header toggle
 	// owns it.
-	public const int OverridableSettingCount = 5;
+	public const int OverridableSettingCount = 4;
 
 	/// <summary>What a floorless group is called, once, so both screens head it the same way.</summary>
 	public const string FloorlessTitle = "Other rooms";
 
-	/// <summary>Whether the engine may command this room, following the document's inheritance.</summary>
-	public static bool IsEnabled(AreaConfig area, AreaSettings defaults)
-	{
-		ArgumentNullException.ThrowIfNull(area);
-		ArgumentNullException.ThrowIfNull(defaults);
-
-		return area.Enabled ?? defaults.Enabled;
-	}
-
 	/// <summary>Whether every room in a group is switched on, which flips the floor's bulk action.</summary>
 	/// <remarks>An empty group counts as not-all-on, so the button never offers to switch off nothing.</remarks>
-	public static bool AllEnabled(IEnumerable<AreaConfig> areas, AreaSettings defaults)
+	public static bool AllEnabled(IEnumerable<AreaConfig> areas)
 	{
 		ArgumentNullException.ThrowIfNull(areas);
-		ArgumentNullException.ThrowIfNull(defaults);
 
 		List<AreaConfig> rooms = [.. areas];
 
-		return rooms.Count > 0 && rooms.TrueForAll(area => IsEnabled(area, defaults));
+		return rooms.Count > 0 && rooms.TrueForAll(area => area.IsEnabled);
 	}
 
 	/// <summary>Switches a whole floor on or off, in the in-memory document. Nothing here writes to disk.</summary>
@@ -72,14 +62,13 @@ public static class AreaView
 	///     Whether the engine has a Home Assistant connection. A disconnected host also shows no warm rooms, and
 	///     onboarding offered there would hide that.
 	/// </param>
-	public static bool IsAwaitingRoomChoice(IEnumerable<AreaConfig> rooms, AreaSettings defaults, bool engineIsAttached)
+	public static bool IsAwaitingRoomChoice(IEnumerable<AreaConfig> rooms, bool engineIsAttached)
 	{
 		ArgumentNullException.ThrowIfNull(rooms);
-		ArgumentNullException.ThrowIfNull(defaults);
 
 		List<AreaConfig> configured = [.. rooms];
 
-		return engineIsAttached && configured.Count > 0 && configured.TrueForAll(room => !IsEnabled(room, defaults));
+		return engineIsAttached && configured.Count > 0 && configured.TrueForAll(room => !room.IsEnabled);
 	}
 
 	/// <summary>The live reports the dashboard gives a lane to: those from rooms switched on in the document.</summary>

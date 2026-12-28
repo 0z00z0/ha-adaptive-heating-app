@@ -22,13 +22,6 @@
 			</ChildContent>
 		</Row>
 
-		<Row Label="Name" Value="@(Model.OwnName is { Length: > 0 } own ? own : Model.RoomName)" IsWide="true">
-			<Help>Leave it empty to follow the Home Assistant area's name.</Help>
-			<ChildContent>
-				<input type="text" class="cell" value="@Model.OwnName" placeholder="@Model.RoomName" aria-label="Name" @onchange="@(args => Model.SetOwnName(args.Value as string))" />
-			</ChildContent>
-		</Row>
-
 		<Row Label="Home Assistant area" Value="@(Model.AreaId ?? "")" IsWide="true">
 			<Help>Changing it looks for heaters and sensors again. The room keeps its thermostat, its history and what it has learnt. An area whose heaters already make a room is refused, so move the room before its heaters.</Help>
 			<ChildContent>

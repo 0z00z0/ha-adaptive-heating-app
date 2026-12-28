@@ -1,4 +1,4 @@
-using AdaptiveLighting.Engine;
+using AdaptiveHeating.Planner;
 
 namespace AdaptiveHeating.AddOn.Integration;
 
@@ -6,33 +6,15 @@ namespace AdaptiveHeating.AddOn.Integration;
 internal sealed class Thermostats
 {
 	private readonly CoreApi _api;
-	private readonly Func<CommandLog?> _log;
-	private readonly Func<DateTimeOffset> _now;
 
-	/// <param name="log">Lighting's command log, or <c>null</c> while the document has it switched off.</param>
-	/// <param name="now">The household's wall clock, which every line is stamped on.</param>
-	public Thermostats(CoreApi api, Func<CommandLog?>? log = null, Func<DateTimeOffset>? now = null)
-	{
-		_api = api ?? throw new ArgumentNullException(nameof(api));
-		_log = log ?? (() => null);
-		_now = now ?? (() => DateTimeOffset.Now);
-	}
+	public Thermostats(CoreApi api) => _api = api ?? throw new ArgumentNullException(nameof(api));
 
-	// Every command passes here, so the log holds each one with what came of it.
-	private async Task<ActionOutcome> Send(
+	private Task<ActionOutcome> Send(
 		string domain,
 		string action,
 		string? thermostat,
 		IReadOnlyDictionary<string, object?> fields,
-		CancellationToken token)
-	{
-		ActionOutcome outcome = await _api.CallAsync(domain, action, thermostat, fields, token).ConfigureAwait(false);
-
-		_log()?.Write(thermostat, () => CommandLog.Line(
-			_now(), $"{domain}.{action}", fields, outcome.ToString().ToLowerInvariant()));
-
-		return outcome;
-	}
+		CancellationToken token) => _api.CallAsync(domain, action, thermostat, fields, token);
 
 	/// <summary>The room starts early enough to be at <paramref name="temperature"/> by <paramref name="byTime"/>.</summary>
 	public Task<ActionOutcome> WarmRoomByAsync(string thermostat, double temperature, DateTimeOffset byTime, CancellationToken token) =>
@@ -50,10 +32,10 @@ internal sealed class Thermostats
 			[HeatingActions.Duration] = lasts.TotalSeconds
 		}, token);
 
-	/// <summary>The room works backwards from a deadline on <paramref name="degreesPerHour"/>.</summary>
+	/// <summary>The room works backwards from a deadline on <paramref name="degreesPerHour"/>; <c>null</c> puts it back to not measured.</summary>
 	public Task<ActionOutcome> SetWarmingRateAsync(
 		string thermostat,
-		double degreesPerHour,
+		double? degreesPerHour,
 		double? measuredAtOutdoor,
 		CancellationToken token) =>
 		Send(HeatingActions.Domain, HeatingActions.SetWarmingRate, thermostat, new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -94,9 +76,10 @@ internal sealed class Thermostats
 		Dictionary<string, object?> fields = new(StringComparer.Ordinal)
 		{
 			[HeatingActions.SensorFreshness] = room.FreshWindow.TotalSeconds,
-			[HeatingActions.StuckReading] = room.StuckWindow.TotalSeconds,
-			[HeatingActions.SensorSpread] = room.Spread,
-			[HeatingActions.WindowDelay] = room.WindowDelay.TotalSeconds,
+			// The same for every room, and sent so that no room holds another value.
+			[HeatingActions.StuckReading] = PlannerDefaults.Standard.StuckReading.TotalSeconds,
+			[HeatingActions.SensorSpread] = PlannerDefaults.Standard.SensorSpread,
+			[HeatingActions.WindowDelay] = PlannerDefaults.Standard.WindowDelay.TotalSeconds,
 			[HeatingActions.Heaters] = room.Heaters,
 			[HeatingActions.TemperatureSensors] = room.TemperatureSensors,
 			[HeatingActions.WindowSensor] = room.WindowSensor ?? HeatingActions.NoEntity,
@@ -106,9 +89,7 @@ internal sealed class Thermostats
 			// Never null: its presence tells the integration that an omitted slot is cleared, not kept.
 			[HeatingActions.LeftOut] = room.LeftOut,
 			[HeatingActions.CycleLength] = room.CycleLength?.TotalSeconds,
-			// No frost limit sends the limit off and leaves the temperature as the integration holds it.
-			[HeatingActions.FrostTemperature] = room.FrostTemperature,
-			[HeatingActions.FrostLimit] = room.FrostTemperature is null ? HeatingActions.SwitchedOff : HeatingActions.SwitchedOn
+			[HeatingActions.AwayTemperature] = room.AwayTemperature
 		};
 
 		if (room.Slow is { } slow)
@@ -136,18 +117,11 @@ internal sealed class Thermostats
 	}
 
 	/// <summary>Places the room's thermostat in another area, and carries back the sentence a refusal gave.</summary>
-	public async Task<(ActionOutcome Outcome, string? Said)> MoveToAreaAsync(string thermostat, string area, CancellationToken token)
+	public Task<(ActionOutcome Outcome, string? Said)> MoveToAreaAsync(string thermostat, string area, CancellationToken token)
 	{
 		Dictionary<string, object?> fields = new(StringComparer.Ordinal) { [HeatingActions.Area] = area };
 
-		(ActionOutcome outcome, string? said) = await _api
-			.CallSayingWhyAsync(HeatingActions.Domain, HeatingActions.MoveToArea, thermostat, fields, token)
-			.ConfigureAwait(false);
-
-		_log()?.Write(thermostat, () => CommandLog.Line(
-			_now(), $"{HeatingActions.Domain}.{HeatingActions.MoveToArea}", fields, outcome.ToString().ToLowerInvariant()));
-
-		return (outcome, said);
+		return _api.CallSayingWhyAsync(HeatingActions.Domain, HeatingActions.MoveToArea, thermostat, fields, token);
 	}
 
 	/// <summary>The label ids the integration finds its rooms by.</summary>
@@ -163,7 +137,7 @@ internal sealed class Thermostats
 	}
 
 	/// <summary>The temperature the room holds now, through Home Assistant's own climate action rather than one of ours.</summary>
-	/// <remarks>Nothing clamps it. The away mode's temperature is the frost protection and not a floor, so a
+	/// <remarks>Nothing clamps it. The away mode's temperature is not a floor, so a
 	/// temperature set below it is accepted and reaches the room.</remarks>
 	public Task<ActionOutcome> SetTemperatureAsync(string thermostat, double temperature, CancellationToken token) =>
 		Send(HeatingActions.ClimateDomain, HeatingActions.SetTemperature, thermostat,

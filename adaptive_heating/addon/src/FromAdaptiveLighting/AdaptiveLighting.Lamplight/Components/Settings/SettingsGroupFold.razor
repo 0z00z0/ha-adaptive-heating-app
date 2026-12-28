@@ -33,31 +33,11 @@
 			</ChildContent>
 		</Row>
 
-		<Row Label="Frost temperature" Value="@(Model.DefaultFrostProtection ? Degrees(Model.DefaultFrostTemperature) : "No limit")" IsEditing="@(_editing == "frost")" OnToggleEdit="@(() => ToggleEdit("frost"))">
-			<Help>A night setback never lowers a room below this. With no limit, only the lowest night temperature holds it. A room can set its own.</Help>
-			<ChildContent>
-				@if (Model.DefaultFrostProtection)
-				{
-					<Stepper Value="@Model.DefaultFrostTemperature"
-							 Text="@Degrees(Model.DefaultFrostTemperature)"
-							 Label="Frost temperature"
-							 Step="0.5"
-							 Min="-20"
-							 Max="30"
-							 ValueChanged="@(value => Model.DefaultFrostTemperature = value)" />
-				}
-				<label class="checks">
-					<input type="checkbox" checked="@(!Model.DefaultFrostProtection)" @onchange="@(args => Model.DefaultFrostProtection = args.Value is not true)" />
-					No limit
-				</label>
-			</ChildContent>
-		</Row>
-
 		<Row Label="Away" Value="@Degrees(Model.DefaultAwayTemperature)" IsEditing="@(_editing == "away")" OnToggleEdit="@(() => ToggleEdit("away"))">
-			<Help>What a room runs while the house is away. Never below the frost temperature. A room can set its own.</Help>
+			<Help>What a room runs while the house is away. A night setback never goes below it. A room can set its own.</Help>
 			<ChildContent>
 				<PresetSlider Value="@Model.DefaultAwayTemperature"
-							  Options="@AwayChoices"
+							  Options="@Presets.TemperatureCelsius"
 							  Unit="°C"
 							  Label="Away"
 							  AriaLabel="Temperature while away"
@@ -80,31 +60,13 @@
 		<Row Label="Boost lasts" Value="@Duration(Model.BoostMinutes)" IsEditing="@(_editing == "boost-lasts")" OnToggleEdit="@(() => ToggleEdit("boost-lasts"))">
 			<Help>Then the room returns by itself, whether the house mode or a room's own card started the Boost.</Help>
 			<ChildContent>
-				<span class="reset-grace-control">
-					@foreach (int preset in BoostPresets)
-					{
-						<button type="button"
-								class="reset-grace-preset @(Model.BoostMinutes == preset ? "on" : null)"
-								aria-pressed="@(Model.BoostMinutes == preset ? "true" : "false")"
-								@onclick="() => Model.BoostMinutes = preset">@Duration(preset)</button>
-					}
-					<Stepper Value="@Model.BoostMinutes"
-							 Text="@Duration(Model.BoostMinutes)"
-							 Label="Boost lasts"
-							 Step="15"
-							 Min="15"
-							 Max="1440"
-							 ValueChanged="@(value => Model.BoostMinutes = (int)value)" />
-				</span>
-			</ChildContent>
-		</Row>
-
-		<Row Label="A new room runs" Value="@(Model.DefaultEnabled ? "Yes" : "No")" IsEditing="@(_editing == "enabled")" OnToggleEdit="@(() => ToggleEdit("enabled"))">
-			<Help>Whether a room runs before its own switch is set. A room's own switch wins.</Help>
-			<ChildContent>
-				<button type="button" class="toggle @(Model.DefaultEnabled ? "on" : null)" role="switch" aria-checked="@(Model.DefaultEnabled ? "true" : "false")" aria-label="A new room runs" @onclick="() => Model.DefaultEnabled = !Model.DefaultEnabled">
-					<span class="knob"></span>
-				</button>
+				<Stepper Value="@Model.BoostMinutes"
+						 Text="@Duration(Model.BoostMinutes)"
+						 Label="Boost lasts"
+						 Step="15"
+						 Min="15"
+						 Max="1440"
+						 ValueChanged="@(value => Model.BoostMinutes = (int)value)" />
 			</ChildContent>
 		</Row>
 	</div>
@@ -130,14 +92,5 @@
 
 	private static string Degrees(double value) => $"{value.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture)} °C";
 
-	private static readonly int[] BoostPresets = [30, 60, 120, 180];
-
-	// Away is the frost protection, so no stop below the house's frost temperature is offered.
-	private IReadOnlyList<PresetChoice> AwayChoices =>
-		Model.DefaultFrostProtection
-			? [.. Presets.TemperatureCelsius.Where(choice => choice.Value >= Model.DefaultFrostTemperature)]
-			: Presets.TemperatureCelsius;
-
 	private static string Duration(int minutes) => AdaptiveLighting.Web.Presentation.TokenFormat.DurationInWords(minutes);
-
 }

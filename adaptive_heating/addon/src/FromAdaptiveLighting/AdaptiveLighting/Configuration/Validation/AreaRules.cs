@@ -28,11 +28,10 @@ internal static class AreaRules
 
 		foreach (AreaConfig area in config.Areas)
 		{
-			AreaSettings effective = area.Effective(config.Defaults);
-			ValidateSettings(area.DisplayName, effective, result);
+			ValidateSettings(area.DisplayName, area.Effective(config.Defaults), result);
 
 			// A room switched off may be off because what it names is gone, so none of its entity references is checked.
-			if (effective.Enabled)
+			if (area.IsEnabled)
 			{
 				ValidateReferences(area, known, result);
 				ValidateNeighbour(config, area, result);
@@ -108,13 +107,9 @@ internal static class AreaRules
 		if (settings.OverrideDurationMinutes < 0)
 			result.AddError($"[{scope}] OverrideDurationMinutes must not be negative (is {settings.OverrideDurationMinutes}).");
 
-		if (settings.LowestNightTemperature is < ValidationRanges.MinFrostTemperature or > ValidationRanges.MaxTemperature)
+		if (settings.LowestNightTemperature is < ValidationRanges.MinNightTemperature or > ValidationRanges.MaxTemperature)
 			result.AddError(
-				$"[{scope}] LowestNightTemperature {settings.LowestNightTemperature} is outside {ValidationRanges.MinFrostTemperature}–{ValidationRanges.MaxTemperature}.");
-
-		if (settings.FrostTemperature is < ValidationRanges.MinFrostTemperature or > ValidationRanges.MaxTemperature)
-			result.AddError(
-				$"[{scope}] FrostTemperature {settings.FrostTemperature} is outside {ValidationRanges.MinFrostTemperature}–{ValidationRanges.MaxTemperature}.");
+				$"[{scope}] LowestNightTemperature {settings.LowestNightTemperature} is outside {ValidationRanges.MinNightTemperature}–{ValidationRanges.MaxTemperature}.");
 
 		if (settings.AwayTemperature is < ValidationRanges.MinTemperature or > ValidationRanges.MaxTemperature)
 			result.AddError(

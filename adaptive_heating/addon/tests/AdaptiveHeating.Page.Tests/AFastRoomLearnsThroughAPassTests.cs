@@ -61,7 +61,7 @@ public sealed class AFastRoomLearnsThroughAPassTests
 			new AReporter().Reports,
 			outdoor: OutdoorChoice.Nothing,
 			startsAt: Start,
-			rooms: new AreaConfig { AreaId = ACabin.RoomId, Name = "Kitchen", RoomType = roomType });
+			rooms: new AreaConfig { AreaId = ACabin.RoomId, RoomType = roomType });
 
 		foreach ((DateTimeOffset at, string thermostat) in passes)
 		{
