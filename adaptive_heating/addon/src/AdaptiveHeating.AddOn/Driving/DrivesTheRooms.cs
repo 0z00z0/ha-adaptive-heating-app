@@ -1198,28 +1198,34 @@ internal sealed class DrivesTheRooms
 				.ConfigureAwait(false);
 		}
 
-		if (driving.Settling.Observe(observation, after.Learnt.OutdoorTerm.Value) is { } fit)
+		LearntNumber held = after.Learnt.OutdoorTerm.BoundedAs(LearntNumbers.OutdoorHoldingTerm(_defaults));
+
+		if (driving.Settling.Observe(observation, held.Value) is { } fit)
 		{
-			LearntNumber term = after.Learnt.OutdoorTerm.Observe(fit.PerDegree, now, _defaults);
+			LearntNumber term = held.Observe(fit.PerDegree, now, _defaults);
+			bool holds = true;
 
 			if (Math.Abs(term.Value - after.Learnt.OutdoorTerm.Value) > 1e-9)
 			{
-				await _thermostats
+				holds = await _thermostats
 					.SetRegulationAsync(room.Thermostat!, outdoorShiftPerDegree: term.Value, token: token)
-					.ConfigureAwait(false);
+					.ConfigureAwait(false) is ActionOutcome.Called;
 
-				await _reports
-					.ReportAsync(
-						HeatingReport.About(WhatHappened.OutdoorTermLearnt, now, room.Id) with
-						{
-							Temperature = fit.MeanShortfall,
-							Against = fit.OutdoorTemperature
-						},
-						token)
-					.ConfigureAwait(false);
+				if (holds)
+					await _reports
+						.ReportAsync(
+							HeatingReport.About(WhatHappened.OutdoorTermLearnt, now, room.Id) with
+							{
+								Temperature = fit.MeanShortfall,
+								Against = fit.OutdoorTemperature
+							},
+							token)
+						.ConfigureAwait(false);
 			}
 
-			after = after with { Learnt = after.Learnt with { OutdoorTerm = term } };
+			// A number the thermostat did not take is not learnt, so the next settled stretch sends it again.
+			if (holds)
+				after = after with { Learnt = after.Learnt with { OutdoorTerm = term } };
 		}
 
 		if (driving.Losses.Observe(observation) is { } loss)

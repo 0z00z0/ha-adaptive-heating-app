@@ -13,9 +13,15 @@ public sealed record PlannerDefaults
 
 	public double HoldingTermStartingPerDegree { get; init; } = 0.005;
 
+	/// <summary>The most the integration's regulation action accepts: full output at 10 °C above the weather.</summary>
+	public double HoldingTermCeiling { get; init; } = 0.1;
+
 	public double BandStartingValue { get; init; } = 0.5;
 
 	public double BandCeiling { get; init; } = 1.0;
+
+	/// <summary>The narrowest band the integration's regulation action accepts.</summary>
+	public double BandFloor { get; init; } = 0.1;
 
 	/// <summary>How many measurements in a row must agree before a number moves away from its safe end.</summary>
 	public int AgreementsBeforeRelaxing { get; init; } = 5;

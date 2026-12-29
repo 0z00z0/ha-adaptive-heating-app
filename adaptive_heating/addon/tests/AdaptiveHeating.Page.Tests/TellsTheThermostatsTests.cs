@@ -65,6 +65,23 @@ public sealed class TellsTheThermostatsTests
 		Assert.DoesNotContain("cycle_length", called.Json, StringComparison.Ordinal);
 	}
 
+	// The page's steppers reach 0.5 for the outdoor term and 0 to 5 for the band.
+	[Theory]
+	[InlineData(LearntKind.OutdoorTerm, 0.5, "\"outdoor_shift_per_degree\":0.1}")]
+	[InlineData(LearntKind.Band, 5.0, "\"band\":1}")]
+	[InlineData(LearntKind.Band, 0.0, "\"band\":0.1}")]
+	public async Task A_number_set_outside_the_accepted_range_is_sent_at_its_nearest_end(LearntKind kind, double typed, string expected)
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		TellsTheThermostats store = Store(open);
+
+		Assert.True(store.SetLearntByHand(ACabin.RoomId, kind, typed).Written);
+		await store.SendWhatIsWaitingAsync(CancellationToken.None);
+
+		Assert.Contains(expected, Assert.Single(open.Core.Calls).Json, StringComparison.Ordinal);
+	}
+
 	[Theory]
 	[InlineData(false, "resume")]
 	[InlineData(true, "reset")]

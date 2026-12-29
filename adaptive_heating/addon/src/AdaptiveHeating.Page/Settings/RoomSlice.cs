@@ -15,8 +15,8 @@ public sealed record RoomLearntNumbers(LearntNumber WarmingRate, LearntNumber Ou
 
 		return new(
 			LearntNumber.Starting(0.5, SafeDirection.Lower),
-			LearntNumber.Starting(defaults.HoldingTermStartingPerDegree, SafeDirection.Higher),
-			LearntNumber.Starting(defaults.BandStartingValue, SafeDirection.Lower, ceiling: defaults.BandCeiling));
+			LearntNumbers.OutdoorHoldingTerm(defaults),
+			LearntNumbers.Band(defaults));
 	}
 
 	public RoomLearntNumbers WhenTheClockIsSet(DateTimeOffset networkTime) =>

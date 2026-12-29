@@ -44,6 +44,10 @@ public sealed record SlowFigures(TimeSpan DeadTime, TimeSpan Lag, double Rise)
 	/// <summary>Degrees the floor sits above the air per degree the air sits above outdoors, where a floor is read.</summary>
 	public double? FloorRisePerDegree { get; init; }
 
+	/// <summary>The rises the integration's regulation action accepts.</summary>
+	public const double LowestRise = 1.0;
+	public const double HighestRise = 200.0;
+
 	public DateTimeOffset FittedAt { get; init; }
 
 	public bool AgreesWith(SlowFigures other, double within) =>
@@ -185,7 +189,7 @@ public static class SlowFit
 		TimeSpan lag = TimeSpan.FromHours(-Block.TotalHours / Math.Log(fittedA));
 		double rise = fittedB / (1 - fittedA);
 
-		if (rise is < 1 or > 200 || lag > TimeSpan.FromDays(7))
+		if (rise is < SlowFigures.LowestRise or > SlowFigures.HighestRise || lag > TimeSpan.FromDays(7))
 			return new SlowFitResult(null, SlowFitRefusal.Implausible, residuals);
 
 		return new SlowFitResult(
@@ -304,7 +308,7 @@ public sealed record SlowRoomRecord
 		{
 			DeadTime = DeadTimeSetByAPerson ?? Longest(held.DeadTime * longer, Pending?.DeadTime),
 			Lag = LagSetByAPerson ?? Longest(held.Lag * longer, Pending?.Lag),
-			Rise = RiseSetByAPerson ?? Math.Min(held.Rise / longer, Pending?.Rise ?? double.MaxValue)
+			Rise = RiseSetByAPerson ?? Math.Max(SlowFigures.LowestRise, Math.Min(held.Rise / longer, Pending?.Rise ?? double.MaxValue))
 		};
 	}
 
@@ -401,7 +405,7 @@ public sealed record SlowRoomRecord
 	{
 		SlowFigure.DeadTime => this with { DeadTimeSetByAPerson = value is { } hours ? TimeSpan.FromHours(hours) : null },
 		SlowFigure.Lag => this with { LagSetByAPerson = value is { } hours ? TimeSpan.FromHours(hours) : null },
-		_ => this with { RiseSetByAPerson = value }
+		_ => this with { RiseSetByAPerson = value is { } rise ? Math.Clamp(rise, SlowFigures.LowestRise, SlowFigures.HighestRise) : null }
 	};
 
 	private static TimeSpan Longest(TimeSpan one, TimeSpan? other) => other is { } two && two > one ? two : one;

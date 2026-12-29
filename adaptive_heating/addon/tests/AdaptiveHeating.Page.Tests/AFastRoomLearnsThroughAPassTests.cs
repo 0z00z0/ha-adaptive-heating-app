@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 using Adaptive.Settings;
 
+using AdaptiveHeating.AddOn.Integration;
 using AdaptiveHeating.AddOn.Settings;
 using AdaptiveHeating.Page.Settings;
 using AdaptiveHeating.Planner;
@@ -47,6 +49,39 @@ public sealed class AFastRoomLearnsThroughAPassTests
 
 		Assert.Equal(learnt, room.Learnt.OutdoorTerm.MeasurementCount);
 		Assert.Equal(learnt > 0, room.Learnt.OutdoorTerm.Value > starting);
+	}
+
+	[Fact]
+	public async Task An_outdoor_term_saved_above_the_range_is_sent_at_the_highest_accepted_until_the_thermostat_takes_it()
+	{
+		int asked = 0;
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync((_, call) =>
+			call.Json.Contains(HeatingActions.OutdoorShiftPerDegree, StringComparison.Ordinal) && ++asked == 1
+				? CoreUnderTest.Refused(call.Id, "invalid_format", "not taken")
+				: CoreUnderTest.Worked(call.Id));
+
+		HeatingDocument document = ACabin.WithOneRoom();
+		RoomLearntNumbers learnt = document.Rooms[0].Learnt;
+		LearntNumber saved = learnt.OutdoorTerm with { SystemValue = 0.1236, Ceiling = null };
+		InMemorySettingsStore store = new(document with { Rooms = [document.Rooms[0] with { Learnt = learnt with { OutdoorTerm = saved } }] });
+
+		ADrivenCabin cabin = ADrivenCabin.Over(
+			open, store, new AReporter().Reports, startsAt: Start, rooms: new AreaConfig { AreaId = ACabin.RoomId });
+
+		foreach (int minutes in (int[])[0, 30, 60, 90])
+		{
+			List<EntityState> states = JsonSerializer.Deserialize<List<EntityState>>($"[{Thermostat(19.6, "idle")}]")!;
+			await cabin.Driver.RunAsync(states, Start.AddMinutes(minutes), CancellationToken.None);
+		}
+
+		double[] sent = [.. open.Core.Calls
+			.Select(call => Regex.Match(call.Json, "\"outdoor_shift_per_degree\":([0-9.]+)"))
+			.Where(match => match.Success)
+			.Select(match => double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture))];
+
+		Assert.Equal([0.1, 0.1], sent);
+		Assert.Equal(0.1, store.Read().Rooms[0].Learnt.OutdoorTerm.Value);
 	}
 
 	/// <summary>The room as the store holds it after one pass per state, in a room of the given type.</summary>

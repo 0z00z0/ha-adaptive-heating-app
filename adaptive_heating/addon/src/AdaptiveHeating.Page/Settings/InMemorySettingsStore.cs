@@ -219,12 +219,15 @@ public sealed class InMemorySettingsStore : ISettingsStore
 	// The integration unlocks the band on a reset, so the page drops its set value with it.
 	private static LearntNumber ResetBand(LearntNumber held) => Reset(held) with { ValueSetByAPerson = null };
 
+	private static readonly RoomLearntNumbers Bounds = RoomLearntNumbers.Starting(PlannerDefaults.Standard);
+
+	// Bounded after the change: the integration refuses a call carrying a number outside its range.
 	private static RoomLearntNumbers Replace(RoomLearntNumbers held, LearntKind kind, Func<LearntNumber, LearntNumber> change) =>
 		kind switch
 		{
 			LearntKind.WarmingRate => held with { WarmingRate = change(held.WarmingRate) },
-			LearntKind.OutdoorTerm => held with { OutdoorTerm = change(held.OutdoorTerm) },
-			_ => held with { Band = change(held.Band) }
+			LearntKind.OutdoorTerm => held with { OutdoorTerm = change(held.OutdoorTerm).BoundedAs(Bounds.OutdoorTerm) },
+			_ => held with { Band = change(held.Band).BoundedAs(Bounds.Band) }
 		};
 
 	private SaveOutcome Change(string roomId, Func<RoomSlice, (RoomSlice Room, SaveOutcome Outcome)> change)

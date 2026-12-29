@@ -80,6 +80,20 @@ public sealed class SlowRoomTests
 	}
 
 	[Fact]
+	public void ARiseStaysInsideTheRangeTheRoomsThermostatAccepts()
+	{
+		Assert.Equal(1.0, SlowRoomRecord.Nothing.SetByHand(SlowFigure.Rise, 0).Rise);
+
+		SlowRoomRecord disagreeing = SlowRoomRecord.Nothing with
+		{
+			Agreed = new SlowFigures(TimeSpan.FromHours(6), TimeSpan.FromHours(8), 1.1),
+			Flag = SlowFlag.FitRefused,
+		};
+
+		Assert.Equal(1.0, disagreeing.ForWarmUps(Defaults)!.Rise);
+	}
+
+	[Fact]
 	public void ALearningTestWhoseAddOnWasAwayResumesAndNeverLeavesTheHeaterOff()
 	{
 		LearningTestRecord started = new(Now);

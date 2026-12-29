@@ -94,6 +94,20 @@ public sealed record LearntNumber
 	public LearntNumber WhenTheClockIsSet(DateTimeOffset networkTime) =>
 		ChangedBeforeTheClockWasSet ? this with { LastChangedAt = networkTime, ChangedBeforeTheClockWasSet = false } : this;
 
+	/// <summary>The same number held inside another's bounds. One read from the settings file carries the bounds it was saved with.</summary>
+	public LearntNumber BoundedAs(LearntNumber bounds)
+	{
+		ArgumentNullException.ThrowIfNull(bounds);
+
+		return this with
+		{
+			Ceiling = bounds.Ceiling,
+			Floor = bounds.Floor,
+			SystemValue = bounds.WithinBounds(SystemValue),
+			ValueSetByAPerson = ValueSetByAPerson is { } set ? bounds.WithinBounds(set) : null,
+		};
+	}
+
 	private double WithinBounds(double value)
 	{
 		double bounded = value;
@@ -125,14 +139,14 @@ public static class LearntNumbers
 	public static LearntNumber OutdoorHoldingTerm(PlannerDefaults defaults)
 	{
 		ArgumentNullException.ThrowIfNull(defaults);
-		return LearntNumber.Starting(defaults.HoldingTermStartingPerDegree, SafeDirection.Higher, floor: 0.0);
+		return LearntNumber.Starting(defaults.HoldingTermStartingPerDegree, SafeDirection.Higher, ceiling: defaults.HoldingTermCeiling, floor: 0.0);
 	}
 
 	/// <summary>Errs narrow, so the heat returns sooner. Never widens past its ceiling.</summary>
 	public static LearntNumber Band(PlannerDefaults defaults)
 	{
 		ArgumentNullException.ThrowIfNull(defaults);
-		return LearntNumber.Starting(defaults.BandStartingValue, SafeDirection.Lower, ceiling: defaults.BandCeiling, floor: 0.05);
+		return LearntNumber.Starting(defaults.BandStartingValue, SafeDirection.Lower, ceiling: defaults.BandCeiling, floor: defaults.BandFloor);
 	}
 
 	/// <summary>What the outdoor holding term takes from a fit, which is a margin above it.</summary>
