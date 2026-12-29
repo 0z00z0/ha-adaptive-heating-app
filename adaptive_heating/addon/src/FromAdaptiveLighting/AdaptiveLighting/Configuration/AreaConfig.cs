@@ -15,6 +15,9 @@ public class AreaConfig
 
 	public List<string>? TemperatureSensors { get; set; }
 
+	// Read by the house-mode rules only. As the temperature sensors: null discovers, an empty list is none.
+	public List<string>? MotionSensors { get; set; }
+
 	public string? WindowSensor { get; set; }
 
 	public string? PowerSensor { get; set; }

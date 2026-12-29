@@ -82,9 +82,13 @@ public static class PlannedAhead
 				if (!steps.TryGetValue(room.Id, out List<(DateTimeOffset At, double? Temperature)>? roomSteps))
 					continue;
 
-				roomSteps.Add(kind is ModeKind.Guest
-					? (span.From, null)
-					: (span.From, ModeTable.For(HouseModes.HeatingModeFor(kind), true, room.ModeTemperatures, room.ModeSwitches)?.Value.Temperature));
+				// On the way with no known arrival holds the day's highest through every start, as a pass would.
+				if (kind is ModeKind.OnTheWay && held.VerdictFor(room.Id) is { ArrivalKnown: false } && room.HighestPeriodTemperature is { } highest)
+					roomSteps.Add((span.From, highest));
+				else
+					roomSteps.Add(kind is ModeKind.Guest
+						? (span.From, null)
+						: (span.From, ModeTable.For(HouseModes.HeatingModeFor(kind), true, room.ModeTemperatures, room.ModeSwitches)?.Value.Temperature));
 			}
 		}
 

@@ -264,7 +264,8 @@ internal sealed class DrivesTheRooms
 				driven++;
 				RoomOutcome outcome = await DriveAsync(
 						room, thermostat, gate is HouseGate.EntityOn ? HeatingMode.Away : roomMode, applied, since, now, outdoor, arrival, told,
-						new Tonight(area, area?.Effective(config.Defaults) ?? config.Defaults, document, gate is HouseGate.EntityOn), token)
+						new Tonight(area, area?.Effective(config.Defaults) ?? config.Defaults, document, gate is HouseGate.EntityOn),
+						aimsAtHighest: kind is ModeKind.OnTheWay && gate is not HouseGate.EntityOn && !ArrivalKnown, config.Periods, token)
 					.ConfigureAwait(false);
 				verdicts[room.Id] = VerdictOf(room, applied, house, driving) with
 				{
@@ -304,10 +305,14 @@ internal sealed class DrivesTheRooms
 		return new DrivingPass(mode, house, driven, sent, outdoor, arrival, recorded);
 	}
 
+	// An entry that has begun and still runs counts: its arrival time is known, and the schedule holds from then on.
+	private bool ArrivalKnown => _arrivals.Window.Arrivals.Count > 0;
+
 	private RoomVerdict VerdictOf(RoomSlice room, RoomGates gates, HouseState house, RoomDriving driving) =>
 		gates.Verdict with
 		{
 			MasterSwitchOff = house.KillSwitchActive,
+			ArrivalKnown = ArrivalKnown,
 			History = Shown(_history.For(room.Id)),
 			CommandedAt = driving.CommandedAt,
 			NightSetback = driving.SetbackWords,
@@ -686,6 +691,8 @@ internal sealed class DrivesTheRooms
 		DateTimeOffset? arrival,
 		Dictionary<string, Stamped<double>> told,
 		Tonight tonight,
+		bool aimsAtHighest,
+		IReadOnlyList<TimePeriodConfig> periods,
 		CancellationToken token)
 	{
 		RoomDriving driving = DrivingOf(room.Id);
@@ -729,6 +736,16 @@ internal sealed class DrivesTheRooms
 			}
 		}
 
+		// The number moves under an unmoved stamp, so the record's entry is let go as a night setback's is.
+		if (driving.AimsAtHighest != aimsAtHighest)
+		{
+			driving.AimsAtHighest = aimsAtHighest;
+			Release(room.Id);
+		}
+
+		if (aimsAtHighest && asked is { } scheduled && room.HighestPeriodTemperature is { } highest)
+			asked = new Stamped<RoomInstruction>(RoomInstruction.Holds(highest), scheduled.Stamp, scheduled.Origin);
+
 		SetbackVerdict setback = mode is HeatingMode.Night && asked is { } night && !slow
 			? NightSetback.Plan(SetbackInputs(room, thermostat, gates, tonight, night.Value.Temperature, outside, now), _defaults)
 			: SetbackVerdict.None(slow ? NoSetback.SlowRoom : NoSetback.NotThisMode);
@@ -759,10 +776,18 @@ internal sealed class DrivesTheRooms
 
 		RoomSlice after = await LearnAsync(room, thermostat, driving, now, outside, slow, token).ConfigureAwait(false);
 
-		// Whatever mode is in force: an arrival is people coming to a cabin that has been standing cold, and the
-		// mode that will be in force when they are there is the one the room is warmed to.
+		// Whatever mode is in force: an arrival is people coming to a cabin that has been standing cold, and the room
+		// is warmed to what the schedule gives it when they are there. Where the dropdown decides, no period ahead is
+		// known, so the one in force stands in.
 		if (arrival is { } deadline)
-			sent += await WarmUpForTheArrivalAsync(after, thermostat, driving, deadline, after.TemperatureFor(HeatingMode.Home), now, outside, slow, token).ConfigureAwait(false);
+		{
+			double wanted = tonight.Area is { } area
+				&& RoomTemperatures.ScheduledFor(area, tonight.Document.PeriodAt?.Invoke(deadline), periods) is { } atArrival
+					? atArrival
+					: after.TemperatureFor(HeatingMode.Home);
+
+			sent += await WarmUpForTheArrivalAsync(after, thermostat, driving, deadline, wanted, now, outside, slow, token).ConfigureAwait(false);
+		}
 
 		// The restart is the arrival's own warm-up, aimed at the next period's start.
 		if ((setback.Plan is not null || (wasSetBack && setback.Reason is NoSetback.TooLittleTime or NoSetback.TooLittleToGain))
@@ -1430,6 +1455,9 @@ internal sealed class DrivesTheRooms
 
 		/// <summary>The setback the room was last given, or <c>null</c> where it holds none.</summary>
 		public double? SetbackTemperature { get; set; }
+
+		/// <summary>Whether the last pass aimed the room at its day's highest temperature.</summary>
+		public bool AimsAtHighest { get; set; }
 
 		public string? SetbackWords { get; set; }
 

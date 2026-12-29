@@ -14,7 +14,7 @@ public static class SetupAgainEffects
 	[
 		new("Chosen heaters and sensors",
 		[
-			nameof(AreaConfig.Heaters), nameof(AreaConfig.TemperatureSensors), nameof(AreaConfig.WindowSensor),
+			nameof(AreaConfig.Heaters), nameof(AreaConfig.TemperatureSensors), nameof(AreaConfig.MotionSensors), nameof(AreaConfig.WindowSensor),
 			nameof(AreaConfig.PowerSensor), nameof(AreaConfig.NoPowerSensor), nameof(AreaConfig.FloorSensor)
 		]),
 		new("Pause and hold",

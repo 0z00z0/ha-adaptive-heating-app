@@ -43,20 +43,23 @@
 			 Value="@FloorText"
 			 IsEditing="@(_editingKey == "floor")"
 			 OnToggleEdit="@(() => ToggleEdit("floor"))">
-			<Help>The floor's highest temperature: wood 28 °C, tile 35 °C, or typed in.</Help>
+			<Help>The floor's highest temperature: wood 28 °C, tile 35 °C, or a limit set manually.</Help>
 			<ChildContent>
 				<select class="cell" aria-label="Floor" @bind:get="Model.FloorType" @bind:set="Model.SetFloorType">
 					<option value="@FloorTypes.Wood">Wood</option>
 					<option value="@FloorTypes.Tile">Tile</option>
-					<option value="@FloorTypes.ByHand">Typed in</option>
+					<option value="@FloorTypes.ByHand">Set manually</option>
 				</select>
 				@if (Model.FloorType == FloorTypes.ByHand)
 				{
-					<NumberField Value="@Model.FloorLimit"
-								 Label="Floor limit"
-								 Min="@FloorTypes.LowestLimit"
-								 Max="@FloorTypes.HighestLimit"
-								 ValueChanged="@Model.SetFloorLimit" />
+					<Stepper Value="@Model.FloorLimit"
+							 Text="@FloorLimitText"
+							 Label="Floor limit"
+							 Step="0.5"
+							 Min="@FloorTypes.LowestLimit"
+							 Max="@FloorTypes.HighestLimit"
+							 IsOwn="true"
+							 ValueChanged="@Model.SetFloorLimit" />
 				}
 			</ChildContent>
 		</Row>
@@ -90,7 +93,9 @@
 	private string? _editingKey;
 
 	private string FloorText =>
-		$"{(Model.FloorType switch { FloorTypes.Tile => "Tile", FloorTypes.ByHand => "Typed in", _ => "Wood" })}, {Model.FloorLimit.ToString("0.#", CultureInfo.CurrentCulture)} °C";
+		$"{(Model.FloorType switch { FloorTypes.Tile => "Tile", FloorTypes.ByHand => "Set manually", _ => "Wood" })}, {FloorLimitText}";
+
+	private string FloorLimitText => $"{Model.FloorLimit.ToString("0.#", CultureInfo.CurrentCulture)} °C";
 
 	private void ToggleEdit(string key) =>
 		_editingKey = string.Equals(_editingKey, key, StringComparison.Ordinal) ? null : key;

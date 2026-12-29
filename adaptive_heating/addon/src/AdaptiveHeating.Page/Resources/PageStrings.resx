@@ -99,7 +99,7 @@
   <data name="HouseModesTitle"><value>House modes</value></data>
   <data name="CalendarsHelp"><value>Where arrivals are read from, and where finished warm-ups are written down.</value></data>
   <data name="ArrivalCalendar"><value>Arrivals</value></data>
-  <data name="ArrivalCalendarHelp"><value>Each room is warm at its home temperature by the start of an entry here. Any calendar. An entry with no time is not an arrival.</value></data>
+  <data name="ArrivalCalendarHelp"><value>By the start of an entry here, each room is at the temperature the schedule gives it at that time. Any calendar. An entry with no time is not an arrival.</value></data>
   <data name="RecordCalendar"><value>Record</value></data>
   <data name="RecordCalendarHelp"><value>One entry per finished warm-up: room, when, and whether it got there. Local calendars only. An entry cannot be taken out again.</value></data>
   <data name="NoCalendarChosen"><value>Not chosen</value></data>
@@ -121,10 +121,10 @@
   <data name="Learnt"><value>Learnt</value></data>
   <data name="WarmingRate"><value>Warming rate</value></data>
   <data name="WarmingRateHelp"><value>How fast the room warms. It decides when a warm-up starts, so it errs slow.</value></data>
-  <data name="OutdoorTerm"><value>Outdoor term</value></data>
-  <data name="OutdoorTermHelp"><value>How much the outdoor temperature raises the duty the room holds at. It errs high.</value></data>
-  <data name="Band"><value>Band</value></data>
-  <data name="BandHelp"><value>How far the room may drift before the heat returns. It errs narrow. The integration learns it and tells the app only the value in force, so its measurements are not shown here.</value></data>
+  <data name="OutdoorTerm"><value>Extra heat when it is cold</value></data>
+  <data name="OutdoorTermHelp"><value>How much more the room is heated for each degree it is colder outside. It errs high. Also called the outdoor term.</value></data>
+  <data name="Band"><value>Allowed drift</value></data>
+  <data name="BandHelp"><value>How far the room may drift before the heat returns. It errs narrow. Also called the band. The integration learns it and tells the app only the value in force, so its measurements are not shown here.</value></data>
   <data name="NotMeasured"><value>Not measured</value></data>
   <data name="RestingOn"><value>Resting on {0} measurements.</value></data>
   <data name="Locked"><value>Set manually</value></data>

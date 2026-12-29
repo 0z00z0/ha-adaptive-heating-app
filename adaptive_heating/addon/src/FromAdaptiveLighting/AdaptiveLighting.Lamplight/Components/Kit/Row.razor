@@ -5,7 +5,8 @@
 <div class="@CssClass" @onclick="ToggleEdit">
 	<div class="row-label">
 		<span>@Label</span>
-		<Info Label="@Label" Severity="@Severity">@Help</Info>
+		@* ChildContent is passed, not nested: nested markup is never null, so a row with no help would draw an (i). *@
+		<Info Label="@Label" Severity="@Severity" ChildContent="@Help" />
 	</div>
 
 	<div class="row-value">@Value</div>

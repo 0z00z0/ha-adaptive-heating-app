@@ -1,0 +1,17 @@
+@* Which way round a list of entities is read: they count while on, or while off. *@
+
+<div class="seg" role="group" aria-label="@Label">
+	<button type="button" aria-pressed="@(Inverted ? "false" : "true")" @onclick="() => InvertedChanged.InvokeAsync(false)">While on</button>
+	<button type="button" aria-pressed="@(Inverted ? "true" : "false")" @onclick="() => InvertedChanged.InvokeAsync(true)">While off</button>
+</div>
+
+@code {
+	[Parameter, EditorRequired]
+	public string Label { get; set; } = "";
+
+	[Parameter]
+	public bool Inverted { get; set; }
+
+	[Parameter]
+	public EventCallback<bool> InvertedChanged { get; set; }
+}

@@ -82,7 +82,7 @@
 							</InfoPopover>
 						</span>
 						<select class="cell wide" @bind:get="ModeKeyOf(boundPeriod)" @bind:set="@(value => SetMode(boundPeriod, value))">
-							<option value="">(none — leave the house mode unchanged)</option>
+							<option value="">(none)</option>
 							@foreach (string mode in HouseModeOptions)
 							{
 								<option value="@ModeKeyFor(mode)">@mode</option>
@@ -92,7 +92,6 @@
 								<option value="@stale">@stale — no such option</option>
 							}
 						</select>
-						<div class="pfield-help">@ModeHelp(boundPeriod)</div>
 					</div>
 				}
 
@@ -232,14 +231,6 @@
 
 	private string ModeKeyFor(string optionValue) =>
 		HouseMode?.OptionFor(optionValue)?.Key ?? optionValue.Trim();
-
-	private string ModeHelp(TimePeriodConfig period)
-	{
-		if (period.SetsModeId is not { Length: > 0 } key)
-			return "Mode unchanged";
-
-		return $"Switches to '{HouseMode?.OptionValueFor(key) ?? key.Trim()}'";
-	}
 
 	private Task Set(Action mutate)
 	{

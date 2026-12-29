@@ -89,6 +89,30 @@
 			</Row>
 		}
 
+		<Row Label="Motion sensors" Value="@Count(Model.Resolved?.MotionSensors)" IsWide="true">
+			<Help>The house modes read these: a mode that starts after a time without movement, and one that ends on movement. Detected: every motion sensor found in this room. Specific: only those picked. The room's own heating does not follow movement.</Help>
+			<ChildContent>
+				<Choices Label="Motion sensors" Offered="@AllThree" Chosen="@Model.MotionChoice" OnChoose="@Model.ChooseMotion" />
+				<div class="slot-body">
+					@if (Model.MotionChoice is SlotChoice.Specific)
+					{
+						<EntityListPicker Value="@Model.MotionSensors"
+										  ValueChanged="@Model.SetMotionSensors"
+										  Options="@Model.MotionChoices"
+										  Lookup="@Model.Lookup"
+										  EmptyLabel="None picked"
+										  AddLabel="Add a sensor…"
+										  EmptyNote="@Model.EmptyNote("motion sensors")"
+										  Placeholder="binary_sensor.example_motion" />
+					}
+					else if (Model.MotionChoice is SlotChoice.Detected)
+					{
+						<Found Model="@Model" Entities="@(Model.Resolved?.MotionSensors ?? [])" LeftOut="@Model.LeftOutMotion" />
+					}
+				</div>
+			</ChildContent>
+		</Row>
+
 		<Row Label="Window sensor" Value="@(Model.WindowSensor is { Length: > 0 } window ? Model.NameOf(window) : "None")" IsWide="true">
 			<Help>While it reads open, the room stops heating.</Help>
 			<ChildContent>
@@ -169,8 +193,10 @@
 	public EventCallback<bool> OpenChanged { get; set; }
 
 	private string? Summary => Model.Resolved is { } resolved
-		? $"{resolved.Heaters.Count} heaters · {resolved.TemperatureSensors.Count} sensors"
+		? $"{Counted(resolved.Heaters.Count, "heater")} · {Counted(resolved.TemperatureSensors.Count, "sensor")}"
 		: null;
+
+	private static string Counted(int count, string one) => count == 1 ? $"1 {one}" : $"{count} {one}s";
 
 	private static string Count(IReadOnlyList<string>? entities) => entities is { Count: > 0 } some ? $"{some.Count}" : "None";
 

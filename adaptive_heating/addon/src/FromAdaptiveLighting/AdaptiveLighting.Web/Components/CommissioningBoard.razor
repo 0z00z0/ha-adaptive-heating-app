@@ -14,14 +14,13 @@
 			<InfoPopover Label="@Lead">
 				@if (_rows.Count == 0)
 				{
-					@:First set up the integration and tick the heaters and sensors there, which gives them the heating
-					@:label, or label them manually in Home Assistant. Then pick that same label on the House tab. Rooms
+					@:No heater carries the label chosen on the House tab. The integration's setup puts it on the
+					@:heaters and sensors picked there, and it can be added manually in Home Assistant. Rooms then
 					@:appear on their own.
 				}
 				else
 				{
-					@:Their sensors are already matched up. Nothing in the house changes until the one button at the
-					@:bottom &mdash; start with a hallway, it's the easiest room to trust.
+					@:Their sensors are matched already. Nothing in the house changes before Activate is pressed.
 				}
 			</InfoPopover>
 		</span>
@@ -56,7 +55,7 @@
 				<span class="info-line">
 					<span class="mono">@_houseModeEntity</span>
 					<InfoPopover Label="House mode">
-						Adopted from Home Assistant and read back in English. @ModeFoot
+						What each option of the Home Assistant dropdown does. @ModeFoot
 					</InfoPopover>
 				</span>
 			</span>
@@ -239,8 +238,8 @@
 
 	private string ModeFoot => _draft.KeepHouseMode switch
 	{
-		false => "Detached — staged. This house will run without a mode; nothing is written until commit.",
-		_ => "Adoption only ever reads the dropdown. Remapping what each option means lives under House modes."
+		false => "Detached. The house runs without a mode once Activate is pressed.",
+		_ => "The dropdown is only read. What each option means is set under House modes."
 	};
 
 	private void Recount()

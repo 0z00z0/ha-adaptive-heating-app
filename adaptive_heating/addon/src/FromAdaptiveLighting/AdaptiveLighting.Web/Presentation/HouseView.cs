@@ -46,6 +46,9 @@ public static class HouseView
 		if (area.TemperatureSensors is { Count: > 0 } sensors)
 			parts.Add(Count(sensors.Count, "temperature sensor"));
 
+		if (area.MotionSensors is { Count: > 0 } motion)
+			parts.Add(Count(motion.Count, "motion sensor"));
+
 		if (area.WindowSensor is { Length: > 0 })
 			parts.Add("window sensor");
 

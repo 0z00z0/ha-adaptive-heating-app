@@ -641,6 +641,8 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	public IReadOnlyList<string> TemperatureSensors => Area?.TemperatureSensors ?? [];
 
+	public IReadOnlyList<string> MotionSensors => Area?.MotionSensors ?? [];
+
 	public string? WindowSensor => Area?.WindowSensor;
 
 	public string? PowerSensor => Area?.PowerSensor;
@@ -648,6 +650,8 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	public Task SetHeaters(IReadOnlyList<string> value) => SetList(value, list => Area!.Heaters = list);
 
 	public Task SetTemperatureSensors(IReadOnlyList<string> value) => SetList(value, list => Area!.TemperatureSensors = list);
+
+	public Task SetMotionSensors(IReadOnlyList<string> value) => SetList(value, list => Area!.MotionSensors = list);
 
 	public Task SetWindowSensor(string? value) => Set(() => Area!.WindowSensor = string.IsNullOrWhiteSpace(value) ? null : value);
 
@@ -671,6 +675,9 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 
 	/// <summary>Every door, window and opening sensor in the house.</summary>
 	public IReadOnlyList<EntityOption> WindowChoices { get; private set; } = [];
+
+	/// <summary>Every motion sensor in the house, as the window sensors are offered.</summary>
+	public IReadOnlyList<EntityOption> MotionChoices { get; private set; } = [];
 
 	/// <summary>Every power sensor in the house.</summary>
 	public IReadOnlyList<EntityOption> PowerChoices { get; private set; } = [];
@@ -915,6 +922,7 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	{
 		BlockerOptions = _catalog.EntitiesInDomains("binary_sensor", "input_boolean", "switch", "media_player");
 		WindowChoices = _catalog.EntitiesWithDeviceClass("binary_sensor", ["door", "window", "opening", "garage_door"]);
+		MotionChoices = _catalog.EntitiesWithDeviceClass("binary_sensor", [.. Document.Global.EffectiveMotionDeviceClasses]);
 		PowerChoices = _catalog.EntitiesWithDeviceClass("sensor", ["power"]);
 		_heaters = _catalog.Heaters();
 		_sensors = _catalog.TemperatureSensors();

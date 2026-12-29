@@ -1,0 +1,63 @@
+@using Adaptive.UI
+@inject IStringLocalizer<AdaptiveHeating.Page.Resources.PageStrings> Words
+
+@* A learnt number as text. A press opens the stepper, and a step sets the number manually. *@
+
+@if (_open)
+{
+	<span class="reset-grace-control">
+		<Stepper Value="@Value" Text="@Text" Label="@Label" Step="@Step" Min="@Min" Max="@Max" IsOwn="@SetManually" ValueChanged="@OnSet" />
+		<button type="button" class="reset-grace-done" @onclick="() => _open = false">Done</button>
+	</span>
+}
+else
+{
+	<button type="button" class="reset-grace-link" aria-label="@($"Change {Label}")" @onclick="() => _open = true">@Text</button>
+}
+
+@if (SetManually)
+{
+	<Chip Kind="hand" Word="@Words["Locked"]" />
+	<button type="button" class="btn" @onclick="Release">@Words["Unlock"]</button>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public string Label { get; set; } = "";
+
+	/// <summary>The number as it is read, unit and all.</summary>
+	[Parameter, EditorRequired]
+	public string Text { get; set; } = "";
+
+	/// <summary>Where the stepper starts.</summary>
+	[Parameter]
+	public double Value { get; set; }
+
+	[Parameter]
+	public double Step { get; set; } = 1;
+
+	[Parameter]
+	public double Min { get; set; }
+
+	[Parameter]
+	public double Max { get; set; }
+
+	[Parameter]
+	public bool SetManually { get; set; }
+
+	[Parameter]
+	public EventCallback<double> OnSet { get; set; }
+
+	/// <summary>Hands the number back to the measurements.</summary>
+	[Parameter]
+	public EventCallback OnRelease { get; set; }
+
+	private bool _open;
+
+	private Task Release()
+	{
+		_open = false;
+
+		return OnRelease.InvokeAsync();
+	}
+}

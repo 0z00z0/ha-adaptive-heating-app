@@ -57,6 +57,9 @@ public sealed record RoomVerdict(bool Enabled, string? PausedBy, string? HeldBy)
 	/// <summary>When the room's Boost ends by itself, or <c>null</c> where the room is not in Boost.</summary>
 	public DateTimeOffset? BoostUntil { get; init; }
 
+	/// <summary>Whether an arrival was known on the last pass, which decides what On the way aims at.</summary>
+	public bool ArrivalKnown { get; init; }
+
 	/// <summary>The outdoor temperature the room ran on, and where it came from; <c>null</c> before a pass drove it.</summary>
 	public (double Celsius, OutdoorSource From)? Outdoor { get; init; }
 

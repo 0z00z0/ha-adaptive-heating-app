@@ -58,6 +58,31 @@ public sealed class TheRoomsFollowTheHouseModeTests
 		Assert.Contains($"\"temperature\":{temperature.ToString(CultureInfo.InvariantCulture)}", called.Json, StringComparison.Ordinal);
 	}
 
+	// The period in force gives 20 and the day's highest is 22.
+	[Theory]
+	[InlineData(false, "På vei", 22)]
+	[InlineData(true, "På vei", 20)]
+	[InlineData(false, "Normal", 20)]
+	public async Task On_the_way_aims_at_the_days_highest_only_while_no_arrival_is_known(bool arrivalKnown, string option, double temperature)
+	{
+		ACalendar calendar = ACalendar.Holding(Started.AddDays(3));
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(
+			(_, call) => calendar.Answer(call), house: [SelectorOn(option, Later)]);
+
+		HeatingDocument document = WithANightTemperature();
+		document = document with
+		{
+			ArrivalCalendar = arrivalKnown ? ACalendar.Plan : null,
+			Rooms = [document.Rooms[0] with { HighestPeriodTemperature = 22 }]
+		};
+
+		await ADrivenCabin.Over(open, new InMemorySettingsStore(document), new AReporter().Reports, houseMode: Cabin(), startsAt: Started)
+			.Driver.RunAsync(States(Thermostat(10.0, Early), ACalendar.Entity(ACalendar.Plan, "Arrivals")), Started, CancellationToken.None);
+
+		SentCall called = Assert.Single(open.Core.Calls, call => call.Action.EndsWith(HeatingActions.SetTemperature, StringComparison.Ordinal));
+		Assert.Contains($"\"temperature\":{temperature.ToString(CultureInfo.InvariantCulture)}", called.Json, StringComparison.Ordinal);
+	}
+
 	internal static HouseModeConfig Cabin() =>
 		new()
 		{
@@ -67,6 +92,7 @@ public sealed class TheRoomsFollowTheHouseModeTests
 				new HouseModeOptionConfig { Value = "Normal", Kind = ModeKind.Normal },
 				new HouseModeOptionConfig { Value = "Borte", Kind = ModeKind.Away },
 				new HouseModeOptionConfig { Value = "Sover", Kind = ModeKind.Sleep },
+				new HouseModeOptionConfig { Value = "På vei", Kind = ModeKind.OnTheWay },
 			]
 		};
 
@@ -97,7 +123,7 @@ public sealed class TheRoomsFollowTheHouseModeTests
 			{
 				"entity_id": "{{Selector}}",
 				"state": "{{option}}",
-				"attributes": { "friendly_name": "Husmodus", "options": ["Normal", "Borte", "Sover"] },
+				"attributes": { "friendly_name": "Husmodus", "options": ["Normal", "Borte", "Sover", "På vei"] },
 				"last_changed": "{{changed.ToString("O", CultureInfo.InvariantCulture)}}"
 			}
 			""")!;

@@ -51,14 +51,14 @@
 					}
 					@if (IsResetTarget(option))
 					{
-						<span class="badge ok" title="This option is the reset target.">Normal — reset target</span>
+						<span class="badge ok" title="This option is the reset target.">@(SaysItsKind(current, kind) ? "reset target" : "Normal — reset target")</span>
 					}
 					else if (kind == ModeKind.Normal && option is not null)
 					{
 						@* Normal but not the reset target: the engine takes the first Normal option. *@
 						<span class="badge warn" title="Only the first Normal option is the reset target; this one has no behaviour of its own.">Normal — not the target</span>
 					}
-					else
+					else if (!SaysItsKind(current, kind))
 					{
 						<span class="badge housemode-summary-kind">@KindName(kind)</span>
 					}
@@ -88,11 +88,12 @@
 						What this option means
 						<InfoPopover Label="What this option means">
 							<strong>Normal</strong> is everyday heating and the option every reset returns to.
-							<strong>Sleep</strong> holds every room at or below one period's temperature.
+							<strong>Sleep</strong> holds every room at or below the chosen period's temperature.
 							<strong>Away</strong> and <strong>Planned to arrive</strong> hold every room at its away temperature.
 							<strong>Boost</strong> holds every room at its boost temperature.
-							<strong>On the way</strong> and <strong>Temporarily away</strong> follow the periods, as
-							Normal does. <strong>Guest</strong> leaves every room exactly as it is. Picking one shows
+							<strong>On the way</strong> holds every room at its highest temperature of the day, or, with
+							an arrival in the calendar, follows the periods and is ready for the arrival.
+							<strong>Temporarily away</strong> follows the periods, as Normal does. <strong>Guest</strong> leaves every room exactly as it is. Picking one shows
 							only the settings that kind uses.
 						</InfoPopover>
 					</span>
@@ -181,15 +182,9 @@
 						@if (shown.NoMovementSwitch)
 						{
 						<div class="housemode-field" data-setting="no-movement">
-							@* The (i) is a sibling of the label, never inside it: a click on the popover's own text is
-							   forwarded to the first labelable element in a label, which here would toggle the box. *@
 							<span class="housemode-field-label">
-								<label class="housemode-check">
-									<input type="checkbox" checked="@(boundOption.ActivateAfterNoMotionMinutes is > 0)"
-										   @onchange="args => ToggleNoMotion(boundOption, args.Value is true)" />
-									Switch to this mode after no movement for
-								</label>
-								<InfoPopover Label="Switch to this mode after no movement for">
+								Switch to this mode after no movement
+								<InfoPopover Label="Switch to this mode after no movement">
 									With no motion anywhere in the house for this long, the house switches itself to this mode
 									— an auto-away. Every room's motion sensors count. Pair it with the presence reset below,
 									or the house stays in this mode until somebody changes it manually.
@@ -204,15 +199,48 @@
 									</span>
 								</span>
 							}
-							@if (boundOption.ActivateAfterNoMotionMinutes is > 0)
+							<div class="housemode-kinds">
+								<label class="housemode-kind">
+									<input type="radio" name="@($"no-movement-{current}")" checked="@(boundOption.ActivateAfterNoMotionMinutes is not > 0)"
+										   @onchange="() => ToggleNoMotion(boundOption, false)" />
+									Off
+								</label>
+								<label class="housemode-kind">
+									<input type="radio" name="@($"no-movement-{current}")" checked="@(boundOption.ActivateAfterNoMotionMinutes is > 0)"
+										   @onchange="() => ToggleNoMotion(boundOption, true)" />
+									After a time
+								</label>
+							</div>
+							@if (boundOption.ActivateAfterNoMotionMinutes is > 0 and int still)
 							{
-								<div class="housemode-grace">
-									<input class="cell num" type="number" min="0" value="@NoMotionHours(boundOption)"
-										   @onchange="args => SetNoMotionHours(boundOption, args.Value as string)" />
-									<span class="unit">h</span>
-									<input class="cell num" type="number" min="0" max="59" value="@NoMotionMinutes(boundOption)"
-										   @onchange="args => SetNoMotionMinutes(boundOption, args.Value as string)" />
-									<span class="unit">min</span>
+								<div class="reset-grace">
+									<span>After </span>
+									@if (ReferenceEquals(_noMotionOpen, boundOption))
+									{
+										<span class="reset-grace-control">
+											@foreach (int preset in NoMotionPresets)
+											{
+												<button type="button"
+														class="reset-grace-preset @(still == preset ? "on" : null)"
+														aria-pressed="@(still == preset ? "true" : "false")"
+														@onclick="() => PickNoMotion(boundOption, preset)">@SpanOf(preset)</button>
+											}
+											<Stepper Value="@still"
+													 Text="@SpanOf(still)"
+													 Label="Minutes without movement"
+													 Step="@NoMotionStep"
+													 Min="@NoMotionStep"
+													 Max="@MaxNoMotionMinutes"
+													 IsOwn="true"
+													 ValueChanged="@(v => SetNoMotion(boundOption, v))" />
+											<button type="button" class="reset-grace-done" @onclick="() => _noMotionOpen = null">Done</button>
+										</span>
+									}
+									else
+									{
+										<button type="button" class="reset-grace-link" @onclick="() => _noMotionOpen = boundOption">@SpanOf(still)</button>
+									}
+									<span> without movement</span>
 								</div>
 							}
 						</div>
@@ -435,7 +463,7 @@
 			parts.Add($"{dormant}on while {on} {(on == 1 ? "entity" : "entities")} on");
 
 		if (option.ActivateAfterNoMotionMinutes is > 0 and int idle)
-			parts.Add($"{dormant}auto after {FormatIdle(idle)} idle");
+			parts.Add($"{dormant}after {SpanOf(idle)} without movement");
 
 		int resets = ResetTriggerCount(option);
 		if (resets > 0)
@@ -444,12 +472,15 @@
 		return string.Join(" · ", parts);
 	}
 
-	/// <summary>A no-motion window as "6h" / "90m" / "1h 30m".</summary>
-	private static string FormatIdle(int minutes)
+	/// <summary>A no-motion window as "6 h", "30 min" or "1 h 30 min".</summary>
+	private static string SpanOf(int minutes)
 	{
 		int hours = minutes / 60, rest = minutes % 60;
-		return hours > 0 && rest > 0 ? $"{hours}h {rest}m" : hours > 0 ? $"{hours}h" : $"{rest}m";
+		return hours > 0 && rest > 0 ? $"{hours} h {rest} min" : hours > 0 ? $"{hours} h" : $"{rest} min";
 	}
+
+	// An option named after its kind says it once.
+	private static bool SaysItsKind(string value, ModeKind kind) => value.SameName(KindName(kind));
 
 	private static int ResetTriggerCount(HouseModeOptionConfig option) =>
 		(option.ResetOnPeriodStartId is { Length: > 0 } ? 1 : 0) + (option.ResetOnPresence ? 1 : 0);
@@ -561,24 +592,25 @@
 
 	private const int DefaultNoMotionMinutes = 360;
 
-	private static int NoMotionHours(HouseModeOptionConfig option) => (option.ActivateAfterNoMotionMinutes ?? 0) / 60;
+	private static readonly int[] NoMotionPresets = [60, 120, 240, 360, 720];
 
-	private static int NoMotionMinutes(HouseModeOptionConfig option) => (option.ActivateAfterNoMotionMinutes ?? 0) % 60;
+	private const int NoMotionStep = 30;
+
+	private const int MaxNoMotionMinutes = 1440;
+
+	private HouseModeOptionConfig? _noMotionOpen;
 
 	private Task ToggleNoMotion(HouseModeOptionConfig option, bool on) =>
 		SetField(option, () => option.ActivateAfterNoMotionMinutes = on ? DefaultNoMotionMinutes : null);
 
-	private Task SetNoMotionHours(HouseModeOptionConfig option, string? raw) =>
-		SetField(option, () => option.ActivateAfterNoMotionMinutes = ComposeMinutes(ParseNonNegative(raw), NoMotionMinutes(option)));
+	private Task PickNoMotion(HouseModeOptionConfig option, int minutes)
+	{
+		_noMotionOpen = null;
+		return SetField(option, () => option.ActivateAfterNoMotionMinutes = minutes);
+	}
 
-	private Task SetNoMotionMinutes(HouseModeOptionConfig option, string? raw) =>
-		SetField(option, () => option.ActivateAfterNoMotionMinutes = ComposeMinutes(NoMotionHours(option), Math.Clamp(ParseNonNegative(raw), 0, 59)));
-
-	/// <summary>Floors a 0:00 entry to one minute; the validator only accepts a positive total.</summary>
-	private static int ComposeMinutes(int hours, int minutes) => Math.Max(1, hours * 60 + minutes);
-
-	private static int ParseNonNegative(string? raw) =>
-		int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? Math.Max(0, value) : 0;
+	private Task SetNoMotion(HouseModeOptionConfig option, double minutes) =>
+		SetField(option, () => option.ActivateAfterNoMotionMinutes = Math.Clamp((int)Math.Round(minutes), NoMotionStep, MaxNoMotionMinutes));
 
 	private async Task Remove(string value)
 	{

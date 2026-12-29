@@ -5,7 +5,7 @@ namespace AdaptiveLighting.Configuration;
 /// <summary>The physical bounds and the period lookups the validation sections share.</summary>
 internal static class ValidationRanges
 {
-	// The thermostat's own bounds: the integration's core/defaults.py and the page's NumberField hold the same pair.
+	// The thermostat's own bounds: the integration's core/defaults.py holds the same pair.
 	internal const double MinTemperature = 2;
 	internal const double MaxTemperature = 30;
 

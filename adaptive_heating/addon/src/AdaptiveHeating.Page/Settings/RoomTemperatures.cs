@@ -36,7 +36,10 @@ public static class RoomTemperatures
 			DateTimeOffset at = clock.GetUtcNow();
 			(TimePeriodConfig? period, DateTimeOffset? since) = InForce(now, sun, selectValue, at, zone);
 
-			return Compose(held, now, period, since, optionInForce(), Next(now, sun, at, zone));
+			return Compose(held, now, period, since, optionInForce(), Next(now, sun, at, zone)) with
+			{
+				PeriodAt = moment => At(now, sun, moment, zone)
+			};
 		};
 	}
 
@@ -51,6 +54,26 @@ public static class RoomTemperatures
 		return Schedule.CalculatorFor(document.Periods, document.Global, sun, null, zone)
 			.PeriodsAcross(now, now.AddDays(2))
 			.FirstOrDefault(span => span.From > now);
+	}
+
+	/// <summary>The period the schedule places at <paramref name="moment"/>, or <c>null</c> where the dropdown decides.</summary>
+	public static TimePeriodConfig? At(HeatingConfig document, SunTimes sun, DateTimeOffset moment, TimeZoneInfo zone)
+	{
+		ArgumentNullException.ThrowIfNull(document);
+
+		return Schedule.HomeAssistantDecides(document.Global)
+			? null
+			: Schedule.CalculatorFor(document.Periods, document.Global, sun, null, zone)
+				.PeriodsAcross(moment, moment.AddMinutes(1))
+				.FirstOrDefault()?.Period;
+	}
+
+	/// <summary>What the schedule gives the room in <paramref name="period"/>; a Slow room holds its highest throughout.</summary>
+	public static double? ScheduledFor(AreaConfig area, TimePeriodConfig? period, IReadOnlyList<TimePeriodConfig> periods)
+	{
+		ArgumentNullException.ThrowIfNull(area);
+
+		return period is null ? null : RoomTypes.IsSlow(area.RoomType) ? Highest(area, periods) : ValueIn(area, period);
 	}
 
 	/// <summary>The period in force and the instant it began, or a <c>null</c> start where the select named it.</summary>
@@ -101,13 +124,15 @@ public static class RoomTemperatures
 				.. held.Rooms.Select(room =>
 				{
 					AreaConfig? area = AreaOf(document, room.AreaId);
-					double? highest = area is not null && RoomTypes.IsSlow(area.RoomType) ? Highest(area, document.Periods) : null;
+					double? highestOfAll = area is null ? null : Highest(area, document.Periods);
+					double? highest = area is not null && RoomTypes.IsSlow(area.RoomType) ? highestOfAll : null;
 
 					return room with
 					{
 						ModeTemperatures = For(room, area, area?.Effective(document.Defaults), inForce, since, upperLimit, highest),
 						LevelsFromRoom = area is not null && inForce is not null ? RoomLevels.Rows([inForce], area)[0].IsOwn : null,
-						NextPeriodTemperature = area is null ? null : highest ?? ValueIn(area, next?.Period)
+						NextPeriodTemperature = area is null ? null : highest ?? ValueIn(area, next?.Period),
+						HighestPeriodTemperature = highestOfAll
 					};
 				})
 			]
@@ -142,7 +167,7 @@ public static class RoomTemperatures
 		return values;
 	}
 
-	/// <summary>The highest temperature any period gives the room, which a Slow room holds throughout.</summary>
+	/// <summary>The highest temperature any period gives the room: what a Slow room holds, and On the way with no known arrival.</summary>
 	public static double? Highest(AreaConfig area, IReadOnlyList<TimePeriodConfig> periods)
 	{
 		ArgumentNullException.ThrowIfNull(area);

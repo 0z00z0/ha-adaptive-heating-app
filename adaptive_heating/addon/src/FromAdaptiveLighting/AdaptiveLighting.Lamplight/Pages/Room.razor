@@ -180,7 +180,7 @@ else
 			else
 			{
 			<div class="rows">
-				@foreach ((LearntKind kind, LearntNumber number, string unit, double max) in Numbers(learnt))
+				@foreach ((LearntKind kind, LearntNumber number, string unit, double step, double max) in Numbers(learnt))
 				{
 					LearntKind capturedKind = kind;
 
@@ -190,16 +190,10 @@ else
 						 IsWide="true">
 						<Help>@RestingOn(number) @Words[LearntHelpKey(kind)]</Help>
 						<ChildContent>
-							@if (number.LockedByAPerson)
-							{
-								<Chip Kind="hand" Word="@Words["Locked"]" />
-								<button type="button" class="btn" @onclick="() => _model.SetLearntByHand(capturedKind, null)">@Words["Unlock"]</button>
-							}
-							else
-							{
-								<NumberField Value="@number.Value" Label="@LearntLabel(kind)" Unit="@unit" Min="0" Max="@max" Step="null"
-											 ValueChanged="@(value => _model.SetLearntByHand(capturedKind, value))" />
-							}
+							<LearntValue Label="@LearntLabel(kind)" Text="@Written(number, unit)" Value="@number.Value" Step="@step" Max="@max"
+										 SetManually="@number.LockedByAPerson"
+										 OnSet="@(value => _model.SetLearntByHand(capturedKind, value))"
+										 OnRelease="@(() => _model.SetLearntByHand(capturedKind, null))" />
 							<button type="button" class="btn danger" @onclick="() => _model.ResetLearnt(capturedKind)">@Words["Reset"]</button>
 							<span class="learnt-facts">@foreach (string part in _model.LearntFacts(kind, number)) { <span>@part</span> }</span>
 						</ChildContent>
@@ -356,13 +350,11 @@ else
 
 	private static string Swatch(double celsius) => $"--lvl-temp: {TemperatureColour.Css(celsius)}";
 
-	// None declares a step: each is fitted from measurements, and a step of a thousandth made the browser mark a
-	// fitted 0.0072 invalid.
-	private IEnumerable<(LearntKind Kind, LearntNumber Number, string Unit, double Max)> Numbers(RoomLearntNumbers learnt) =>
+	private IEnumerable<(LearntKind Kind, LearntNumber Number, string Unit, double Step, double Max)> Numbers(RoomLearntNumbers learnt) =>
 	[
-		(LearntKind.WarmingRate, learnt.WarmingRate, Words["UnitDegreesPerHour"], 20),
-		(LearntKind.OutdoorTerm, learnt.OutdoorTerm, Words["UnitPerDegree"], 0.5),
-		(LearntKind.Band, learnt.Band, "°C", 5)
+		(LearntKind.WarmingRate, learnt.WarmingRate, Words["UnitDegreesPerHour"], 0.1, 20),
+		(LearntKind.OutdoorTerm, learnt.OutdoorTerm, Words["UnitPerDegree"], 0.001, 0.5),
+		(LearntKind.Band, learnt.Band, "°C", 0.1, 5)
 	];
 
 	private string LearntLabel(LearntKind kind) => kind switch
@@ -381,7 +373,9 @@ else
 
 	// A number resting on no measurements says so instead of showing a confident figure.
 	private string LearntValue(LearntNumber number, string unit) =>
-		number.Measured ? $"{InvariantNumber.Format(number.Value, 3)} {unit}" : Words["NotMeasured"];
+		number.Measured || number.LockedByAPerson ? Written(number, unit) : Words["NotMeasured"];
+
+	private static string Written(LearntNumber number, string unit) => $"{InvariantNumber.Format(number.Value, 4)} {unit}";
 
 	private string RestingOn(LearntNumber number) =>
 		string.Format(CultureInfo.CurrentCulture, Words["RestingOn"].Value, number.MeasurementCount);

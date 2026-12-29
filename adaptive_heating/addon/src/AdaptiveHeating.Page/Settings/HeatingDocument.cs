@@ -39,6 +39,10 @@ public sealed record HeatingDocument(
 	[JsonIgnore]
 	public DateTimeOffset? NextPeriodStartsAt { get; init; }
 
+	/// <summary>The period the schedule places at a moment, or <c>null</c> where the period dropdown decides.</summary>
+	[JsonIgnore]
+	public Func<DateTimeOffset, TimePeriodConfig?>? PeriodAt { get; init; }
+
 	/// <summary>Whether the house-mode option in force is a sleep option with night setback not switched off.</summary>
 	[JsonIgnore]
 	public bool NightSetbackInForce { get; init; }

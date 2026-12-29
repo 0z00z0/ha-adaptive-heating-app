@@ -126,6 +126,7 @@ public static class AreaSetupService
 	private static int PinnedEntityCount(AreaConfig area) =>
 		(area.Heaters?.Count ?? 0)
 		+ (area.TemperatureSensors?.Count ?? 0)
+		+ (area.MotionSensors?.Count ?? 0)
 		+ (area.WindowSensor is { Length: > 0 } ? 1 : 0)
 		+ (area.PowerSensor is { Length: > 0 } ? 1 : 0)
 		+ (area.Neighbour is { Length: > 0 } ? 1 : 0)

@@ -239,7 +239,7 @@ public sealed class AreaEntityResolver
 		{
 			Thermostat = areaId is null ? null : ThermostatIn(areaId),
 			WindowSensor = Trimmed(area.WindowSensor),
-			MotionSensors = WithoutExcluded(DiscoverMotionSensors(areaId), area),
+			MotionSensors = area.MotionSensors is { } namedMotion ? [.. namedMotion] : WithoutExcluded(DiscoverMotionSensors(areaId), area),
 			PowerSensor = power,
 			PowerSensorFoundBy = powerSource,
 			PowerSensorCandidates = powerCandidates,

@@ -173,6 +173,7 @@ internal static class AreaRules
 		// A sensor or helper here may come and go. Unknown reads as no reading, and as neither on nor off, so the room
 		// keeps running.
 		WarnUnknown(area, "Temperature sensors", area.TemperatureSensors, entityIds, result);
+		WarnUnknown(area, "Motion sensors", area.MotionSensors, entityIds, result);
 		WarnUnknown(area, "Window sensor", area.WindowSensor is { Length: > 0 } window ? [window] : null, entityIds, result);
 		WarnUnknown(area, "Power sensor", area.PowerSensor is { Length: > 0 } power ? [power] : null, entityIds, result);
 		WarnUnknown(area, "Pause while", area.PauseWhenOn, entityIds, result);

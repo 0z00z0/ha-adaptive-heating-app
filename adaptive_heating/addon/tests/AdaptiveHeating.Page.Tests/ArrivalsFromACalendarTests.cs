@@ -1,10 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
 
+using Adaptive.Settings;
+using Adaptive.UI;
+
 using AdaptiveHeating.AddOn.Driving;
 using AdaptiveHeating.AddOn.Integration;
 using AdaptiveHeating.Page.Settings;
 using AdaptiveHeating.Planner;
+
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Xunit;
 
@@ -189,6 +194,39 @@ public sealed class ArrivalsFromACalendarTests
 	}
 
 	/// <summary>One room, with both calendars chosen by entity id.</summary>
+	[Fact]
+	public async Task The_warm_up_aims_at_what_the_schedule_gives_at_the_arrival()
+	{
+		// It is morning at 20 now, and the arrival falls in the evening at 23.
+		DateTimeOffset arrival = Morning.AddHours(12);
+		ACalendar calendar = ACalendar.Holding(arrival);
+		HeatingConfig schedule = new()
+		{
+			Areas = [new AreaConfig { AreaId = ACabin.RoomId }],
+			Periods =
+			[
+				new TimePeriodConfig { Id = "morning", Name = "Morning", Start = "06:00", Temperature = 20 },
+				new TimePeriodConfig { Id = "evening", Name = "Evening", Start = "18:00", Temperature = 23 }
+			]
+		};
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync((_, call) => calendar.Answer(call));
+
+		HeatingDocument document = RoomTemperatures.FromTheDocument(
+			() => schedule, new HaCatalog(() => null, () => null, NullLoggerFactory.Instance), () => null, TimeZoneInfo.Utc, new ClockUnderTest(Morning))(Planning());
+
+		Assert.Equal(23, document.Rooms[0].HighestPeriodTemperature);
+
+		ADrivenCabin cabin = ADrivenCabin.Over(open, new InMemorySettingsStore(document), new AReporter().Reports, rooms: [.. schedule.Areas]);
+
+		await cabin.Driver.RunAsync(States(Thermostat(), TheCalendars()), Morning, CancellationToken.None);
+
+		SentCall asked = Assert.Single(open.Core.Calls, call =>
+			call.Action.EndsWith(HeatingActions.WarmRoomBy, StringComparison.Ordinal));
+
+		Assert.Contains("\"temperature\":23", asked.Json, StringComparison.Ordinal);
+	}
+
 	private static HeatingDocument Planning() =>
 		ACabin.WithOneRoom() with
 		{

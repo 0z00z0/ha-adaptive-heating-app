@@ -96,6 +96,10 @@ public sealed record RoomSlice(
 	[JsonIgnore]
 	public double? NextPeriodTemperature { get; init; }
 
+	/// <summary>The highest temperature any period gives this room, or <c>null</c> where the schedule holds no period.</summary>
+	[JsonIgnore]
+	public double? HighestPeriodTemperature { get; init; }
+
 	public double TemperatureFor(HeatingMode mode) =>
 		ModeTemperatures.TryGetValue(mode, out Stamped<double> held) ? held.Value : 0;
 

@@ -9,7 +9,7 @@ public enum SlotChoice
 }
 
 /// <summary>The room's heaters and sensors as one None, Detected or Specific choice per category.</summary>
-// Stored: heaters null or a list; sensors null, [] for none, or a list; window null or one; power NoPowerSensor or one.
+// Stored: heaters null or a list; sensors and motion null, [] for none, or a list; window null or one; power NoPowerSensor or one.
 public sealed partial class RoomPageModel
 {
 	// Specific chosen with nothing picked yet stores nothing, so the page keeps the choice until a pick lands.
@@ -17,6 +17,7 @@ public sealed partial class RoomPageModel
 
 	private const string HeatersSlot = "heaters";
 	private const string SensorsSlot = "sensors";
+	private const string MotionSlot = "motion";
 	private const string WindowSlot = "window";
 	private const string PowerSlot = "power";
 
@@ -28,6 +29,13 @@ public sealed partial class RoomPageModel
 		{ Count: 0 } => SlotChoice.None,
 		{ Count: > 0 } => SlotChoice.Specific,
 		_ => _specificWithNothingPicked.Contains(SensorsSlot) ? SlotChoice.Specific : SlotChoice.Detected
+	};
+
+	public SlotChoice MotionChoice => Area?.MotionSensors switch
+	{
+		{ Count: 0 } => SlotChoice.None,
+		{ Count: > 0 } => SlotChoice.Specific,
+		_ => _specificWithNothingPicked.Contains(MotionSlot) ? SlotChoice.Specific : SlotChoice.Detected
 	};
 
 	public SlotChoice WindowChoice =>
@@ -42,6 +50,9 @@ public sealed partial class RoomPageModel
 
 	public Task ChooseSensors(SlotChoice choice) =>
 		Choose(SensorsSlot, choice, room => room.TemperatureSensors = choice is SlotChoice.None ? [] : null);
+
+	public Task ChooseMotion(SlotChoice choice) =>
+		Choose(MotionSlot, choice, room => room.MotionSensors = choice is SlotChoice.None ? [] : null);
 
 	public Task ChooseWindow(SlotChoice choice) => Choose(WindowSlot, choice, room => room.WindowSensor = null);
 
@@ -61,13 +72,16 @@ public sealed partial class RoomPageModel
 		{
 			PowerSlot => meters.Contains(entityId),
 			SensorsSlot => !meters.Contains(entityId) && entityId.StartsWith("sensor.", StringComparison.Ordinal),
-			_ => !meters.Contains(entityId) && !entityId.StartsWith("sensor.", StringComparison.Ordinal)
+			MotionSlot => entityId.StartsWith("binary_sensor.", StringComparison.Ordinal),
+			_ => !entityId.StartsWith("sensor.", StringComparison.Ordinal) && !entityId.StartsWith("binary_sensor.", StringComparison.Ordinal)
 		})];
 	}
 
 	public IReadOnlyList<string> LeftOutHeaters => LeftOut(HeatersSlot);
 
 	public IReadOnlyList<string> LeftOutSensors => LeftOut(SensorsSlot);
+
+	public IReadOnlyList<string> LeftOutMotion => LeftOut(MotionSlot);
 
 	public IReadOnlyList<string> LeftOutPower => LeftOut(PowerSlot);
 
@@ -86,6 +100,9 @@ public sealed partial class RoomPageModel
 			// A sensor list of none, or no power sensor, is not a pick.
 			if (slot == SensorsSlot && room.TemperatureSensors is { Count: 0 })
 				room.TemperatureSensors = null;
+
+			if (slot == MotionSlot && room.MotionSensors is { Count: 0 })
+				room.MotionSensors = null;
 
 			if (slot == PowerSlot)
 				room.NoPowerSensor = null;

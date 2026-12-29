@@ -77,7 +77,7 @@
 
 			<div class="rows one">
 				<Row Label="@mode.Name" Value="@Said(mode)" IsWide="true">
-					<Help><SentenceView Sentences="@mode.Sentences" Edited="@Model.OnModeEdited" Note="@HousePageModel.TokenNote" ShowLegend="false" /></Help>
+					<Help><SentenceView Sentences="@mode.Sentences" Editable="false" /></Help>
 					@* A wide row never draws its Value, so the line is its content. *@
 					<ChildContent>@Said(mode)</ChildContent>
 				</Row>
@@ -92,10 +92,12 @@
 		Mode options
 		<InfoPopover Label="Mode options">
 			<strong>Normal</strong> is everyday heating and the option every reset returns to.
-			<strong>Sleep</strong> holds every room at its night temperature.
+			<strong>Sleep</strong> holds every room at or below the chosen period's temperature.
 			<strong>Away</strong> and <strong>Planned to arrive</strong> hold every room at its away temperature.
 			<strong>Boost</strong> holds every room at its boost temperature.
-			<strong>On the way</strong> and <strong>Temporarily away</strong> hold every room at its home temperature.
+			<strong>On the way</strong> holds every room at its highest temperature of the day, or, with an arrival in the
+			calendar, follows the periods and is ready for the arrival.
+			<strong>Temporarily away</strong> follows the periods, as Normal does.
 			<strong>Guest</strong> leaves every room exactly as it is.
 		</InfoPopover>
 	</h2>

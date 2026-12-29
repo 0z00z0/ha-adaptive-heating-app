@@ -15,9 +15,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	/// <summary>How long a success confirmation stays on screen.</summary>
 	private static readonly TimeSpan ConfirmationLife = TimeSpan.FromSeconds(3.5);
 
-	// SentenceView has no default for this: only the page knows whether a pick waits behind a save bar.
-	public const string TokenNote = "Applies on save";
-
 	/// <summary>What the browser asks before leaving with an unsaved edit.</summary>
 	public const string LeaveQuestion = "Leave this page? Changes that are not saved will be lost.";
 
@@ -1006,44 +1003,6 @@ public sealed class HousePageModel : IPageClock, IDisposable
 	}
 
 	public void OnHouseModeOptionsChanged() => Revalidate();
-
-	/// <summary>Applies an edit from a mode sentence; the key carries which option it belongs to.</summary>
-	/// <remarks>Decoded by <see cref="HouseSentences.TryReadModeKey"/> and never parsed here, so one file owns
-	/// both halves.</remarks>
-	public void OnModeEdited(SentenceEdit edit)
-	{
-		ArgumentNullException.ThrowIfNull(edit);
-
-		if (!HouseSentences.TryReadModeKey(edit.Key, out int index, out string property)
-			|| _config.Global.HouseMode is not { } houseMode
-			|| index < 0
-			|| index >= houseMode.Options.Count)
-		{
-			_logger.LogWarning("A mode sentence offered an edit to {Key}, which names no option on this document.", edit.Key);
-
-			return;
-		}
-
-		HouseModeOptionConfig option = houseMode.Options[index];
-
-		switch (property)
-		{
-			case nameof(HouseModeOptionConfig.ActivateAfterNoMotionMinutes):
-				option.ActivateAfterNoMotionMinutes = edit.Minutes;
-				break;
-
-			case nameof(HouseModeOptionConfig.ResetPresenceGraceMinutes):
-				option.ResetPresenceGraceMinutes = edit.Minutes;
-				break;
-
-			default:
-				_logger.LogWarning("A mode sentence offered an edit to {Property}, which the House tab does not know how to apply.", property);
-
-				return;
-		}
-
-		Revalidate();
-	}
 
 	// ---- the House tab: labels, outdoor and sun ----
 

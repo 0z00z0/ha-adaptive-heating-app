@@ -5,28 +5,25 @@
    be too, or the control markup has nowhere recognised to land. *@
 
 <div class="rows">
-	<Row Label="Pause while" Value="@(Model.PauseWhenOn.Count > 0 ? $"{Model.PauseWhenOn.Count} named" : "Nothing")" IsWide="true">
-		<Help>While any of these is on, the room is heated as in away: a lit fireplace, say. Tick the box for the opposite.</Help>
+	<Row Label="Pause while" Value="@(Model.PauseWhenOn.Count > 0 ? $"{Model.PauseWhenOn.Count} named" : "None")" IsWide="true">
+		<Help>While any of these is on, or off where While off is chosen, the room is heated as in away: a lit fireplace, say.</Help>
 		<ChildContent>
 			<EntityListPicker Value="@Model.PauseWhenOn"
 							  ValueChanged="@Model.SetPauseWhenOn"
 							  Options="@Model.BlockerOptions"
 							  Lookup="@Model.Lookup"
-							  EmptyLabel="Nothing pauses this room."
+							  EmptyLabel="None"
 							  AddLabel="Add one…"
 							  Placeholder="input_boolean.fireplace" />
 			@if (Model.PauseWhenOn is { Count: > 0 })
 			{
-				<label class="checks">
-					<input type="checkbox" checked="@Model.PauseWhenOnInverted" @onchange="@(args => Model.SetPauseWhenOnInverted(args.Value is true))" />
-					while these are off instead
-				</label>
+				<WhileOnOrOff Label="Pause while these are" Inverted="@Model.PauseWhenOnInverted" InvertedChanged="@Model.SetPauseWhenOnInverted" />
 			}
 		</ChildContent>
 	</Row>
 
-	<Row Label="Hold while" Value="@(Model.HoldWhenOn.Count > 0 ? $"{Model.HoldWhenOn.Count} named" : "Nothing")" IsWide="true">
-		<Help>While any of these is on, the room keeps its temperature and a new mode or period waits. A change at the thermostat still works.</Help>
+	<Row Label="Hold while" Value="@(Model.HoldWhenOn.Count > 0 ? $"{Model.HoldWhenOn.Count} named" : "None")" IsWide="true">
+		<Help>While any of these is on, or off where While off is chosen, the room keeps its temperature and a new mode or period waits. A change at the thermostat still works.</Help>
 		<ChildContent>
 			<EntityListPicker Value="@Model.HoldWhenOn"
 							  ValueChanged="@Model.SetHoldWhenOn"
@@ -37,10 +34,7 @@
 							  Placeholder="input_boolean.sauna" />
 			@if (Model.HoldWhenOn is { Count: > 0 })
 			{
-				<label class="checks">
-					<input type="checkbox" checked="@Model.HoldWhenOnInverted" @onchange="@(args => Model.SetHoldWhenOnInverted(args.Value is true))" />
-					while these are off instead
-				</label>
+				<WhileOnOrOff Label="Hold while these are" Inverted="@Model.HoldWhenOnInverted" InvertedChanged="@Model.SetHoldWhenOnInverted" />
 			}
 		</ChildContent>
 	</Row>
