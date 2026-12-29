@@ -8,7 +8,7 @@
 # The publish is architecture-neutral: no runtime identifier, so the compiled output is the same bytes for
 # every board and the build stage always runs on the builder's own processor. Cross-compiling never happens,
 # which is what keeps a multi-architecture build to one compile.
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 WORKDIR /src
 
 COPY addon/Directory.Build.props addon/
@@ -24,7 +24,7 @@ RUN dotnet publish addon/src/AdaptiveHeating.AddOn/AdaptiveHeating.AddOn.csproj 
 
 # The thin layer: a runtime base pulled for the board's own processor, and the neutral publish copied onto
 # it. Framework-dependent, because compiling ahead of time is unavailable to a Blazor page.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine
+FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine
 
 LABEL io.hass.type="addon" \
 	io.hass.name="Adaptive Heating" \

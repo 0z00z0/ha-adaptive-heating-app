@@ -31,7 +31,7 @@
 			it every page server-renders once and no circuit ever opens, so nothing on the page responds: a dead
 			UI that reads as a broken page rather than a missing script.
 		-->
-		<PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" Version="10.0.9" />
+		<PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" Version="11.0.1" />
 
 		<!--
 			The connection to Home Assistant: its handshake, its reconnection, its subscription and the read of
