@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- For an app's own page host under its tools folder. Never referenced by what is published. -->
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Adaptive.Hosting\Adaptive.Hosting.csproj" />
+	</ItemGroup>
+
+</Project>

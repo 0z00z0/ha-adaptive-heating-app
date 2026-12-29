@@ -59,6 +59,9 @@ public class GlobalConfig
 	/// <summary>Whether a change carrying a parent context (another automation) counts as a hand.</summary>
 	public bool TreatAutomationsAsManual { get; set; } = true;
 
+	/// <summary>Whether every command to a thermostat is written to a file per thermostat under <c>log/commands</c> beside the document.</summary>
+	public bool CommandLog { get; set; }
+
 	/// <summary>The minimum log level, one of <see cref="LogLevelSetting.Accepted"/>; <c>null</c> keeps the host's own.</summary>
 	/// <remarks>Any other text is a warning and is ignored.</remarks>
 	public string? LogLevel { get; set; }

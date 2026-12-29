@@ -33,7 +33,7 @@
 				<span class="info-para">Every room is in that one file, so nothing can be shown or changed until it parses.</span>
 			</Info>
 		</span>
-		<AdminOnly><a href="settings">Repair it</a></AdminOnly>
+		<SettingsOnly><a href="settings">Repair it</a></SettingsOnly>
 	</div>
 }
 else if (_model.Area is null)
@@ -44,7 +44,7 @@ else if (_model.Area is null)
 			<strong>No room @AreaId</strong>
 			<Info Label="No such room">The room may have been removed, or its Home Assistant area may have been changed.</Info>
 		</span>
-		<p><a href="">Dashboard</a><AdminOnly> &middot; <a href="settings?section=rooms">Every room</a></AdminOnly></p>
+		<p><a href="">Dashboard</a><SettingsOnly> &middot; <a href="settings?section=rooms">Every room</a></SettingsOnly></p>
 	</div>
 }
 else
@@ -64,7 +64,7 @@ else
 	}
 
 	@* An ordinary account gets the temperature and the hold time; everything else is an administrator's. *@
-	<AdminOnly>
+	<SettingsOnly>
 	<ChildContent>
 	<SlowRoomNotice Model="@_model" />
 
@@ -89,6 +89,7 @@ else
 									  DefaultValue="@_model.HouseAwayTemperature"
 									  Options="@Presets.TemperatureCelsius"
 									  Unit="°C"
+									  Decimals="1"
 									  Label="Away"
 									  AriaLabel="Temperature while away"
 									  ValueChanged="@_model.SetAwayTemperature">
@@ -111,6 +112,7 @@ else
 									  DefaultValue="@_model.HouseBoostTemperature"
 									  Options="@Presets.TemperatureCelsius"
 									  Unit="°C"
+									  Decimals="1"
 									  Label="Boost"
 									  AriaLabel="Temperature during boost"
 									  ValueChanged="@_model.SetBoostTemperature">
@@ -219,13 +221,14 @@ else
 				<Row Label="Hold a change for"
 					 Value="@HoldText"
 					 IsOwn="@_model.HoldIsOwn"
-					 HouseText="@_model.HoldHouseText"
+					 DefaultText="@_model.HoldHouseText"
 					 IsEditing="@_editingHold"
 					 OnToggleEdit="@(() => _editingHold = !_editingHold)"
 					 OnRevert="@(() => _model.SetHoldMinutes(null))">
 					<Help>After this long the plan takes the room back.</Help>
 					<ChildContent>
 						<Stepper Value="@_model.HoldMinutes"
+								 Unit="min"
 								 Text="@HoldText"
 								 Label="Hold a change for"
 								 Step="15"
@@ -238,7 +241,7 @@ else
 			</div>
 		</Fold>
 	</Otherwise>
-	</AdminOnly>
+	</SettingsOnly>
 
 	<RoomSaveBar Model="@_model" />
 }
@@ -282,7 +285,7 @@ else
 	protected override async Task OnParametersSetAsync()
 	{
 		_model.Show(AreaId);
-		_model.IsAdministrator = Account is not null && Administrator.Is((await Account).User);
+		_model.IsAdministrator = Account is not null && SettingsAccess.IsGranted((await Account).User);
 	}
 
 	private async Task ConfirmLeave(LocationChangingContext context)

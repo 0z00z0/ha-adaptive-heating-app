@@ -38,9 +38,6 @@ public sealed partial class RoomPageModel : IPageClock, IDisposable
 	/// <summary>How many of this room's log entries the card holds.</summary>
 	private const int LogRows = 6;
 
-	/// <summary>What the pickers call the second block of each list.</summary>
-	public const string OthersLabel = "Everything else in this room";
-
 	/// <summary>What the interface asks before leaving with an edit that could not be written.</summary>
 	public const string LeaveQuestion = "Leave this room? The change that could not be saved will be lost.";
 

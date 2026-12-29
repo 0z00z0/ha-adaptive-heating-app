@@ -12,6 +12,12 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build
 WORKDIR /src
 
 COPY addon/Directory.Build.props addon/
+COPY addon/src/AdaptiveCore/Directory.Build.props addon/src/AdaptiveCore/
+COPY addon/src/AdaptiveCore/Adaptive.Extensions/Adaptive.Extensions.csproj addon/src/AdaptiveCore/Adaptive.Extensions/
+COPY addon/src/AdaptiveCore/Adaptive.Storage/Adaptive.Storage.csproj addon/src/AdaptiveCore/Adaptive.Storage/
+COPY addon/src/AdaptiveCore/Adaptive.HomeAssistant/Adaptive.HomeAssistant.csproj addon/src/AdaptiveCore/Adaptive.HomeAssistant/
+COPY addon/src/AdaptiveCore/Adaptive.Hosting/Adaptive.Hosting.csproj addon/src/AdaptiveCore/Adaptive.Hosting/
+COPY addon/src/AdaptiveCore/Adaptive.UI/Adaptive.UI.csproj addon/src/AdaptiveCore/Adaptive.UI/
 COPY addon/src/AdaptiveHeating.Planner/AdaptiveHeating.Planner.csproj addon/src/AdaptiveHeating.Planner/
 COPY addon/src/AdaptiveHeating.Core/AdaptiveHeating.Core.csproj addon/src/AdaptiveHeating.Core/
 COPY addon/src/AdaptiveHeating.Page/AdaptiveHeating.Page.csproj addon/src/AdaptiveHeating.Page/

@@ -23,7 +23,7 @@ public sealed record SelectAuthorityCopy
 	public string Placeholder { get; init; } = "input_select.helper";
 
 	/// <summary>Why there is nothing to pick, worded by the caller.</summary>
-	public string EmptyNote { get; init; } = EntityPicker.DefaultEmptyNote;
+	public string EmptyNote { get; init; } = "Nothing to pick — type an id";
 
 	public string AuthorityLabel { get; init; } = "Set by:";
 

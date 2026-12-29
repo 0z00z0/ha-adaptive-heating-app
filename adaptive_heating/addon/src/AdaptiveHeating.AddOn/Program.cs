@@ -1,15 +1,14 @@
-using System.Globalization;
 using System.Reactive.Concurrency;
 using System.Reflection;
 
 using Adaptive.Engine;
+using Adaptive.HomeAssistant;
+using Adaptive.Hosting;
 using Adaptive.Settings;
 using Adaptive.UI;
 
 using AdaptiveHeating.AddOn.Driving;
-using AdaptiveHeating.AddOn.Ingress;
 using AdaptiveHeating.AddOn.Integration;
-using AdaptiveHeating.AddOn.Logging;
 using AdaptiveHeating.AddOn.Reporting;
 using AdaptiveHeating.AddOn.Settings;
 using AdaptiveHeating.Page;
@@ -20,68 +19,69 @@ using AdaptiveHeating.Planner;
 using AdaptiveLighting.Abstractions;
 using AdaptiveLighting.Engine;
 using AdaptiveLighting.Ha;
-using AdaptiveLighting.NetDaemon;
 using AdaptiveLighting.Persistence;
 using AdaptiveLighting.Web;
 using AdaptiveLighting.Web.Services;
 
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.DataProtection;
-using Microsoft.AspNetCore.Localization;
-using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Localization;
 
-using NetDaemon.Client;
-using NetDaemon.Client.Extensions;
-using NetDaemon.Client.Settings;
 using NetDaemon.HassModel;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-// A registration that cannot be satisfied fails the start rather than the first page that asks for it, and a
-// scoped service taken from the root provider fails here rather than outliving the request it belongs to.
-builder.Host.UseDefaultServiceProvider(options =>
-{
-	options.ValidateOnBuild = true;
-	options.ValidateScopes = true;
-});
-
-// The one port Home Assistant's ingress reaches inside the container. The manifest names the same number and
-// maps no port, so nothing outside the container can reach it.
-int ingressPort = WayIn.PortFrom(builder.Configuration["AdaptiveHeating:IngressPort"]);
-
-builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(ingressPort));
-
-builder.Services.AddSingleton(new WayIn(ingressPort));
-builder.Services.AddSingleton(TimeProvider.System);
-
-// The key ring lives in the add-on's own persistent directory, not beside the binaries: an update replaces
-// the image and everything in it, and a lost key ring logs every open page out with no way back.
-string keyRing = builder.Configuration["AdaptiveHeating:KeyRingPath"] ?? "/data/keys";
-
-Directory.CreateDirectory(keyRing);
-builder.Services.AddDataProtection()
-	.PersistKeysToFileSystem(new DirectoryInfo(keyRing))
-	.SetApplicationName("adaptive-heating");
-
-// The settings document and the notes beside it live in the add-on's own persistent directory, which is the
+// The settings document and the notes beside it live in the app's own persistent directory, which is the
 // one thing on the box an update does not replace.
 string documentPath = builder.Configuration[HeatingConfigPath.ConfigPathKey]
 	?? throw new InvalidOperationException($"{HeatingConfigPath.ConfigPathKey} is not set in appsettings.json.");
 
-// The household's own clock: the one zone a boundary written as a wall time is decided on, and the one every
-// time a person reads is shown in. Read once, here, and handed to everything that needs it. Above the logging
-// call because the log is stamped with it, and a second read anywhere would put two clocks in one process.
-TheHouseholdClock household = TheHouseholdClock.From(CoreApi.SupervisorZone(), TimeZoneInfo.Local);
+// Sign-in, the connection to Home Assistant, the log, the notes, the command log and the languages. The
+// household's zone comes back, and every time the app shows is read in it. The page's own words are English
+// alone, so English is the one language offered.
+TimeZoneInfo zone = builder.AddAdaptiveApp(
+	new AdaptiveAppSettings
+	{
+		Name = "Adaptive Heating",
+		Slug = "adaptive-heating",
+		DocumentPath = documentPath,
+		WhoMayChange = WhoMayChange.Administrators,
+		IngressPort = WayIn.PortFrom(builder.Configuration["AdaptiveHeating:IngressPort"]),
+		KeyRingPath = builder.Configuration["AdaptiveHeating:KeyRingPath"] ?? "/data/keys",
+		Languages = ["en-GB"],
+		CommandLogIsOn = services => services.GetRequiredService<HeatingDocumentHost>().Current.Global.CommandLog,
+		FeedbackAddress = new Uri("https://github.com/0z00z0/ha-adaptive-heating/issues/new")
+	},
+	new HomeAssistantConnectionOptions
+	{
+		// What the heating reads: its thermostats, the calendars, the sun and what the document names, read from the
+		// document each time so a changed entity choice takes effect without a restart.
+		Watches = (services, entityId) =>
+			WhatTheHeatingReads.Reads(entityId, services.GetRequiredService<HeatingDocumentHost>().Current.Global),
+		HouseRead = (services, house) =>
+		{
+			// Read again once the registries answer, so a label stored by name is turned into its id, and the last-seen
+			// cache is sampled from the model this connection filled.
+			services.GetRequiredService<HeatingDocumentHost>().Reload();
+			services.GetRequiredService<LastSeenService>().CameUp(house);
+			services.GetRequiredService<ChangesAtTheThermostats>().CameUp(house);
+			services.GetRequiredService<AreaSnapshotCache>().CameUp(house);
+		},
+		HouseGone = services =>
+		{
+			services.GetRequiredService<LastSeenService>().HasGone();
+			services.GetRequiredService<ChangesAtTheThermostats>().HasGone();
+			services.GetRequiredService<AreaSnapshotCache>().HasGone();
+		}
+	});
+
+// The menu the frame draws.
+builder.Services.AddSingleton(services =>
+	HeatingMenu.Build(services.GetRequiredService<IStringLocalizer<AdaptiveHeating.Page.Resources.PageStrings>>()));
+
+// The household's own clock: the one zone a boundary written as a wall time is decided on. The same zone as the
+// log is stamped in; this one also says whether the zone was found, which the app raises a card about.
+TheHouseholdClock household = TheHouseholdClock.From(CoreApi.SupervisorZone(), zone);
 
 builder.Services.AddSingleton(household);
-
-// The durable copy of the log goes beside that document, because the Supervisor's own buffer holds only the
-// newest lines and two restarts overwrite it. Before anything else is registered, so the first line is logged
-// the same way as the last.
-builder.UseIsoTimestampLogging(
-	household,
-	LogBesideTheDocument.Directory(documentPath),
-	LogBesideTheDocument.Stem(documentPath, "adaptive-heating"));
 
 // A stamp made before this build was written to disk cannot have been made against a clock set from the
 // network, because the software did not exist then.
@@ -89,12 +89,6 @@ NetworkSetClock stamps = new(TimeProvider.System, NetworkSetClock.BuiltAt(Assemb
 
 builder.Services.AddSingleton(stamps);
 builder.Services.AddSingleton<IStampSource>(stamps);
-
-builder.Services.AddSingleton(services =>
-	new StateStoreRegistry(
-		documentPath,
-		services.GetRequiredService<ILogger<StateStoreRegistry>>(),
-		services.GetRequiredService<IScheduler>()));
 
 builder.Services.AddSingleton(services =>
 {
@@ -128,36 +122,6 @@ builder.Services.AddSingleton(services =>
 	return durable;
 });
 
-// The Supervisor proxies Home Assistant's websocket on the token in the add-on's environment. No user and no
-// long-lived token exist anywhere. One connection for the life of the process, held by NetDaemon's own client,
-// and everything the add-on asks of Home Assistant goes over it.
-builder.Services.AddHomeAssistantClient();
-
-builder.Services.AddSingleton<HomeAssistantLink>();
-builder.Services.RemoveAll<IHomeAssistantRunner>();
-builder.Services.AddSingleton<IHomeAssistantRunner>(services =>
-	new TriesEveryFiveSeconds(
-		services.GetRequiredService<IHomeAssistantClient>(),
-		(pause, token) => Task.Delay(pause, services.GetRequiredService<TimeProvider>(), token),
-		token => TriesEveryFiveSeconds.PortAnswersAsync(CoreConnection.CoreHost, CoreConnection.CorePort, token),
-		services.GetRequiredService<HomeAssistantLink>().Refused,
-		services.GetRequiredService<ILogger<TriesEveryFiveSeconds>>()));
-
-// The client's HTTP half is never called, and it still reads these to build an address and a header at
-// construction. Naming the Supervisor keeps it from pointing at a Home Assistant nobody asked for.
-builder.Services.Configure<HomeAssistantSettings>(settings =>
-{
-	settings.Host = CoreConnection.SupervisorHost;
-	settings.Port = CoreConnection.SupervisorPort;
-	settings.Ssl = false;
-	settings.WebsocketPath = CoreConnection.SupervisorWebsocketPath;
-	settings.Token = CoreApi.SupervisorToken() ?? string.Empty;
-});
-
-// The boundary timer schedules on this. The rest of the add-on keeps its own clock, which is what a settings
-// stamp and a warm-up deadline are measured against.
-builder.Services.AddSingleton<IScheduler>(Scheduler.Default);
-
 // The document's own file, resolved once and server-side, so no request can influence what is written.
 builder.Services.AddSingleton(services =>
 	HeatingConfigPath.Resolve(
@@ -170,9 +134,6 @@ builder.Services.AddSingleton(services =>
 		services.GetRequiredService<ConfigLocation>().Path,
 		services.GetRequiredService<ILogger<HeatingConfigStore>>()));
 
-// The document's LogLevel moves the level the logger above was built on, while the add-on runs.
-builder.Services.AddSingleton<ILogLevelControl, SerilogLevelControl>();
-
 // The one validated write path over that file: normalise, validate, refuse or write, read back, then ask for a
 // pass. Every writer comes through it, and it carries the stamp check that refuses a write landing on a file
 // another writer has moved on since.
@@ -184,12 +145,7 @@ builder.Services.AddSingleton(services =>
 		services.GetRequiredService<ILogger<HeatingDocumentHost>>(),
 		services.GetRequiredService<ILogLevelControl>()));
 
-// What the heating reads beyond the climate entities and the sun, read from the document each time, so a
-// changed entity choice takes effect without a restart.
-builder.Services.AddSingleton(services =>
-	new TheHouseAsItIs(() =>
-		WhatTheDocumentNames.Entities(services.GetRequiredService<HeatingDocumentHost>().Current.Global)));
-// What the settings page's pickers offer, read from the add-on's own model of the house each time it is asked.
+// What the settings page's pickers offer, read from the app's own model of the house each time it is asked.
 // A circuit's own IHaContext would have empty caches: only the model brought up per connection is filled.
 builder.Services.AddScoped(services =>
 {
@@ -210,7 +166,6 @@ builder.Services.AddScoped(services =>
 		services.GetRequiredService<HeatingDocumentHost>(),
 		services.GetRequiredService<ILogger<ModeService>>());
 });
-builder.Services.AddSingleton<WhatIsHidden>();
 
 // The Areas as the engine asks them, and the two entity facts the area registry does not carry. The settings
 // page reads this to group the rooms by floor, so it is registered under the interface as well.
@@ -222,57 +177,11 @@ builder.Services.AddSingleton(services =>
 		services.GetRequiredService<HeatingDocumentHost>(),
 		services.GetRequiredService<ILogger<AreaDiscoveryScheduler>>()));
 
-builder.Services.AddSingleton(services =>
-	new CoreConnection(
-		services.GetRequiredService<IHomeAssistantRunner>(),
-		CoreApi.SupervisorToken,
-		services.GetRequiredService<TheHouseAsItIs>(),
-		services.GetRequiredService<TimeProvider>(),
-		services.GetRequiredService<ILogger<CoreConnection>>()));
-
-builder.Services.AddHostedService(services => services.GetRequiredService<CoreConnection>());
-
-// NetDaemon's entity model over that same connection: the state cache, the five registries and the typed
-// entities. Its runtime is not referenced, so the caches are filled here instead, once per connection.
-builder.Services.AddScopedHaContext();
-
-builder.Services.AddHostedService(services =>
-	new StartsTheEntityModel(
-		services.GetRequiredService<CoreConnection>(),
-		services.GetRequiredService<TheHouseAsItIs>(),
-		services.GetRequiredService<WhatIsHidden>(),
-		() => WhatTheDocumentNames.Entities(services.GetRequiredService<HeatingDocumentHost>().Current.Global),
-		services.GetRequiredService<IServiceScopeFactory>(),
-		services.GetRequiredService<ILogger<StartsTheEntityModel>>(),
-		// Read again once the registries answer, so a label stored by name is turned into its id, and the last-seen
-		// cache is sampled from the model this connection filled.
-		() =>
-		{
-			services.GetRequiredService<HeatingDocumentHost>().Reload();
-
-			if (services.GetRequiredService<TheHouseAsItIs>().Context is { } house)
-			{
-				services.GetRequiredService<LastSeenService>().CameUp(house);
-				services.GetRequiredService<ChangesAtTheThermostats>().CameUp(house);
-				services.GetRequiredService<AreaSnapshotCache>().CameUp(house);
-			}
-
-			// Last, so an open page re-reads a house that is complete.
-			services.GetRequiredService<HomeAssistantLink>().CameUp();
-		},
-		() =>
-		{
-			services.GetRequiredService<HomeAssistantLink>().HasGone();
-			services.GetRequiredService<LastSeenService>().HasGone();
-			services.GetRequiredService<ChangesAtTheThermostats>().HasGone();
-			services.GetRequiredService<AreaSnapshotCache>().HasGone();
-		}));
-
 // Lighting's last-seen cache, in its last-seen folder beside the document: a sensor silent before a core restart
 // stays silent after it.
 builder.Services.AddEntityLastSeen();
 
-// Who changed each thermostat, sorted as the change arrives; also the room event, which teaches it the add-on's own user.
+// Who changed each thermostat, sorted as the change arrives; also the room event, which teaches it the app's own user.
 builder.Services.AddSingleton(services =>
 	new ChangesAtTheThermostats(
 		new HaStatePublisher(
@@ -288,14 +197,18 @@ builder.Services.AddSingleton(services =>
 		"Could not place the note recording each room's history, beside {Path}. Every room's history "
 		+ "starts again as unknown after a restart.")));
 
-// One instance for the life of the process, so an action reported as unknown is reported once across the
-// whole add-on rather than once per caller.
+// Each command sent to a thermostat is also written to the command log while the House tab's setting is on, in the
+// file of the room that thermostat belongs to.
 builder.Services.AddSingleton(services =>
-	new CoreApi(
-		services.GetRequiredService<CoreConnection>(),
-		services.GetRequiredService<ILogger<CoreApi>>()));
+{
+	DurableSettingsStore settings = services.GetRequiredService<DurableSettingsStore>();
 
-builder.Services.AddSingleton(services => new Thermostats(services.GetRequiredService<CoreApi>()));
+	return new Thermostats(
+		services.GetRequiredService<CoreApi>(),
+		services.GetRequiredService<CommandLog>(),
+		thermostat => settings.Read().Rooms.FirstOrDefault(room => string.Equals(room.Thermostat, thermostat, StringComparison.Ordinal)),
+		() => TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, household.Zone));
+});
 
 // Each room's own settings, sent against that room's own thermostat and only where they have moved.
 builder.Services.AddSingleton<TellsEachRoomItsSettings>();
@@ -325,7 +238,7 @@ builder.Services.AddSingleton<ITemperatureHistory>(services =>
 		services.GetRequiredService<ILogger<RecordedTemperatures>>()));
 
 // The activity record: bounded, and journalled into a file beside the settings so a restart does not lose what
-// the add-on did. Declared in the registry the settings file already uses, so one flusher covers both.
+// the app did. Declared in the registry the settings file already uses, so one flusher covers both.
 builder.Services.AddSingleton(services =>
 	new ActivityJournal(
 		services.GetRequiredService<StateStoreRegistry>(),
@@ -487,55 +400,6 @@ builder.Services.AddSingleton<RoomsMovedInHomeAssistant>();
 builder.Services.AddSingleton<ConnectionToTheIntegration>();
 builder.Services.AddHostedService(services => services.GetRequiredService<ConnectionToTheIntegration>());
 
-builder.Services.AddLocalization();
-
-// Home Assistant never tells the page which language a person chose, so the page picks from what the browser
-// asks for and falls back to English. A language is added by dropping a resource file in, which builds into a
-// satellite assembly PageLanguages finds on disk.
-IReadOnlyList<CultureInfo> languages = PageLanguages.Available();
-
-builder.Services.Configure<RequestLocalizationOptions>(options =>
-{
-	options.DefaultRequestCulture = new RequestCulture(PageLanguages.Fallback);
-	options.SupportedCultures = [.. languages];
-	options.SupportedUICultures = [.. languages];
-	options.ApplyCurrentCultureToResponseHeaders = true;
-});
-
-// Who is a Home Assistant administrator, asked over the same connection. Settings and Activity are theirs alone.
-builder.Services.AddSingleton(services =>
-{
-	CoreConnection core = services.GetRequiredService<CoreConnection>();
-	ILogger<Administrators> logger = services.GetRequiredService<ILogger<Administrators>>();
-
-	return new Administrators(
-		async token =>
-		{
-			ReplyFromTheCore reply = await core.AskAsync(Administrators.Command, token).ConfigureAwait(false);
-
-			if (reply.Succeeded && reply.Result is { } users)
-				return users;
-
-			logger.LogDebug("The user list was not read ({Code}): {Said}", reply.Code, reply.Said);
-
-			return null;
-		},
-		services.GetRequiredService<TimeProvider>(),
-		logger);
-});
-
-builder.Services.AddAuthentication(IngressIdentity.Scheme)
-	.AddScheme<AuthenticationSchemeOptions, IngressAuthenticationHandler>(IngressIdentity.Scheme, configureOptions: null);
-
-builder.Services.AddAuthorization();
-builder.Services.AddCascadingAuthenticationState();
-
-// Named after the page rather than taking the framework's default: cookies are not scoped by port, so two
-// applications on one host holding the default name overwrite each other's.
-builder.Services.AddAntiforgery(options => options.Cookie.Name = "adaptive-heating.antiforgery");
-
-builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-
 WebApplication app = builder.Build();
 
 // Reading the settings is what opens the file, so it happens before the report rather than on the first
@@ -558,26 +422,17 @@ app.Services.GetRequiredService<HeatingDocumentHost>().Reload();
 
 app.Services.GetRequiredService<StateStoreRegistry>().ReportRestored();
 
-app.UseOnlyTheIngress(app.Services.GetRequiredService<WayIn>());
-
-app.UseRequestLocalization();
-
-// No path-base middleware anywhere: Home Assistant strips its prefix before the request arrives, so every
-// route matches as though the page sat at the root of its own address. Stripping it again would strip a
-// prefix that has already gone.
-app.UseAuthentication();
-app.UseAuthorization();
-app.UseAntiforgery();
+// The ingress guard, localization, sign-in, antiforgery and the static files.
+app.UseAdaptiveApp();
 
 // Lighting's frame rule: the document's embed list may show the page inside a dashboard card.
 app.UseLightingFrameEmbedding();
 
-app.MapStaticAssets();
 app.MapRazorComponents<HeatingApp>().AddInteractiveServerRenderMode();
 
 app.Run();
 
-// Lighting's rule for the notes beside the document: a path one cannot be written beside costs that note, never the add-on.
+// Lighting's rule for the notes beside the document: a path one cannot be written beside costs that note, never the app.
 T? Placed<T>(Func<T> open, IServiceProvider services, string warning) where T : class
 {
 	try

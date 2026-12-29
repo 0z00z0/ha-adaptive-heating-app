@@ -1,0 +1,76 @@
+@namespace Adaptive.UI
+@inject IJSRuntime Js
+@inject ILogger<ThemeSelect> Logger
+@inject IStringLocalizer<UiStrings> Words
+
+@* Stored in the browser, never in a document. AdaptiveThemes owns the list and the fallback for an unknown id. *@
+<label class="theme-picker">
+	<span class="theme-picker-label">@Words["Theme"]</span>
+	<select class="theme-select" @bind:get="_selected" @bind:set="OnPicked">
+		<option value="@AdaptiveThemes.System.Id">@Words[AdaptiveThemes.System.NameKey]</option>
+		<optgroup label="@Words["ThemeGroupDark"]">
+			@foreach (AdaptiveTheme theme in AdaptiveThemes.All.Skip(1).Where(theme => theme.IsDark))
+			{
+				<option value="@theme.Id">@Words[theme.NameKey]</option>
+			}
+		</optgroup>
+		<optgroup label="@Words["ThemeGroupLight"]">
+			@foreach (AdaptiveTheme theme in AdaptiveThemes.All.Skip(1).Where(theme => !theme.IsDark))
+			{
+				<option value="@theme.Id">@Words[theme.NameKey]</option>
+			}
+		</optgroup>
+	</select>
+</label>
+
+@code {
+	// The head script has painted before any circuit exists, so only the chosen option needs correcting.
+	private string _selected = AdaptiveThemes.System.Id;
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (!firstRender)
+		{
+			return;
+		}
+
+		string? stored;
+
+		try
+		{
+			stored = await Js.InvokeAsync<string?>("adaptiveTheme.stored");
+		}
+		catch (Exception e) when (JsFault.IsSurvivable(e))
+		{
+			Logger.LogDebug(e, "Could not read the stored theme; the picker keeps its default selection.");
+			return;
+		}
+
+		AdaptiveTheme theme = AdaptiveThemes.Resolve(stored);
+
+		if (theme.Id == _selected)
+		{
+			return;
+		}
+
+		_selected = theme.Id;
+		StateHasChanged();
+	}
+
+	// Resolved before storing, so the id written is one this build ships.
+	private async Task OnPicked(string picked)
+	{
+		AdaptiveTheme theme = AdaptiveThemes.Resolve(picked);
+		_selected = theme.Id;
+
+		try
+		{
+			await Js.InvokeVoidAsync("adaptiveTheme.apply", theme.Id);
+		}
+		catch (Exception e) when (JsFault.IsSurvivable(e))
+		{
+			// The pick is lost, not the page; the top bar has no surface to report it on.
+			Logger.LogWarning(e, "Could not apply the theme '{Theme}' in the browser.", theme.Id);
+		}
+	}
+}

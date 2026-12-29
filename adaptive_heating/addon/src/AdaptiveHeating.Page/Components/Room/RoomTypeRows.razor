@@ -29,7 +29,6 @@
 						  ValueChanged="@Model.SetFloorSensor"
 						  Options="@Model.SensorChoices"
 						  Others="@Model.SensorOthers"
-						  OthersLabel="@RoomPageModel.OthersLabel"
 						  Lookup="@Model.Lookup"
 						  NoneLabel="(none)"
 						  EmptyNote="@Model.EmptyNote("temperature sensors")"
@@ -53,6 +52,7 @@
 				@if (Model.FloorType == FloorTypes.ByHand)
 				{
 					<Stepper Value="@Model.FloorLimit"
+							 Unit="°C"
 							 Text="@FloorLimitText"
 							 Label="Floor limit"
 							 Step="0.5"

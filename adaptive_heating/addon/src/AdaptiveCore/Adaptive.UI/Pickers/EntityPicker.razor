@@ -1,0 +1,101 @@
+@namespace Adaptive.UI
+@inject IStringLocalizer<UiStrings> Words
+@* The text box exists because pages are served before Home Assistant has been read, and because an entity may
+   be named here before it exists. *@
+
+<div class="picker">
+	@if (HasOptions)
+	{
+		<EntityChooser Id="@Id"
+					   Text="@Shown"
+					   Hint="@Value"
+					   Value="@Value"
+					   Picked="@Commit"
+					   Options="@Options"
+					   Others="@Others"
+					   CurrentAreaId="@CurrentAreaId"
+					   NoneLabel="@None" />
+	}
+	else
+	{
+		<input type="text"
+			   id="@Id"
+			   class="picker-text"
+			   placeholder="@Placeholder"
+			   value="@Value"
+			   @onchange="OnTyped" />
+		<span class="picker-note">@(EmptyNote ?? Words["NothingToPick"])</span>
+	}
+
+	@if (HasOptions && IsUnknown)
+	{
+		<span class="picker-note bad">@Words["UnknownId"]</span>
+	}
+</div>
+
+@code {
+	/// <summary>The id of the text box or button, for a label's for attribute.</summary>
+	[Parameter]
+	public string? Id { get; set; }
+
+	[Parameter]
+	public string? Value { get; set; }
+
+	[Parameter]
+	public EventCallback<string?> ValueChanged { get; set; }
+
+	/// <summary>The entities that belong in this field.</summary>
+	[Parameter]
+	public IReadOnlyList<EntityOption> Options { get; set; } = [];
+
+	/// <summary>Everything else the field accepts, offered behind the filter beside the search.</summary>
+	[Parameter]
+	public IReadOnlyList<EntityOption> Others { get; set; } = [];
+
+	/// <summary>The room being configured, listed first, or <c>null</c> on a page about no single room.</summary>
+	[Parameter]
+	public string? CurrentAreaId { get; set; }
+
+	/// <summary>What the field says, and the row that clears it, while nothing is chosen.</summary>
+	[Parameter]
+	public string? NoneLabel { get; set; }
+
+	[Parameter]
+	public string Placeholder { get; set; } = "domain.entity_id";
+
+	/// <summary>Why there is nothing to pick, worded by the caller: a Home Assistant that is down and a list
+	/// filtered to an area holding no such entity look the same here.</summary>
+	[Parameter]
+	public string? EmptyNote { get; set; }
+
+	/// <summary>What an id is called and whether Home Assistant knows it, so an out-of-list value can read as
+	/// filtered out rather than unknown. Left unset, an id is its own name and is treated as unknown.</summary>
+	[Parameter]
+	public EntityLookup? Lookup { get; set; }
+
+	private string None => NoneLabel ?? Words["NoneChosen"];
+
+	private bool HasOptions => Options.Count > 0 || Others.Count > 0;
+
+	private EntityOption? Listed =>
+		Options.Concat(Others).FirstOrDefault(option => string.Equals(option.EntityId, Value, StringComparison.Ordinal));
+
+	/// <summary>Whether the value is unknown to Home Assistant, not merely left out of this list.</summary>
+	private bool IsUnknown => Value is { Length: > 0 } && Listed is null && !(Lookup?.Knows(Value) ?? false);
+
+	// Never drop a configured value the list does not hold: a mistyped id has to be visible to be replaced.
+	private string Shown => Value is not { Length: > 0 }
+		? None
+		: Listed?.FriendlyName ?? Lookup?.Name(Value) ?? Value;
+
+	private Task OnTyped(ChangeEventArgs args) => Commit(args.Value as string);
+
+	private Task Commit(string? raw)
+	{
+		// "" normalises to null at the edge: the schema uses null for "not set", and an empty string would be
+		// validated as an entity id Home Assistant does not know.
+		string? value = string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+		Value = value;
+		return ValueChanged.InvokeAsync(value);
+	}
+}

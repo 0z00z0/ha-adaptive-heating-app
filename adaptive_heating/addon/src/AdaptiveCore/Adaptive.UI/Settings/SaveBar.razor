@@ -1,0 +1,49 @@
+@namespace Adaptive.UI
+@inject IStringLocalizer<UiStrings> Words
+
+@if (Visible)
+{
+	<div class="savebar-fixed">
+		<button type="button" class="primary" @onclick="OnSave" disabled="@Busy">@Words["SaveAndApply"]</button>
+		<button type="button" @onclick="OnDiscard" disabled="@Busy">@Words["DiscardChanges"]</button>
+
+		@if (Problem is { Length: > 0 })
+		{
+			<span class="savebar-note bad">@Problem</span>
+		}
+
+		<TickRegion Clock="@Clock">
+			@if (Confirmation.TextAt(Clock.Now) is { Length: > 0 } said)
+			{
+				<span class="savebar-note ok savebar-toast" role="status">@said</span>
+			}
+		</TickRegion>
+	</div>
+}
+
+@code {
+	/// <summary>Whether the bar is shown: an unsaved change, a refusal or a confirmation still to be read.</summary>
+	[Parameter, EditorRequired]
+	public bool Visible { get; set; }
+
+	/// <summary>Whether a save is under way.</summary>
+	[Parameter]
+	public bool Busy { get; set; }
+
+	/// <summary>Why the last save was refused, or what has to be fixed first.</summary>
+	[Parameter]
+	public string? Problem { get; set; }
+
+	/// <summary>What a save said, gone once its time is up.</summary>
+	[Parameter]
+	public TransientMessage Confirmation { get; set; } = TransientMessage.None;
+
+	[Parameter, EditorRequired]
+	public IPageClock Clock { get; set; } = default!;
+
+	[Parameter]
+	public EventCallback OnSave { get; set; }
+
+	[Parameter]
+	public EventCallback OnDiscard { get; set; }
+}

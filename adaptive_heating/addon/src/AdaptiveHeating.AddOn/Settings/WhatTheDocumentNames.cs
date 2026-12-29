@@ -1,3 +1,5 @@
+using Adaptive.Engine;
+using Adaptive.HomeAssistant;
 using Adaptive.Settings;
 
 using AdaptiveHeating.AddOn.Integration;
@@ -17,27 +19,22 @@ internal static class WhatTheDocumentNames
 		"person", "device_tracker", "media_player", "input_datetime", "time", "datetime"
 	];
 
-	/// <summary>Every entity id the document names, which is what the connection has to be watching.</summary>
-	public static IReadOnlyCollection<string> Entities(GlobalConfig global)
+	/// <summary>Whether the document names this entity, which is what the connection has to be watching.</summary>
+	/// <remarks>Asked for every entity in the house and every change, so nothing here allocates.</remarks>
+	public static bool Names(GlobalConfig global, string entityId)
 	{
 		ArgumentNullException.ThrowIfNull(global);
 
-		HashSet<string> named = new(StringComparer.Ordinal);
-
-		foreach (string? entityId in new[]
-			{
-				global.HouseMode?.EntityId,
-				global.PeriodSelect?.EntityId,
-				global.OutdoorSensor,
-				global.ForecastEntity,
-				global.ArrivalCalendar,
-				global.RecordCalendar
-			})
-			if (entityId is { Length: > 0 })
-				named.Add(entityId);
-
-		return named;
+		return Is(global.HouseMode?.EntityId, entityId)
+			|| Is(global.PeriodSelect?.EntityId, entityId)
+			|| Is(global.OutdoorSensor, entityId)
+			|| Is(global.ForecastEntity, entityId)
+			|| Is(global.ArrivalCalendar, entityId)
+			|| Is(global.RecordCalendar, entityId);
 	}
+
+	private static bool Is(string? named, string entityId) =>
+		named is { Length: > 0 } && string.Equals(named, entityId, StringComparison.Ordinal);
 
 	/// <summary>What the house knows, or nothing known while the entity model's caches are not filled.</summary>
 	public static ValidationContext CheckedAgainst(TheHouseAsItIs house, HeatingConfig document)
@@ -50,7 +47,7 @@ internal static class WhatTheDocumentNames
 			// Null and empty mean different things: null leaves every referential check unrun, empty would fail
 			// each one. Only null says the question was never put.
 			KnownEntityIds = house.IsUp ? [.. Domains.SelectMany(house.EntityIdsInDomain)] : null,
-			KnownAreaIds = house.Areas?.AreaIds,
+			KnownAreaIds = house.Registry is { } areas ? new HaAreaRegistry(areas).AreaIds : null,
 			OurOwnEntityIds = house.IsUp ? OurOwn(house) : null,
 			LiveSelectOptions = ReadSelectOptions(house.Context, document.Global.HouseMode?.EntityId),
 			LivePeriodSelectOptions = ReadSelectOptions(house.Context, document.Global.PeriodSelect?.EntityId),

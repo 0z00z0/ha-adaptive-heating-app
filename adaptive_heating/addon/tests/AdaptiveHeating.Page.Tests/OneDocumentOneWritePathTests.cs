@@ -166,12 +166,13 @@ public sealed class OneDocumentOneWritePathTests
 		foreach (string key in new[]
 			{
 				"ConfigName", "Persons", "AwayDebounceMinutes", "GateEntity", "GateActiveWhenOff", "WarmUpSource",
-				"PassCadenceSeconds", "SelfEchoWindowSeconds", "OutdoorSensorStaleAfterMinutes", "CommandLog",
+				"PassCadenceSeconds", "SelfEchoWindowSeconds", "OutdoorSensorStaleAfterMinutes",
 				"FrostTemperature", "FrostProtection", "Spisestue"
 			})
 			Assert.DoesNotContain(key, written, StringComparison.Ordinal);
 
-		// The house's own answer stays; the room's does not.
+		// The house's own answer stays; the room's does not. The command log switch is the house's own setting.
+		Assert.Contains("CommandLog: true", written, StringComparison.Ordinal);
 		Assert.Contains("TreatAutomationsAsManual: true", written, StringComparison.Ordinal);
 		Assert.DoesNotContain("TreatAutomationsAsManual: false", written, StringComparison.Ordinal);
 	}

@@ -1227,6 +1227,16 @@ public sealed class HousePageModel : IPageClock, IDisposable
 
 	// ---- logging ----
 
+	public bool CommandLog
+	{
+		get => _config.Global.CommandLog;
+		set
+		{
+			_config.Global.CommandLog = value;
+			Revalidate();
+		}
+	}
+
 	/// <summary>The accepted word the document's log level reads as, or empty for the host's own.</summary>
 	public string LogLevelValue
 	{

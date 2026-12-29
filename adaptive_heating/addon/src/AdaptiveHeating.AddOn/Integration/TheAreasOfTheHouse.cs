@@ -12,7 +12,11 @@ internal sealed class TheAreasOfTheHouse : IAreaRegistry, IEntityFacts
 	public TheAreasOfTheHouse(TheHouseAsItIs house) =>
 		_house = house ?? throw new ArgumentNullException(nameof(house));
 
-	private IAreaRegistry Live => _house.Areas ?? throw new InvalidOperationException(NotConnected);
+	// A thin reader over the registry, built per ask: the registry it reads is whichever one the connection holds now.
+	private IAreaRegistry Live => _house.Registry is { } registry ? new HaAreaRegistry(registry) : throw new InvalidOperationException(NotConnected);
+
+	/// <summary>The area ids Home Assistant holds, or <c>null</c> while the registry has not been read.</summary>
+	public IReadOnlyList<string>? AreaIdsOrNull => _house.Registry is { } registry ? new HaAreaRegistry(registry).AreaIds : null;
 
 	public IReadOnlyList<string> AreaIds => Live.AreaIds;
 

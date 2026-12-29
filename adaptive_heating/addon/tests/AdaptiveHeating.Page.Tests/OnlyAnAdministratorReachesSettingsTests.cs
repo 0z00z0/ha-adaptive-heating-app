@@ -6,7 +6,7 @@ using System.Text.Json;
 
 using Adaptive.Settings;
 
-using AdaptiveHeating.AddOn.Ingress;
+using Adaptive.Hosting;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;

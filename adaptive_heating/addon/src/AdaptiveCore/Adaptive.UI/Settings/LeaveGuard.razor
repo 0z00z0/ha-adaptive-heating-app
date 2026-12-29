@@ -1,0 +1,31 @@
+@namespace Adaptive.UI
+@inject IJSRuntime Js
+@inject IStringLocalizer<UiStrings> Words
+
+<NavigationLock OnBeforeInternalNavigation="ConfirmLeave" ConfirmExternalNavigation="@Unsaved" />
+
+@code {
+	/// <summary>Whether leaving would lose something.</summary>
+	[Parameter, EditorRequired]
+	public bool Unsaved { get; set; }
+
+	/// <summary>What is asked before leaving for another page of the app.</summary>
+	[Parameter]
+	public string? Question { get; set; }
+
+	private async Task ConfirmLeave(LocationChangingContext context)
+	{
+		if (!Unsaved)
+			return;
+
+		try
+		{
+			if (!await Js.InvokeAsync<bool>("confirm", Question ?? Words["LeaveQuestion"].Value))
+				context.PreventNavigation();
+		}
+		catch (Exception e) when (JsFault.IsSurvivable(e))
+		{
+			// The browser cannot answer, so the page is left.
+		}
+	}
+}

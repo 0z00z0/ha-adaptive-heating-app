@@ -1,0 +1,196 @@
+@namespace Adaptive.UI
+@inject IStringLocalizer<UiStrings> Words
+@* No press yields a value out of range. A range spanning decades gets a number box, which refuses and never clamps. *@
+
+@if (NumberEntry.SpansDecades(Min, Max))
+{
+	<span class="numbox">
+		<span class="numbox-row">
+			@* step="any": there is no grain to declare, and a legal 62.5 would otherwise be marked invalid. *@
+			<input class="numbox-input @(IsOwn ? null : "numbox-inherited")"
+				   type="number"
+				   step="any"
+				   min="@Invariant(Min)"
+				   max="@(Max is { } ceiling ? Invariant(ceiling) : null)"
+				   value="@(_entered ?? Invariant(Value))"
+				   aria-label="@Label"
+				   aria-invalid="@(_refusal is null ? null : "true")"
+				   title="@Words["TypeAValue", Label]"
+				   @onchange="OnEntered" />
+
+			@if (Unit is { Length: > 0 } unit)
+			{
+				<span class="unit">@unit</span>
+			}
+		</span>
+
+		@* Rendered even when empty, so the live region exists before the first refusal arrives. *@
+		<span class="numbox-refusal" role="status">@_refusal</span>
+	</span>
+}
+else
+{
+	<span class="stepper">
+		<button type="button"
+				class="stepper-step"
+				aria-label="@Words["Less", Label]"
+				title="@Words["Less", Label]"
+				disabled="@(Value <= Min)"
+				@onclick="Down">&minus;</button>
+
+		@if (_typing)
+		{
+			@* Not @bind, which writes on every keystroke: onchange fires on Enter and blur, when a typed number is meant. *@
+			<input class="stepper-input"
+				   type="number"
+				   step="@Invariant(Step)"
+				   min="@Invariant(Min)"
+				   max="@(Max is { } max ? Invariant(max) : null)"
+				   value="@Invariant(Value)"
+				   aria-label="@Label"
+				   @onchange="OnTyped"
+				   @onblur="StopTyping" />
+		}
+		else
+		{
+			<button type="button"
+					class="stepper-value @(IsOwn ? null : "stepper-inherited")"
+					title="@Words["PressToType", Label]"
+					@onclick="StartTyping">@Text</button>
+		}
+
+		<button type="button"
+				class="stepper-step"
+				aria-label="@Words["More", Label]"
+				title="@Words["More", Label]"
+				disabled="@(Max is { } ceiling && Value >= ceiling)"
+				@onclick="Up">+</button>
+	</span>
+}
+
+@code {
+	[Parameter, EditorRequired]
+	public double Value { get; set; }
+
+	/// <summary>The value as it is written, unit and all, formatted by the caller.</summary>
+	[Parameter, EditorRequired]
+	public string Text { get; set; } = "";
+
+	/// <summary>The setting's name, for the accessible names of three unlabelled buttons.</summary>
+	[Parameter, EditorRequired]
+	public string Label { get; set; } = "";
+
+	/// <summary>The unit beside the number box, such as <c>lx</c>.</summary>
+	[Parameter]
+	public string? Unit { get; set; }
+
+	/// <summary>How far one press moves it.</summary>
+	[Parameter]
+	public double Step { get; set; } = 1;
+
+	[Parameter]
+	public double Min { get; set; }
+
+	/// <summary>The highest, or <c>null</c> for unbounded above.</summary>
+	[Parameter]
+	public double? Max { get; set; }
+
+	/// <summary>Whether this is its own value and not the default, which decides how solidly the readout is drawn.</summary>
+	[Parameter]
+	public bool IsOwn { get; set; }
+
+	[Parameter]
+	public EventCallback<double> ValueChanged { get; set; }
+
+	private bool _typing;
+
+	/// <summary>What was typed and refused, left on screen so it can be corrected without being typed again.</summary>
+	private string? _entered;
+
+	private string? _refusal;
+
+	/// <summary>The written value this box last settled on, so a change from elsewhere can be recognised.</summary>
+	private string? _settled;
+
+	// A value arriving from elsewhere clears a refusal about a number nobody is looking at.
+	protected override void OnParametersSet()
+	{
+		if (string.Equals(_settled, Invariant(Value), StringComparison.Ordinal))
+			return;
+
+		_settled = Invariant(Value);
+		_entered = null;
+		_refusal = null;
+	}
+
+	/// <summary>Snaps to the step's grid, not adding: a hand-typed 7 with a step of 5 goes to 10, not 12.</summary>
+	private Task Down() => Move(Math.Ceiling(Round(Value / Step) - 1) * Step);
+
+	private Task Up() => Move(Math.Floor(Round(Value / Step) + 1) * Step);
+
+	private Task Move(double next) => ValueChanged.InvokeAsync(Bounded(next));
+
+	private void StartTyping() => _typing = true;
+
+	private void StopTyping() => _typing = false;
+
+	private Task OnTyped(ChangeEventArgs args)
+	{
+		_typing = false;
+
+		// An empty or unparseable box is not an instruction to change anything: selecting the text and tabbing
+		// away must not write a zero into a timeout.
+		if (args.Value is not string typed
+			|| !double.TryParse(typed, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed))
+		{
+			return Task.CompletedTask;
+		}
+
+		return Move(parsed);
+	}
+
+	// The box refuses and does not clamp; the arrows may clamp, because a press means only "one more".
+	private Task OnEntered(ChangeEventArgs args)
+	{
+		string raw = args.Value as string ?? string.Empty;
+		TypedNumber entry = NumberEntry.Read(raw, Min, Max);
+
+		if (entry.Value is not { } value)
+		{
+			_entered = raw;
+			_refusal = Worded(raw.Trim(), entry);
+
+			return Task.CompletedTask;
+		}
+
+		_entered = null;
+		_refusal = null;
+
+		return ValueChanged.InvokeAsync(value);
+	}
+
+	private string? Worded(string typed, TypedNumber entry) => entry.Refusal switch
+	{
+		NumberRefusal.Nothing => Words["NothingEntered"],
+		NumberRefusal.NotANumber => Words["NotANumber", typed],
+		NumberRefusal.TooLow => Words["TooLow", Written(Min), Written(entry.Number)],
+		NumberRefusal.TooHigh => Words["TooHigh", Written(Max!.Value), Written(entry.Number)],
+		_ => (string?)null
+	};
+
+	// For a person, so in the page's culture; a degree sign takes no space.
+	private string Written(double value)
+	{
+		string number = value.ToString("0.##", CultureInfo.CurrentCulture);
+
+		return Unit is not { Length: > 0 } unit ? number : unit == "°" ? number + unit : $"{number} {unit}";
+	}
+
+	private double Bounded(double value) => Math.Clamp(value, Min, Max ?? double.MaxValue);
+
+	/// <summary>Rounds away the binary drift a chain of 0.1 steps accumulates.</summary>
+	private static double Round(double value) => Math.Round(value, 6);
+
+	// For the browser: under nb-NO a bare double renders 62,5, which no number field reads.
+	private static string Invariant(double value) => InvariantNumber.Format(value, 4);
+}

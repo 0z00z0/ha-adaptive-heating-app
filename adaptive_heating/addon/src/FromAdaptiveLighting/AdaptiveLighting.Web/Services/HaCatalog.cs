@@ -9,16 +9,6 @@ using NetDaemon.HassModel.Entities;
 
 namespace Adaptive.UI;
 
-/// <param name="FriendlyName">Home Assistant's <c>friendly_name</c>, or the id when it has none.</param>
-public sealed record EntityOption(string EntityId, string FriendlyName, string? AreaName)
-{
-	public string Label => AreaName is { Length: > 0 } area
-		? $"{FriendlyName} — {area} ({EntityId})"
-		: $"{FriendlyName} ({EntityId})";
-}
-
-public sealed record LabelOption(string Id, string Name);
-
 /// <summary>
 ///     One area, as a picker offers it. The counts are the resolver's, after discovery and the ghost filter, never
 ///     the registry's row count, which says nothing about heating and includes disabled rows.
@@ -421,7 +411,7 @@ public sealed class HaCatalog
 
 	private List<EntityOption> Describe(IReadOnlyList<string> entityIds) =>
 		[.. entityIds
-			.Select(id => new EntityOption(id, FriendlyNameOrId(id), AreaNameOf(id)))
+			.Select(id => OptionFor(id, FriendlyNameOrId(id)))
 			.OrderBy(option => option.FriendlyName, StringComparer.CurrentCulture)];
 
 	// Its own logger would name every room's heaters once a second from an open page.
@@ -445,10 +435,7 @@ public sealed class HaCatalog
 			return [.. Ha.GetAllEntities()
 				.Select(entity => entity.EntityId)
 				.Where(predicate)
-				.Select(entityId => new EntityOption(
-					entityId,
-					ReadAttribute(TryGetState(entityId), FriendlyNameAttribute) ?? entityId,
-					AreaNameOf(entityId)))
+				.Select(entityId => OptionFor(entityId, ReadAttribute(TryGetState(entityId), FriendlyNameAttribute) ?? entityId))
 				.OrderBy(option => option.FriendlyName, StringComparer.CurrentCulture)];
 		}
 		catch (InvalidOperationException exception)
@@ -459,15 +446,18 @@ public sealed class HaCatalog
 		}
 	}
 
-	private string? AreaNameOf(string entityId)
+	// The room's id as well as its name: the pickers list the room being edited first, and group the rest by room.
+	private EntityOption OptionFor(string entityId, string friendlyName)
 	{
 		try
 		{
-			return (_registry() ?? throw new InvalidOperationException(NotUp)).GetEntityRegistration(entityId)?.Area?.Name;
+			Area? area = (_registry() ?? throw new InvalidOperationException(NotUp)).GetEntityRegistration(entityId)?.Area;
+
+			return new EntityOption(entityId, friendlyName, area?.Name, area?.Id);
 		}
 		catch (InvalidOperationException)
 		{
-			return null;
+			return new EntityOption(entityId, friendlyName, null);
 		}
 	}
 

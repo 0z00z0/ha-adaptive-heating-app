@@ -1,0 +1,85 @@
+@namespace Adaptive.UI
+@inject IStringLocalizer<UiStrings> Words
+@* Chooses from Home Assistant's labels only: stores the id, shows the name. A stored value matching no live
+   label keeps an option of its own, since Home Assistant can be briefly unreadable. *@
+
+<div class="picker">
+	<select id="@Id" class="picker-select" @bind:get="Value ?? string.Empty" @bind:set="OnPicked">
+		@if (AllowNone)
+		{
+			<option value="">@(NoneLabel ?? Words["NoneChosen"])</option>
+		}
+		else if (Value is not { Length: > 0 })
+		{
+			<option value="" disabled>@(NoneLabel ?? Words["NoneChosen"])</option>
+		}
+		@foreach (LabelOption option in Options)
+		{
+			<option value="@option.Id">@option.Name</option>
+		}
+		@if (IsUnlisted)
+		{
+			@* Never dropped: the stored value is the one thing this field must not lose. *@
+			<option value="@Value">@Value</option>
+		}
+	</select>
+
+	@if (!HasOptions)
+	{
+		<span class="picker-note info-host">
+			<span class="info-line">
+				@(EmptyNote ?? Words["NoLabels"])
+				<Info Label="@Words["Labels"]">@Words["LabelsHelp"]</Info>
+			</span>
+		</span>
+	}
+	else if (IsUnlisted)
+	{
+		<span class="picker-note">@(UnknownNote ?? Words["UnknownLabel"])</span>
+	}
+</div>
+
+@code {
+	/// <summary>The id of the list, for a label's for attribute.</summary>
+	[Parameter]
+	public string? Id { get; set; }
+
+	[Parameter]
+	public string? Value { get; set; }
+
+	[Parameter]
+	public EventCallback<string?> ValueChanged { get; set; }
+
+	/// <summary>Every label Home Assistant knows; empty is an ordinary answer.</summary>
+	[Parameter]
+	public IReadOnlyList<LabelOption> Options { get; set; } = [];
+
+	[Parameter]
+	public string? NoneLabel { get; set; }
+
+	/// <summary>Whether none may be chosen; otherwise the row for none shows only while nothing is.</summary>
+	[Parameter]
+	public bool AllowNone { get; set; } = true;
+
+	/// <summary>What to say when the house has made no labels at all.</summary>
+	[Parameter]
+	public string? EmptyNote { get; set; }
+
+	/// <summary>What to say when the stored value matches no live label.</summary>
+	[Parameter]
+	public string? UnknownNote { get; set; }
+
+	private bool HasOptions => Options.Count > 0;
+
+	// The list's values are ids, so anything else needs an option of its own or the field would show as empty.
+	private bool IsUnlisted =>
+		Value is { Length: > 0 } && LabelMatch.WithId(Options, option => option.Id, Value) is null;
+
+	private Task OnPicked(string picked)
+	{
+		// "" normalises to null at the edge, as the entity pickers do; the schema uses null for "not set".
+		string? value = string.IsNullOrWhiteSpace(picked) ? null : picked;
+		Value = value;
+		return ValueChanged.InvokeAsync(value);
+	}
+}

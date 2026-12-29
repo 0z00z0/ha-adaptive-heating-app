@@ -83,7 +83,7 @@ public static class HeatingConfigDocument
 	{
 		"SmoothTransitions", "BlendMinutes", "PresenceSelector", "SunEntity", "ConfigName", "Persons", "AwayDebounceMinutes",
 		"GateEntity", "GateActiveWhenOff", "WarmUpSource", "PassCadenceSeconds", "SelfEchoWindowSeconds",
-		"OutdoorSensorStaleAfterMinutes", "CommandLog", "FrostTemperature", "FrostProtection", "Name",
+		"OutdoorSensorStaleAfterMinutes", "FrostTemperature", "FrostProtection", "Name",
 		"TreatAutomationsAsManual", "Enabled", "NightSetback"
 	};
 

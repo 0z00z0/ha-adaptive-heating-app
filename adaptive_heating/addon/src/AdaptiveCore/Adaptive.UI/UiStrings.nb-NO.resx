@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+	<resheader name="resmimetype">
+		<value>text/microsoft-resx</value>
+	</resheader>
+	<resheader name="version">
+		<value>2.0</value>
+	</resheader>
+	<resheader name="reader">
+		<value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+	<resheader name="writer">
+		<value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+	<data name="NavLabel" xml:space="preserve">
+		<value>Sider</value>
+	</data>
+	<data name="Theme" xml:space="preserve">
+		<value>Tema</value>
+	</data>
+	<data name="ThemeFollowsDevice" xml:space="preserve">
+		<value>Følg enheten</value>
+	</data>
+	<data name="ThemeGroupDark" xml:space="preserve">
+		<value>Mørke</value>
+	</data>
+	<data name="ThemeGroupLight" xml:space="preserve">
+		<value>Lyse</value>
+	</data>
+	<data name="ThemeWarmCharcoal" xml:space="preserve">
+		<value>Varm kull</value>
+	</data>
+	<data name="ThemePlumDusk" xml:space="preserve">
+		<value>Plommeskumring</value>
+	</data>
+	<data name="ThemeBlackout" xml:space="preserve">
+		<value>Helt svart</value>
+	</data>
+	<data name="ThemeZeroZero" xml:space="preserve">
+		<value>0z0</value>
+	</data>
+	<data name="ThemePaper" xml:space="preserve">
+		<value>Papir</value>
+	</data>
+	<data name="ThemeFern" xml:space="preserve">
+		<value>Bregne</value>
+	</data>
+	<data name="GiveFeedback" xml:space="preserve">
+		<value>Gi tilbakemelding</value>
+	</data>
+	<data name="NotFound" xml:space="preserve">
+		<value>Finnes ikke</value>
+	</data>
+	<data name="NotFoundBody" xml:space="preserve">
+		<value>Det er ingen side på denne adressen.</value>
+	</data>
+	<data name="About" xml:space="preserve">
+		<value>Om {0}</value>
+	</data>
+	<data name="UseDefault" xml:space="preserve">
+		<value>Bruk standard: {0}</value>
+	</data>
+	<data name="SectionsLabel" xml:space="preserve">
+		<value>Deler av innstillingene</value>
+	</data>
+	<data name="Less" xml:space="preserve">
+		<value>Mindre: {0}</value>
+	</data>
+	<data name="More" xml:space="preserve">
+		<value>Mer: {0}</value>
+	</data>
+	<data name="TypeAValue" xml:space="preserve">
+		<value>{0}: skriv en verdi</value>
+	</data>
+	<data name="PressToType" xml:space="preserve">
+		<value>{0}: trykk for å skrive en verdi</value>
+	</data>
+	<data name="NothingEntered" xml:space="preserve">
+		<value>Ingenting ble skrevet, så ingenting er endret.</value>
+	</data>
+	<data name="NotANumber" xml:space="preserve">
+		<value>«{0}» er ikke et tall, så ingenting er endret.</value>
+	</data>
+	<data name="TooLow" xml:space="preserve">
+		<value>{0} er laveste verdi, så {1} ble ikke brukt.</value>
+	</data>
+	<data name="TooHigh" xml:space="preserve">
+		<value>{0} er høyeste verdi, så {1} ble ikke brukt.</value>
+	</data>
+	<data name="SliderDefault" xml:space="preserve">
+		<value>standard</value>
+	</data>
+	<data name="SliderCustom" xml:space="preserve">
+		<value>egen verdi</value>
+	</data>
+	<data name="SliderPocket" xml:space="preserve">
+		<value>Lengst til venstre: {0}</value>
+	</data>
+	<data name="SearchOrTypeId" xml:space="preserve">
+		<value>Søk eller skriv en id</value>
+	</data>
+	<data name="ShowAll" xml:space="preserve">
+		<value>Vis alle</value>
+	</data>
+	<data name="ShowMore" xml:space="preserve">
+		<value>Vis {0} til</value>
+	</data>
+	<data name="Close" xml:space="preserve">
+		<value>Lukk</value>
+	</data>
+	<data name="UseTyped" xml:space="preserve">
+		<value>Bruk</value>
+	</data>
+	<data name="NoMatch" xml:space="preserve">
+		<value>Ingen treff</value>
+	</data>
+	<data name="NoRoom" xml:space="preserve">
+		<value>Uten rom</value>
+	</data>
+	<data name="NoneChosen" xml:space="preserve">
+		<value>(ingen)</value>
+	</data>
+	<data name="UnknownId" xml:space="preserve">
+		<value>Ukjent id</value>
+	</data>
+	<data name="NothingToPick" xml:space="preserve">
+		<value>Ingenting å velge. Skriv en id.</value>
+	</data>
+	<data name="NothingListed" xml:space="preserve">
+		<value>Ingenting i listen.</value>
+	</data>
+	<data name="AddMore" xml:space="preserve">
+		<value>Legg til …</value>
+	</data>
+	<data name="Add" xml:space="preserve">
+		<value>Legg til</value>
+	</data>
+	<data name="Remove" xml:space="preserve">
+		<value>Fjern {0}</value>
+	</data>
+	<data name="Labels" xml:space="preserve">
+		<value>Etiketter</value>
+	</data>
+	<data name="NoLabels" xml:space="preserve">
+		<value>Ingen etiketter i Home Assistant ennå</value>
+	</data>
+	<data name="LabelsHelp" xml:space="preserve">
+		<value>Etiketter lages i Home Assistant under Innstillinger → Områder, etiketter og soner → Etiketter. Lag en der, og velg den her.</value>
+	</data>
+	<data name="UnknownLabel" xml:space="preserve">
+		<value>Etiketten finnes ikke ennå</value>
+	</data>
+	<data name="SettingsTabsLabel" xml:space="preserve">
+		<value>Innstillinger</value>
+	</data>
+	<data name="SaveAndApply" xml:space="preserve">
+		<value>Lagre og ta i bruk</value>
+	</data>
+	<data name="DiscardChanges" xml:space="preserve">
+		<value>Forkast endringer</value>
+	</data>
+	<data name="LeaveQuestion" xml:space="preserve">
+		<value>Forlate siden? Endringer som ikke er lagret, går tapt.</value>
+	</data>
+	<data name="Waiting" xml:space="preserve">
+		<value>Venter</value>
+	</data>
+	<data name="WaitingForHomeAssistant" xml:space="preserve">
+		<value>Venter på Home Assistant</value>
+	</data>
+	<data name="WaitingHelp" xml:space="preserve">
+		<value>Appen når ikke Home Assistant. Meldingen forsvinner når den gjør det.</value>
+	</data>
+	<data name="HomeAssistantIsStarting" xml:space="preserve">
+		<value>Home Assistant starter</value>
+	</data>
+	<data name="StartingHelp" xml:space="preserve">
+		<value>Home Assistant er ikke ferdig startet. Meldingen forsvinner når den er det.</value>
+	</data>
+</root>

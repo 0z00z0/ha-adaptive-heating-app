@@ -1,20 +1,108 @@
+using AdaptiveHeating.Page.Settings;
+
 using AdaptiveHeating.Planner;
 
 namespace AdaptiveHeating.AddOn.Integration;
 
 /// <summary>The five actions, each with its own fields, called against one room's thermostat.</summary>
+/// <remarks>Every call is also written to the command log while its setting is on: one line per call, in the room's own file.</remarks>
 internal sealed class Thermostats
 {
+	// Seconds are whole and anything else keeps two places, so a line reads as a person would say it.
+	private static readonly HashSet<string> DurationFields = new(StringComparer.Ordinal)
+	{
+		HeatingActions.Duration,
+		HeatingActions.CycleLength,
+		HeatingActions.ShortestTimeBetweenRelayChanges,
+		HeatingActions.SensorFreshness,
+		HeatingActions.StuckReading,
+		HeatingActions.WindowDelay,
+		HeatingActions.DeadTime,
+		HeatingActions.Lag,
+		HeatingActions.WarmUpDeadTime,
+		HeatingActions.WarmUpLag
+	};
+
+	// Read on the thread that sends, so a pass names itself once and every call it makes carries the words.
+	private static readonly AsyncLocal<CommandContext?> Saying = new();
+
 	private readonly CoreApi _api;
+	private readonly CommandLog? _log;
+	private readonly Func<string, RoomSlice?> _roomOf;
+	private readonly Func<DateTimeOffset> _now;
 
-	public Thermostats(CoreApi api) => _api = api ?? throw new ArgumentNullException(nameof(api));
+	/// <param name="log">Where each call is written. Left out, nothing is.</param>
+	/// <param name="roomOf">The room a thermostat belongs to, so a line goes in that room's file.</param>
+	/// <param name="now">The household's wall clock.</param>
+	public Thermostats(CoreApi api, CommandLog? log = null, Func<string, RoomSlice?>? roomOf = null, Func<DateTimeOffset>? now = null)
+	{
+		_api = api ?? throw new ArgumentNullException(nameof(api));
+		_log = log;
+		_roomOf = roomOf ?? (_ => null);
+		_now = now ?? (() => DateTimeOffset.Now);
+	}
 
-	private Task<ActionOutcome> Send(
+	/// <summary>Names why the calls made inside the returned scope are sent, and what state the sender was in.</summary>
+	public static IDisposable Because(string reason, string? state = null)
+	{
+		CommandContext? before = Saying.Value;
+		Saying.Value = new CommandContext(reason, state);
+
+		return new Restore(before);
+	}
+
+	private async Task<ActionOutcome> Send(
 		string domain,
 		string action,
 		string? thermostat,
 		IReadOnlyDictionary<string, object?> fields,
-		CancellationToken token) => _api.CallAsync(domain, action, thermostat, fields, token);
+		CancellationToken token)
+	{
+		ActionOutcome outcome = await _api.CallAsync(domain, action, thermostat, fields, token).ConfigureAwait(false);
+
+		Write(domain, action, thermostat, fields, outcome);
+
+		return outcome;
+	}
+
+	private void Write(string domain, string action, string? thermostat, IReadOnlyDictionary<string, object?> fields, ActionOutcome outcome)
+	{
+		if (_log is null)
+			return;
+
+		RoomSlice? room = thermostat is null ? null : _roomOf(thermostat);
+		RoomCommandLog line = _log.For(
+			room?.Id ?? CommandLog.HouseFolder,
+			room?.Name ?? "Whole house",
+			_now,
+			() => Saying.Value ?? new CommandContext(WhyOutsideAPass(action), null));
+
+		line.Write(
+			thermostat ?? action,
+			$"{domain}.{action}",
+			fields.Select(field => new KeyValuePair<string, object?>(field.Key, Rounded(field.Key, field.Value))),
+			outcome.ToString().ToLowerInvariant());
+	}
+
+	// A call made outside a pass has one cause each: a person's save, or a learnt number being told.
+	private static string WhyOutsideAPass(string action) => action switch
+	{
+		HeatingActions.MoveToArea => "room moved to another area on the page",
+		HeatingActions.SetLabels => "labels saved on the House tab",
+		HeatingActions.SetRegulation or HeatingActions.SetWarmingRate => "a setting or learnt number was changed",
+		_ => "called from the page"
+	};
+
+	private static object? Rounded(string field, object? value) => value switch
+	{
+		double number => Math.Round(number, DurationFields.Contains(field) ? 0 : 2, MidpointRounding.AwayFromZero),
+		_ => value
+	};
+
+	private sealed class Restore(CommandContext? before) : IDisposable
+	{
+		public void Dispose() => Saying.Value = before;
+	}
 
 	/// <summary>The room starts early enough to be at <paramref name="temperature"/> by <paramref name="byTime"/>.</summary>
 	public Task<ActionOutcome> WarmRoomByAsync(string thermostat, double temperature, DateTimeOffset byTime, CancellationToken token) =>
@@ -117,11 +205,16 @@ internal sealed class Thermostats
 	}
 
 	/// <summary>Places the room's thermostat in another area, and carries back the sentence a refusal gave.</summary>
-	public Task<(ActionOutcome Outcome, string? Said)> MoveToAreaAsync(string thermostat, string area, CancellationToken token)
+	public async Task<(ActionOutcome Outcome, string? Said)> MoveToAreaAsync(string thermostat, string area, CancellationToken token)
 	{
 		Dictionary<string, object?> fields = new(StringComparer.Ordinal) { [HeatingActions.Area] = area };
 
-		return _api.CallSayingWhyAsync(HeatingActions.Domain, HeatingActions.MoveToArea, thermostat, fields, token);
+		(ActionOutcome Outcome, string? Said) answer =
+			await _api.CallSayingWhyAsync(HeatingActions.Domain, HeatingActions.MoveToArea, thermostat, fields, token).ConfigureAwait(false);
+
+		Write(HeatingActions.Domain, HeatingActions.MoveToArea, thermostat, fields, answer.Outcome);
+
+		return answer;
 	}
 
 	/// <summary>The label ids the integration finds its rooms by.</summary>

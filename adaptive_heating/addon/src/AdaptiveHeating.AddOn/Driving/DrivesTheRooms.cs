@@ -136,6 +136,8 @@ internal sealed class DrivesTheRooms
 
 		HeatingDocument document = _store.Read();
 		(HouseState house, DateTimeOffset? modeSince) = _houseMode.Now();
+		// Every command this pass sends is logged as the pass's, in the house mode it ran in.
+		using IDisposable saying = Thermostats.Because("pass over the rooms", house.ActiveModeName);
 		HeatingMode mode = HouseModes.HeatingModeFor(house.ActiveKind);
 
 		if (_modeReported != mode)

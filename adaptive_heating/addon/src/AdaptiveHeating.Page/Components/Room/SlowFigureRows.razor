@@ -20,7 +20,7 @@
 			 IsWide="true">
 			<Help>@help</Help>
 			<ChildContent>
-				<LearntValue Label="@label" Text="@Written(value, unit)" Value="@(value ?? starting)" Step="@step" Max="@max"
+				<LearntValue Label="@label" Unit="@unit" Text="@Written(value, unit)" Value="@(value ?? starting)" Step="@step" Max="@max"
 							 SetManually="@Model.SlowRecord.IsLocked(captured)"
 							 OnSet="@(typed => Model.SetSlowFigureByHand(captured, typed))"
 							 OnRelease="@(() => Model.SetSlowFigureByHand(captured, null))" />

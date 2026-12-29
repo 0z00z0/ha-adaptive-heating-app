@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\Adaptive.HomeAssistant\Adaptive.HomeAssistant.csproj" />
+		<ProjectReference Include="..\Adaptive.Storage\Adaptive.Storage.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- _framework/blazor.web.js lives in this package alone. Without it every page is drawn once and answers nothing. -->
+		<PackageReference Include="Microsoft.AspNetCore.App.Internal.Assets" Version="$(AspNetCoreVersion)" />
+		<PackageReference Include="Serilog.AspNetCore" Version="$(SerilogAspNetCoreVersion)" />
+	</ItemGroup>
+
+</Project>

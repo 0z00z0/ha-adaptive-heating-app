@@ -1,0 +1,28 @@
+@namespace Adaptive.UI
+@* Nothing until the account is known, so a page never flashes what it then takes away. *@
+@if (_granted is true)
+{
+	@ChildContent
+}
+else if (_granted is false)
+{
+	@Otherwise
+}
+
+@code {
+	[CascadingParameter]
+	private Task<AuthenticationState>? Account { get; set; }
+
+	/// <summary>Shown to an account that may change settings.</summary>
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	/// <summary>Shown to every other account.</summary>
+	[Parameter]
+	public RenderFragment? Otherwise { get; set; }
+
+	private bool? _granted;
+
+	protected override async Task OnParametersSetAsync() =>
+		_granted = Account is not null && SettingsAccess.IsGranted((await Account).User);
+}

@@ -1,4 +1,4 @@
-using AdaptiveLighting.Web.Presentation;
+using Adaptive.Hosting;
 
 using Xunit;
 

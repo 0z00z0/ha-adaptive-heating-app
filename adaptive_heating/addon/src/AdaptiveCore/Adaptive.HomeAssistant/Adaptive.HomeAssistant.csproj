@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<ItemGroup>
+		<ProjectReference Include="..\Adaptive.Extensions\Adaptive.Extensions.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- Neither NetDaemon.Runtime nor NetDaemon.AppModel: the app is its own process. -->
+		<PackageReference Include="NetDaemon.Client" Version="$(NetDaemonVersion)" />
+		<PackageReference Include="NetDaemon.HassModel" Version="$(NetDaemonVersion)" />
+	</ItemGroup>
+
+</Project>

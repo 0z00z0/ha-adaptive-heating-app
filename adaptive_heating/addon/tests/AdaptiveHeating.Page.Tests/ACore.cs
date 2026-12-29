@@ -239,7 +239,7 @@ internal sealed class AnOpenConnection : IAsyncDisposable
 	private AnOpenConnection(Func<CoreUnderTest, SentCall, string?>? answer, params EntityState[] house)
 	{
 		Core = new CoreUnderTest(answer, house);
-		Model = new TheHouseAsItIs(() => AlsoNamed);
+		Model = new TheHouseAsItIs(entityId => WhatTheHeatingReads.Reads(entityId, AlsoNamed));
 
 		Connection = new CoreConnection(
 			Runner,

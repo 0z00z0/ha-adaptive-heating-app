@@ -1,0 +1,29 @@
+@namespace Adaptive.UI
+@inject AdaptiveAppSettings App
+
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	@* Home Assistant strips a per-installation prefix and names it in a header, so this is read per request. *@
+	<base href="@IngressBasePath.For(Context)" />
+	<title>@App.Name</title>
+	<link rel="stylesheet" href="@Asset("controls.css")" />
+	<link rel="stylesheet" href="@Asset("adaptive.css")" />
+	@ChildContent
+	@* Blocking, after the stylesheets: the server paints the page, so a later theme would arrive a repaint late. *@
+	<script src="@Asset("adaptive-theme.js")" data-key="@($"{App.Slug}-theme")" data-themes="@AdaptiveThemes.DataThemeIds"
+			data-dark="@AdaptiveThemes.DarkDefault.Id" data-light="@AdaptiveThemes.LightDefault.Id"></script>
+	<script defer src="@Asset("adaptive-info.js")"></script>
+	<HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+@code {
+	/// <summary>The app's own stylesheets and favicon, which win over the library's.</summary>
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	[CascadingParameter]
+	private HttpContext? Context { get; set; }
+
+	private static string Asset(string name) => $"_content/Adaptive.UI/{name}?v={AppVersion.Token}";
+}

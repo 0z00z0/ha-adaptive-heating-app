@@ -226,6 +226,7 @@
 														@onclick="() => PickNoMotion(boundOption, preset)">@SpanOf(preset)</button>
 											}
 											<Stepper Value="@still"
+													 Unit="min"
 													 Text="@SpanOf(still)"
 													 Label="Minutes without movement"
 													 Step="@NoMotionStep"
@@ -334,6 +335,7 @@
 																@onclick="() => PickGrace(boundOption, preset)">@preset min</button>
 													}
 													<Stepper Value="@boundOption.ResetPresenceGraceMinutes"
+															 Unit="min"
 															 Text="@($"{boundOption.ResetPresenceGraceMinutes} min")"
 															 Label="Do not reset during the first"
 															 Step="@GraceStep"

@@ -1,0 +1,230 @@
+@namespace Adaptive.UI
+@inject IStringLocalizer<UiStrings> Words
+@* A button that opens a panel, and not a text box with a list under it: a phone's keyboard would cover the list. *@
+
+<div class="pick" @onkeydown="OnKeyDown">
+	<button type="button"
+			id="@Id"
+			class="pick-open"
+			aria-haspopup="dialog"
+			aria-expanded="@(_open ? "true" : "false")"
+			title="@Hint"
+			@ref="_trigger"
+			@onclick="Toggle">
+		<span class="pick-open-text">@Text</span>
+	</button>
+
+	@if (_open)
+	{
+		<span class="info-scrim" aria-hidden="true" @onclick="Close"></span>
+
+		<div class="pick-panel" role="dialog" aria-label="@Text">
+			<div class="pick-tools">
+				<input type="search"
+					   class="pick-search"
+					   placeholder="@Words["SearchOrTypeId"]"
+					   aria-label="@Words["SearchOrTypeId"]"
+					   autocomplete="off"
+					   @ref="_search"
+					   @bind="_query"
+					   @bind:event="oninput"
+					   @onkeydown="OnSearchKeyDown" />
+				@if (_rest.Count > 0)
+				{
+					<button type="button"
+							class="pick-all @(_showAll ? "cur" : null)"
+							aria-pressed="@(_showAll ? "true" : "false")"
+							@onclick="() => _showAll = !_showAll">@Words["ShowAll"]</button>
+				}
+				<button type="button" class="pick-close" aria-label="@Words["Close"]" @onclick="Close">&times;</button>
+			</div>
+
+			<div class="pick-list">
+				@if (NoneLabel is { Length: > 0 } && string.IsNullOrWhiteSpace(_query))
+				{
+					<button type="button" class="pick-row @(Value is null ? "cur" : null)" @onclick="() => Pick(null)">@NoneLabel</button>
+				}
+
+				@foreach (EntityGroup room in Shown)
+				{
+					<div role="group" aria-label="@room.Title" @key="@(room.Title ?? string.Empty)">
+						@if (room.Title is not null)
+						{
+							<div class="pick-room" aria-hidden="true">@room.Title</div>
+						}
+						@foreach (EntityOption option in room.Options)
+						{
+							<button type="button"
+									class="pick-row @(IsCurrent(option) ? "cur" : null)"
+									aria-current="@(IsCurrent(option) ? "true" : null)"
+									@key="@option.EntityId"
+									@onclick="() => Pick(option.EntityId)">
+								<span class="pick-name">@option.FriendlyName</span>
+								@if (!string.Equals(option.FriendlyName, option.EntityId, StringComparison.Ordinal))
+								{
+									<code class="pick-id">@option.EntityId</code>
+								}
+							</button>
+						}
+					</div>
+				}
+
+				@if (Hidden is > 0 and int hidden)
+				{
+					<button type="button" class="pick-row pick-more" @onclick="() => _showAll = true">@Words["ShowMore", hidden]</button>
+				}
+
+				@if (Typed is { } typed)
+				{
+					<button type="button" class="pick-row pick-typed" @onclick="() => Pick(typed)">@Words["UseTyped"] <code>@typed</code></button>
+				}
+				else if (Shown.Count == 0 && Hidden == 0)
+				{
+					<span class="picker-note">@Words["NoMatch"]</span>
+				}
+			</div>
+		</div>
+	}
+</div>
+
+@code {
+	/// <summary>The id of the button, for a label's for attribute.</summary>
+	[Parameter]
+	public string? Id { get; set; }
+
+	/// <summary>What the closed button says: the chosen entity, or the invitation to choose one.</summary>
+	[Parameter, EditorRequired]
+	public string Text { get; set; } = "";
+
+	/// <summary>The button's hover text.</summary>
+	[Parameter]
+	public string? Hint { get; set; }
+
+	/// <summary>The chosen id, marked in the list.</summary>
+	[Parameter]
+	public string? Value { get; set; }
+
+	/// <summary>Raised with the id chosen or typed, or <c>null</c> for <see cref="NoneLabel"/>.</summary>
+	[Parameter]
+	public EventCallback<string?> Picked { get; set; }
+
+	/// <summary>The entities that belong in this field, listed from the start.</summary>
+	[Parameter]
+	public IReadOnlyList<EntityOption> Options { get; set; } = [];
+
+	/// <summary>Everything else the field accepts, behind the filter. What <see cref="Options"/> holds is not repeated.</summary>
+	[Parameter]
+	public IReadOnlyList<EntityOption> Others { get; set; } = [];
+
+	/// <summary>The room being configured, listed first.</summary>
+	[Parameter]
+	public string? CurrentAreaId { get; set; }
+
+	/// <summary>The row that clears the field, or <c>null</c> where there is nothing to clear.</summary>
+	[Parameter]
+	public string? NoneLabel { get; set; }
+
+	/// <summary>Whether any single word may be typed as an id, where the list is not of entities.</summary>
+	[Parameter]
+	public bool AnyText { get; set; }
+
+	private bool _open;
+	private bool _showAll;
+	private string? _query;
+
+	private ElementReference _trigger;
+	private ElementReference _search;
+
+	// What takes the keyboard after the next render. Focus can move only once the element is on the page.
+	private ElementReference? _focusNext;
+
+	private bool _focusSearch;
+
+	private IReadOnlyList<EntityOption> _rest = [];
+
+	private IReadOnlyList<EntityGroup> Shown =>
+		EntityPickList.Groups(_showAll ? Options.Concat(_rest) : Options, Words["NoRoom"], _query, CurrentAreaId);
+
+	/// <summary>How many the filter holds back from this search. Nothing while the list has something to show unasked.</summary>
+	private int Hidden =>
+		_showAll || (string.IsNullOrWhiteSpace(_query) && Options.Count > 0)
+			? 0
+			: EntityPickList.Groups(_rest, Words["NoRoom"], _query).Sum(room => room.Options.Count);
+
+	private string? Typed => EntityPickList.TypedId(_query, Options.Concat(_rest), AnyText);
+
+	protected override void OnParametersSet() => _rest = EntityPickList.Beyond(Others, Options);
+
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (_focusSearch)
+			_focusNext = _search;
+
+		_focusSearch = false;
+
+		if (_focusNext is not { } element)
+			return;
+
+		_focusNext = null;
+
+		try
+		{
+			await element.FocusAsync(preventScroll: true);
+		}
+		catch (Exception e) when (JsFault.IsSurvivable(e))
+		{
+			// The page has gone, or closed the panel again. The list works without the focus.
+		}
+	}
+
+	private bool IsCurrent(EntityOption option) => string.Equals(option.EntityId, Value, StringComparison.Ordinal);
+
+	private void Toggle()
+	{
+		if (_open)
+		{
+			Close();
+
+			return;
+		}
+
+		_open = true;
+		_showAll = false;
+		_query = null;
+		_focusSearch = true;
+	}
+
+	private void Close()
+	{
+		_open = false;
+		_focusNext = _trigger;
+	}
+
+	private Task Pick(string? entityId)
+	{
+		Close();
+
+		return Picked.InvokeAsync(entityId);
+	}
+
+	private Task OnKeyDown(KeyboardEventArgs args)
+	{
+		if (_open && args.Key == "Escape")
+			Close();
+
+		return Task.CompletedTask;
+	}
+
+	// Enter in the search box takes the answer when there is only one: an exact id, or the only row left.
+	private Task OnSearchKeyDown(KeyboardEventArgs args)
+	{
+		if (args.Key != "Enter" || string.IsNullOrWhiteSpace(_query))
+			return Task.CompletedTask;
+
+		List<EntityOption> rows = [.. Shown.SelectMany(room => room.Options)];
+
+		string? only = Typed ?? (rows.Count == 1 ? rows[0].EntityId : null);
+
+		return only is null ? Task.CompletedTask : Pick(only);
+	}
+}

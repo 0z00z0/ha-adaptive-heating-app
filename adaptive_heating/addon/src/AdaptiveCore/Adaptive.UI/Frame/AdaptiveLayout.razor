@@ -1,0 +1,112 @@
+@namespace Adaptive.UI
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject IStringLocalizer<UiStrings> Words
+@inject NavigationManager Navigation
+@inject AdaptiveAppSettings App
+@inject AdaptiveMenu Menu
+
+@* No rooted link anywhere: a rooted one leaves the page for Home Assistant's own root, whatever the base says. *@
+<div class="app">
+	<header class="top">
+		<div class="brand">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">@Menu.BrandIcon</svg>
+			<span>@App.Name</span>
+		</div>
+		<nav class="nav" aria-label="@Words["NavLabel"]">
+			@foreach (MenuItem item in Menu.Items)
+			{
+				if (item.NeedsSettingsAccess)
+				{
+					<SettingsOnly>@Link(item, withIcon: false)</SettingsOnly>
+				}
+				else
+				{
+					@Link(item, withIcon: false)
+				}
+			}
+		</nav>
+		<div class="top-end">
+			<ThemeSelect />
+			@if (App.FeedbackAddress is { } address)
+			{
+				<a class="feedback-link" href="@FeedbackUrl.Build(address, AppVersion.Text)" target="_blank" rel="noopener"
+				   aria-label="@Words["GiveFeedback"]" title="@Words["GiveFeedback"]">
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+						<path d="M20 14.4 A2.1 2.1 0 0 1 17.9 16.5 H10.2 L6.2 19.8 V16.5 H6.1 A2.1 2.1 0 0 1 4 14.4 V6.9 A2.1 2.1 0 0 1 6.1 4.8 H17.9 A2.1 2.1 0 0 1 20 6.9 Z" />
+					</svg>
+					<span class="feedback-link-text">@Words["GiveFeedback"]</span>
+				</a>
+			}
+		</div>
+	</header>
+
+	<main class="main">
+		@Body
+	</main>
+
+	<nav class="tabbar" aria-label="@Words["NavLabel"]">
+		@foreach (MenuItem item in Menu.Items)
+		{
+			if (item.NeedsSettingsAccess)
+			{
+				<SettingsOnly>@Link(item, withIcon: true)</SettingsOnly>
+			}
+			else
+			{
+				@Link(item, withIcon: true)
+			}
+		}
+	</nav>
+</div>
+
+@code {
+	private MenuItem? _current;
+
+	protected override void OnInitialized()
+	{
+		_current = At(Navigation.Uri);
+		Navigation.LocationChanged += OnLocationChanged;
+	}
+
+	public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+
+	private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
+	{
+		MenuItem? next = At(args.Location);
+
+		if (ReferenceEquals(next, _current))
+			return;
+
+		_current = next;
+		_ = InvokeAsync(StateHasChanged);
+	}
+
+	// The longest address the path starts with on whole segments; a page under none belongs to the start page.
+	private MenuItem? At(string location)
+	{
+		string path = Navigation.ToBaseRelativePath(location).Split('?', '#')[0];
+
+		return Menu.Items.Where(item => Holds(item.Address.Trim('/'), path)).MaxBy(item => item.Address.Trim('/').Length)
+			?? Menu.Items.FirstOrDefault(item => item.Address.Trim('/').Length == 0);
+	}
+
+	private static bool Holds(string address, string path) =>
+		address.Length > 0
+		&& (string.Equals(path, address, StringComparison.OrdinalIgnoreCase)
+			|| path.StartsWith(address + "/", StringComparison.OrdinalIgnoreCase));
+
+	private RenderFragment Link(MenuItem item, bool withIcon) =>
+		@<a href="@item.Address.TrimStart('/')" class="@(ReferenceEquals(item, _current) ? "cur" : null)"
+			aria-current="@(ReferenceEquals(item, _current) ? "page" : null)">
+			@if (withIcon)
+			{
+				<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">@item.Icon</svg>
+				<span>@item.Title()</span>
+			}
+			else
+			{
+				@item.Title()
+			}
+		</a>;
+}

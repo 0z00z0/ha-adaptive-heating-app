@@ -1,0 +1,23 @@
+<Project>
+
+	<!-- Copied into each app beside the projects, so the copy builds the same whatever the app's own props say. -->
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<NeutralLanguage>en-GB</NeutralLanguage>
+		<InvariantGlobalization>false</InvariantGlobalization>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<IsPackable>false</IsPackable>
+		<Company>0z00z0</Company>
+	</PropertyGroup>
+
+	<!-- One number each, because NetDaemon's client and entity model have to be the same version. -->
+	<PropertyGroup>
+		<NetDaemonVersion>26.51.0</NetDaemonVersion>
+		<AspNetCoreVersion>11.0.1</AspNetCoreVersion>
+		<SerilogAspNetCoreVersion>11.0.1</SerilogAspNetCoreVersion>
+		<ReactiveVersion>7.0.0</ReactiveVersion>
+	</PropertyGroup>
+
+</Project>

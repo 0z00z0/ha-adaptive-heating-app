@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<RootNamespace>Adaptive.Engine</RootNamespace>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="NetDaemon.HassModel" Version="$(NetDaemonVersion)" />
+	</ItemGroup>
+
+</Project>

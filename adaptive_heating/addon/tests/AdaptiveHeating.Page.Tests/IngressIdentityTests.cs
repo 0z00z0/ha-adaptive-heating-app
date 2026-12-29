@@ -1,7 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 
-using AdaptiveHeating.AddOn.Ingress;
+using Adaptive.Hosting;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;

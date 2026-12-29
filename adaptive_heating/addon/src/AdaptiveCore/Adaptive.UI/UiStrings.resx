@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+	<resheader name="resmimetype">
+		<value>text/microsoft-resx</value>
+	</resheader>
+	<resheader name="version">
+		<value>2.0</value>
+	</resheader>
+	<resheader name="reader">
+		<value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+	<resheader name="writer">
+		<value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+	</resheader>
+	<data name="NavLabel" xml:space="preserve">
+		<value>Pages</value>
+	</data>
+	<data name="Theme" xml:space="preserve">
+		<value>Theme</value>
+	</data>
+	<data name="ThemeFollowsDevice" xml:space="preserve">
+		<value>Follow the device</value>
+	</data>
+	<data name="ThemeGroupDark" xml:space="preserve">
+		<value>Dark</value>
+	</data>
+	<data name="ThemeGroupLight" xml:space="preserve">
+		<value>Light</value>
+	</data>
+	<data name="ThemeWarmCharcoal" xml:space="preserve">
+		<value>Warm charcoal</value>
+	</data>
+	<data name="ThemePlumDusk" xml:space="preserve">
+		<value>Plum dusk</value>
+	</data>
+	<data name="ThemeBlackout" xml:space="preserve">
+		<value>Blackout</value>
+	</data>
+	<data name="ThemeZeroZero" xml:space="preserve">
+		<value>0z0</value>
+	</data>
+	<data name="ThemePaper" xml:space="preserve">
+		<value>Paper</value>
+	</data>
+	<data name="ThemeFern" xml:space="preserve">
+		<value>Fern</value>
+	</data>
+	<data name="GiveFeedback" xml:space="preserve">
+		<value>Give feedback</value>
+	</data>
+	<data name="NotFound" xml:space="preserve">
+		<value>Not found</value>
+	</data>
+	<data name="NotFoundBody" xml:space="preserve">
+		<value>There is no page at this address.</value>
+	</data>
+	<data name="About" xml:space="preserve">
+		<value>About {0}</value>
+	</data>
+	<data name="UseDefault" xml:space="preserve">
+		<value>Use default: {0}</value>
+	</data>
+	<data name="SectionsLabel" xml:space="preserve">
+		<value>Settings sections</value>
+	</data>
+	<data name="Less" xml:space="preserve">
+		<value>Less: {0}</value>
+	</data>
+	<data name="More" xml:space="preserve">
+		<value>More: {0}</value>
+	</data>
+	<data name="TypeAValue" xml:space="preserve">
+		<value>{0}: type a value</value>
+	</data>
+	<data name="PressToType" xml:space="preserve">
+		<value>{0}: press to type a value</value>
+	</data>
+	<data name="NothingEntered" xml:space="preserve">
+		<value>Nothing was entered, so nothing changed.</value>
+	</data>
+	<data name="NotANumber" xml:space="preserve">
+		<value>“{0}” is not a number, so nothing changed.</value>
+	</data>
+	<data name="TooLow" xml:space="preserve">
+		<value>{0} is the lowest value, so {1} was not used.</value>
+	</data>
+	<data name="TooHigh" xml:space="preserve">
+		<value>{0} is the highest value, so {1} was not used.</value>
+	</data>
+	<data name="SliderDefault" xml:space="preserve">
+		<value>default</value>
+	</data>
+	<data name="SliderCustom" xml:space="preserve">
+		<value>custom</value>
+	</data>
+	<data name="SliderPocket" xml:space="preserve">
+		<value>Furthest left: {0}</value>
+	</data>
+	<data name="SearchOrTypeId" xml:space="preserve">
+		<value>Search or type an id</value>
+	</data>
+	<data name="ShowAll" xml:space="preserve">
+		<value>Show all</value>
+	</data>
+	<data name="ShowMore" xml:space="preserve">
+		<value>Show {0} more</value>
+	</data>
+	<data name="Close" xml:space="preserve">
+		<value>Close</value>
+	</data>
+	<data name="UseTyped" xml:space="preserve">
+		<value>Use</value>
+	</data>
+	<data name="NoMatch" xml:space="preserve">
+		<value>No match</value>
+	</data>
+	<data name="NoRoom" xml:space="preserve">
+		<value>No room</value>
+	</data>
+	<data name="NoneChosen" xml:space="preserve">
+		<value>(none)</value>
+	</data>
+	<data name="UnknownId" xml:space="preserve">
+		<value>Unknown id</value>
+	</data>
+	<data name="NothingToPick" xml:space="preserve">
+		<value>Nothing to choose. Type an id.</value>
+	</data>
+	<data name="NothingListed" xml:space="preserve">
+		<value>Nothing listed.</value>
+	</data>
+	<data name="AddMore" xml:space="preserve">
+		<value>Add…</value>
+	</data>
+	<data name="Add" xml:space="preserve">
+		<value>Add</value>
+	</data>
+	<data name="Remove" xml:space="preserve">
+		<value>Remove {0}</value>
+	</data>
+	<data name="Labels" xml:space="preserve">
+		<value>Labels</value>
+	</data>
+	<data name="NoLabels" xml:space="preserve">
+		<value>No labels in Home Assistant yet</value>
+	</data>
+	<data name="LabelsHelp" xml:space="preserve">
+		<value>Labels are made in Home Assistant under Settings → Areas, labels &amp; zones → Labels. Create one there, then choose it here.</value>
+	</data>
+	<data name="UnknownLabel" xml:space="preserve">
+		<value>No such label yet</value>
+	</data>
+	<data name="SettingsTabsLabel" xml:space="preserve">
+		<value>Settings</value>
+	</data>
+	<data name="SaveAndApply" xml:space="preserve">
+		<value>Save and apply</value>
+	</data>
+	<data name="DiscardChanges" xml:space="preserve">
+		<value>Discard changes</value>
+	</data>
+	<data name="LeaveQuestion" xml:space="preserve">
+		<value>Leave this page? Changes that are not saved will be lost.</value>
+	</data>
+	<data name="Waiting" xml:space="preserve">
+		<value>Waiting</value>
+	</data>
+	<data name="WaitingForHomeAssistant" xml:space="preserve">
+		<value>Waiting for Home Assistant</value>
+	</data>
+	<data name="WaitingHelp" xml:space="preserve">
+		<value>The app cannot reach Home Assistant. This message disappears when it can.</value>
+	</data>
+	<data name="HomeAssistantIsStarting" xml:space="preserve">
+		<value>Home Assistant is starting</value>
+	</data>
+	<data name="StartingHelp" xml:space="preserve">
+		<value>Home Assistant has not finished starting. This message disappears when it has.</value>
+	</data>
+</root>

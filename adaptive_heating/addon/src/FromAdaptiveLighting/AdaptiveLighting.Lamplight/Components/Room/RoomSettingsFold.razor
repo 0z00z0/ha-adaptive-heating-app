@@ -15,13 +15,14 @@
 		<Row Label="Hold a change at the thermostat for"
 			 Value="@($"{Model.HoldMinutes} min")"
 			 IsOwn="@Model.HoldIsOwn"
-			 HouseText="@Model.HoldHouseText"
+			 DefaultText="@Model.HoldHouseText"
 			 IsEditing="@(_editingKey == "hold")"
 			 OnToggleEdit="@(() => ToggleEdit("hold"))"
 			 OnRevert="@(() => Model.SetHoldMinutes(null))">
 			<Help>After this long the mode's temperature takes the room back.</Help>
 			<ChildContent>
 				<Stepper Value="@Model.HoldMinutes"
+						 Unit="min"
 						 Text="@($"{Model.HoldMinutes} min")"
 						 Label="Hold a change at the thermostat for"
 						 Step="15"
@@ -61,13 +62,14 @@
 			<Row Label="Lowest night temperature"
 				 Value="@Degrees(Model.LowestNightTemperature)"
 				 IsOwn="@Model.LowestNightIsOwn"
-				 HouseText="@Model.LowestNightHouseText"
+				 DefaultText="@Model.LowestNightHouseText"
 				 IsEditing="@(_editingKey == "lowest-night")"
 				 OnToggleEdit="@(() => ToggleEdit("lowest-night"))"
 				 OnRevert="@(() => Model.SetLowestNightTemperature(null))">
 				<Help>A night setback never lowers the room below this, nor below its Away temperature.</Help>
 				<ChildContent>
 					<Stepper Value="@Model.LowestNightTemperature"
+							 Unit="°C"
 							 Text="@Degrees(Model.LowestNightTemperature)"
 							 Label="Lowest night temperature"
 							 Step="0.5"

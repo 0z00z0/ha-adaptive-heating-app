@@ -48,7 +48,7 @@
 		</Row>
 		<Row Label="Ignore a sensor after" Value="@StaleText" IsEditing="@(_editingRow == "stale")" OnToggleEdit="@(() => ToggleRow("stale"))">
 			<Help>Any sensor, indoors or outdoors, silent for longer than this is left out. The forecast stands in for the outdoor one.</Help>
-			<ChildContent><Stepper Value="@Model.SensorStaleAfterMinutes" Text="@StaleText" Label="Ignore a sensor after" Step="15" Min="15" Max="1440" ValueChanged="@(value => Model.SensorStaleAfterMinutes = (int)value)" /></ChildContent>
+			<ChildContent><Stepper Value="@Model.SensorStaleAfterMinutes" Unit="min" Text="@StaleText" Label="Ignore a sensor after" Step="15" Min="15" Max="1440" ValueChanged="@(value => Model.SensorStaleAfterMinutes = (int)value)" /></ChildContent>
 		</Row>
 	</div>
 </Fold>
@@ -87,7 +87,7 @@
 		</Row>
 		<Row Label="Heater cycle" Value="@($"{Model.CycleMinutes} min")" IsEditing="@(_editingRow == "heater-cycle")" OnToggleEdit="@(() => ToggleRow("heater-cycle"))">
 			<Help>How long one on-and-off cycle of a relay lasts. Each room is given its share of heat within it. 15 min suits most heaters.</Help>
-			<ChildContent><Stepper Value="@Model.CycleMinutes" Text="@($"{Model.CycleMinutes} min")" Label="Heater cycle" Step="5" Min="10" Max="60" ValueChanged="@(value => Model.CycleMinutes = (int)value)" /></ChildContent>
+			<ChildContent><Stepper Value="@Model.CycleMinutes" Unit="min" Text="@($"{Model.CycleMinutes} min")" Label="Heater cycle" Step="5" Min="10" Max="60" ValueChanged="@(value => Model.CycleMinutes = (int)value)" /></ChildContent>
 		</Row>
 	</div>
 </Fold>
@@ -104,6 +104,14 @@
 						<option value="@level">@level</option>
 					}
 				</select>
+			</ChildContent>
+		</Row>
+		<Row Label="Log every thermostat command" Value="@(Model.CommandLog ? "On" : "Off")" IsEditing="@(_editingRow == "command-log")" OnToggleEdit="@(() => ToggleRow("command-log"))">
+			<Help>One file per thermostat, in log/commands beside the settings file. The files grow until this is switched off, and nothing deletes them.</Help>
+			<ChildContent>
+				<button type="button" class="toggle @(Model.CommandLog ? "on" : null)" role="switch" aria-checked="@(Model.CommandLog ? "true" : "false")" aria-label="Log every thermostat command" @onclick="() => Model.CommandLog = !Model.CommandLog">
+					<span class="knob"></span>
+				</button>
 			</ChildContent>
 		</Row>
 	</div>

@@ -1,0 +1,144 @@
+@namespace Adaptive.UI
+@inject IStringLocalizer<UiStrings> Words
+@* Chips and not a browser multi-select: that needs ctrl-click for a second item and silently drops the list
+   without it. *@
+
+<div class="list-picker">
+	@if (Value.Count == 0)
+	{
+		<div class="list-empty">@(EmptyLabel ?? Words["NothingListed"])</div>
+	}
+	else
+	{
+		<ul class="chips">
+			@foreach (string entityId in Value)
+			{
+				<li class="chip @(Known(entityId) ? "" : "chip-bad")">
+					@* An id nothing can name, and a value that is not an entity at all, both name themselves.
+					   Rendering the span too would print the same text twice in one chip. *@
+					@if (NameOf(entityId) is { } name && !string.Equals(name, entityId, StringComparison.Ordinal))
+					{
+						<span class="chip-name">@name</span>
+					}
+					<code class="chip-id">@entityId</code>
+					<button type="button" class="chip-remove" title="@Words["Remove", NameOf(entityId)]" aria-label="@Words["Remove", NameOf(entityId)]" @onclick="() => Remove(entityId)">&times;</button>
+				</li>
+			}
+		</ul>
+	}
+
+	<div class="picker picker-addrow">
+		@if (HasOptions)
+		{
+			<EntityChooser Id="@Id"
+						   Text="@(AddLabel ?? Words["AddMore"])"
+						   Picked="@Add"
+						   Options="@Unpicked(Options)"
+						   Others="@Unpicked(Others)"
+						   CurrentAreaId="@CurrentAreaId"
+						   AnyText="@AnyText" />
+		}
+		else
+		{
+			<input type="text"
+				   id="@Id"
+				   class="picker-text"
+				   placeholder="@Placeholder"
+				   value="@_typed"
+				   @onchange="OnTyped" />
+			<button type="button" class="picker-add" @onclick="AddTyped" disabled="@string.IsNullOrWhiteSpace(_typed)">@Words["Add"]</button>
+			@if ((EmptyNote ?? Words["NothingToPick"]) is { Length: > 0 } note)
+			{
+				<span class="picker-note">@note</span>
+			}
+		}
+	</div>
+</div>
+
+@code {
+	/// <summary>The id of the add box or button, for a label's for attribute.</summary>
+	[Parameter]
+	public string? Id { get; set; }
+
+	/// <summary>The configured ids, in order; never <c>null</c>.</summary>
+	[Parameter]
+	public IReadOnlyList<string> Value { get; set; } = [];
+
+	/// <summary>Raised with the complete new list whenever it changes.</summary>
+	[Parameter]
+	public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
+
+	/// <summary>The entities that belong in this field.</summary>
+	[Parameter]
+	public IReadOnlyList<EntityOption> Options { get; set; } = [];
+
+	/// <summary>Everything else the field accepts, offered behind the filter beside the search.</summary>
+	[Parameter]
+	public IReadOnlyList<EntityOption> Others { get; set; } = [];
+
+	/// <summary>The room being configured, listed first, or <c>null</c> on a page about no single room.</summary>
+	[Parameter]
+	public string? CurrentAreaId { get; set; }
+
+	[Parameter]
+	public string? EmptyLabel { get; set; }
+
+	[Parameter]
+	public string? AddLabel { get; set; }
+
+	[Parameter]
+	public string Placeholder { get; set; } = "domain.entity_id";
+
+	/// <summary>Why there is nothing to pick, worded by the caller: an empty list usually means it was filtered
+	/// to an area, which this component cannot tell from a disconnected Home Assistant.</summary>
+	[Parameter]
+	public string? EmptyNote { get; set; }
+
+	/// <summary>What an id is called and whether Home Assistant knows it, which drives the "unknown" chip
+	/// styling. Left unset, an id is its own name and every id is taken on trust.</summary>
+	[Parameter]
+	public EntityLookup? Lookup { get; set; }
+
+	/// <summary>Whether any single word may be typed as an id, where the list is not of entities.</summary>
+	[Parameter]
+	public bool AnyText { get; set; }
+
+	private string? _typed;
+
+	// Asked of the whole lists: with every entity picked, there is still an id to type.
+	private bool HasOptions => Options.Count > 0 || Others.Count > 0;
+
+	// Already-chosen entities are not offered again: the same light listed twice is commanded twice per tick.
+	private IReadOnlyList<EntityOption> Unpicked(IReadOnlyList<EntityOption> options) =>
+		[.. options.Where(option => !Value.Contains(option.EntityId, StringComparer.Ordinal))];
+
+	private string NameOf(string entityId) => Lookup?.Name(entityId) ?? entityId;
+
+	private bool Known(string entityId) => Lookup?.Knows(entityId) ?? true;
+
+	private void OnTyped(ChangeEventArgs args) => _typed = args.Value as string;
+
+	private async Task AddTyped()
+	{
+		string? value = _typed?.Trim();
+		_typed = null;
+		await Add(value);
+	}
+
+	private Task Add(string? entityId)
+	{
+		if (entityId is not { Length: > 0 } || Value.Contains(entityId, StringComparer.Ordinal))
+			return Task.CompletedTask;
+
+		return Commit([.. Value, entityId]);
+	}
+
+	private Task Remove(string entityId) =>
+		Commit([.. Value.Where(existing => !string.Equals(existing, entityId, StringComparison.Ordinal))]);
+
+	private Task Commit(IReadOnlyList<string> updated)
+	{
+		Value = updated;
+		return ValueChanged.InvokeAsync(updated);
+	}
+}

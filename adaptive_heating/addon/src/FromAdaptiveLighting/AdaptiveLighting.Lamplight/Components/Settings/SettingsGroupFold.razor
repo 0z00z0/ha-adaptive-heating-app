@@ -11,6 +11,7 @@
 			<Help>After this long the mode's temperature takes the room back. A room can set its own.</Help>
 			<ChildContent>
 				<Stepper Value="@Model.DefaultHoldMinutes"
+						 Unit="min"
 						 Text="@($"{Model.DefaultHoldMinutes} min")"
 						 Label="Hold a change at the thermostat for"
 						 Step="15"
@@ -24,6 +25,7 @@
 			<Help>A night setback never lowers a room below this. A room can set its own.</Help>
 			<ChildContent>
 				<Stepper Value="@Model.DefaultLowestNightTemperature"
+						 Unit="°C"
 						 Text="@Degrees(Model.DefaultLowestNightTemperature)"
 						 Label="Lowest night temperature"
 						 Step="0.5"
@@ -39,6 +41,7 @@
 				<PresetSlider Value="@Model.DefaultAwayTemperature"
 							  Options="@Presets.TemperatureCelsius"
 							  Unit="°C"
+							  Decimals="1"
 							  Label="Away"
 							  AriaLabel="Temperature while away"
 							  ValueChanged="@(value => { if (value is { } celsius) Model.DefaultAwayTemperature = celsius; })" />
@@ -51,6 +54,7 @@
 				<PresetSlider Value="@Model.DefaultBoostTemperature"
 							  Options="@Presets.TemperatureCelsius"
 							  Unit="°C"
+							  Decimals="1"
 							  Label="Boost"
 							  AriaLabel="Temperature during boost"
 							  ValueChanged="@(value => { if (value is { } celsius) Model.DefaultBoostTemperature = celsius; })" />
@@ -61,6 +65,7 @@
 			<Help>Then the room returns by itself, whether the house mode or a room's own card started the Boost.</Help>
 			<ChildContent>
 				<Stepper Value="@Model.BoostMinutes"
+						 Unit="min"
 						 Text="@Duration(Model.BoostMinutes)"
 						 Label="Boost lasts"
 						 Step="15"

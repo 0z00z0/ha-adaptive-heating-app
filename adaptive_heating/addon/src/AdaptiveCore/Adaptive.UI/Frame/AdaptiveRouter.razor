@@ -1,0 +1,40 @@
+@namespace Adaptive.UI
+@inject IStringLocalizer<UiStrings> Words
+
+<Router AppAssembly="@Pages">
+	<Found Context="routeData">
+		@* Checked here and not by a link: a typed address and a live circuit both come through the router. *@
+		@if (routeData.PageType.IsDefined(typeof(NeedsSettingsAccessAttribute), inherit: false))
+		{
+			<SettingsOnly>
+				<ChildContent>
+					<RouteView RouteData="@routeData" DefaultLayout="@Layout" />
+					<FocusOnNavigate RouteData="@routeData" Selector="h1" />
+				</ChildContent>
+				<Otherwise>
+					<ToTheStart />
+				</Otherwise>
+			</SettingsOnly>
+		}
+		else
+		{
+			<RouteView RouteData="@routeData" DefaultLayout="@Layout" />
+			<FocusOnNavigate RouteData="@routeData" Selector="h1" />
+		}
+	</Found>
+	<NotFound>
+		<LayoutView Layout="@Layout">
+			<h1 class="pagetitle">@Words["NotFound"]</h1>
+			<p class="lede">@Words["NotFoundBody"]</p>
+		</LayoutView>
+	</NotFound>
+</Router>
+
+@code {
+	/// <summary>The assembly the app's pages are in.</summary>
+	[Parameter, EditorRequired]
+	public Assembly Pages { get; set; } = default!;
+
+	[Parameter]
+	public Type Layout { get; set; } = typeof(AdaptiveLayout);
+}

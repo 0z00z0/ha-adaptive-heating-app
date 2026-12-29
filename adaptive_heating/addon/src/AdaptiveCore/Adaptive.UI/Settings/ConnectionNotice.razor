@@ -1,0 +1,39 @@
+@namespace Adaptive.UI
+@implements IDisposable
+@inject HomeAssistantLink Link
+@inject IStringLocalizer<UiStrings> Words
+
+@if (Link.Wait != HomeAssistantWait.None || ChildContent is not null)
+{
+	<div class="notice warn">
+		@ChildContent
+
+		@if (Link.Wait == HomeAssistantWait.Starting)
+		{
+			<span class="info-line">
+				<strong>@Words["HomeAssistantIsStarting"]</strong>
+				<Info Label="@Words["Waiting"]" Severity="InfoSeverity.Warn">@Words["StartingHelp"]</Info>
+			</span>
+		}
+		else if (Link.Wait == HomeAssistantWait.Unreachable)
+		{
+			<span class="info-line">
+				<strong>@Words["WaitingForHomeAssistant"]</strong>
+				<Info Label="@Words["Waiting"]" Severity="InfoSeverity.Warn">@Words["WaitingHelp"]</Info>
+			</span>
+		}
+	</div>
+}
+
+@code {
+	/// <summary>A line of the app's own, drawn in the same notice.</summary>
+	[Parameter]
+	public RenderFragment? ChildContent { get; set; }
+
+	protected override void OnInitialized() => Link.Changed += Redraw;
+
+	public void Dispose() => Link.Changed -= Redraw;
+
+	// Raised on a background thread.
+	private void Redraw() => _ = InvokeAsync(StateHasChanged);
+}

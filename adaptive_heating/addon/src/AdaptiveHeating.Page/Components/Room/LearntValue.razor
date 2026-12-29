@@ -6,7 +6,7 @@
 @if (_open)
 {
 	<span class="reset-grace-control">
-		<Stepper Value="@Value" Text="@Text" Label="@Label" Step="@Step" Min="@Min" Max="@Max" IsOwn="@SetManually" ValueChanged="@OnSet" />
+		<Stepper Value="@Value" Unit="@Unit" Text="@Text" Label="@Label" Step="@Step" Min="@Min" Max="@Max" IsOwn="@SetManually" ValueChanged="@OnSet" />
 		<button type="button" class="reset-grace-done" @onclick="() => _open = false">Done</button>
 	</span>
 }
@@ -26,6 +26,9 @@ else
 	public string Label { get; set; } = "";
 
 	/// <summary>The number as it is read, unit and all.</summary>
+	[Parameter]
+	public string? Unit { get; set; }
+
 	[Parameter, EditorRequired]
 	public string Text { get; set; } = "";
 

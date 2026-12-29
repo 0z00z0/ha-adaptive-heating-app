@@ -1,3 +1,7 @@
+using Adaptive.Settings;
+
+using AdaptiveHeating.AddOn.Settings;
+
 namespace AdaptiveHeating.AddOn.Integration;
 
 /// <summary>Which of Home Assistant's entities the heating reads at all.</summary>
@@ -35,6 +39,17 @@ internal static class WhatTheHeatingReads
 			|| entityId.StartsWith(CalendarPrefix, StringComparison.Ordinal)
 			|| string.Equals(entityId, Sun, StringComparison.Ordinal)
 			|| alsoNamed.Contains(entityId);
+	}
+
+	/// <summary>Whether the heating reads <paramref name="entityId"/>, with what the document names read from the document itself.</summary>
+	public static bool Reads(string entityId, GlobalConfig document)
+	{
+		ArgumentNullException.ThrowIfNull(entityId);
+
+		return entityId.StartsWith(ClimatePrefix, StringComparison.Ordinal)
+			|| entityId.StartsWith(CalendarPrefix, StringComparison.Ordinal)
+			|| string.Equals(entityId, Sun, StringComparison.Ordinal)
+			|| WhatTheDocumentNames.Names(document, entityId);
 	}
 
 	/// <summary>Whether one change off the entity model's own stream is worth a pass over the rooms.</summary>
