@@ -88,6 +88,34 @@ public sealed class EachRoomsOwnSettingsTravelToItTests
 		Assert.Empty(await open.RoomSettings.SendWhatChangedAsync(sending, CancellationToken.None));
 	}
 
+	[Theory]
+	[InlineData(true, true, true)]
+	[InlineData(true, false, false)]
+	[InlineData(false, true, false)]
+	public async Task The_room_is_told_whether_the_app_commands_it_by_its_switch_and_the_master_switch(bool master, bool room, bool told)
+	{
+		ARecordedHouse house = new(
+			[ARecordedHouse.Area("stue")],
+			[ARecordedHouse.Heater("switch.stue", "stue"), ARecordedHouse.OurThermostat("climate.stue", "stue")]);
+
+		HeatingConfig document = ARecordedHouse.Document();
+		document.Global.Enabled = master;
+		document.Areas.Add(new AreaConfig { AreaId = "stue", Enabled = room });
+
+		IReadOnlyList<RoomRegulation> sending = RoomsFromTheAreas.Regulation(ACabin.WithOneRoom(), document, house.Resolver());
+
+		Assert.Equal(told, Assert.Single(sending).CommandedByTheApp);
+
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync();
+
+		await open.RoomSettings.SendWhatChangedAsync(sending, CancellationToken.None);
+
+		Assert.Contains(
+			$"\"commanded_by_the_app\":{(told ? "true" : "false")}",
+			Assert.Single(open.Core.Calls, call => call.Action == "adaptive_heating.set_regulation").Json,
+			StringComparison.Ordinal);
+	}
+
 	[Fact]
 	public void Only_left_out_entries_shaped_like_an_entity_id_travel()
 	{

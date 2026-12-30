@@ -176,6 +176,7 @@ internal sealed class Thermostats
 			[HeatingActions.OutdoorSensor] = room.OutdoorSensor ?? HeatingActions.NoEntity,
 			// Never null: its presence tells the integration that an omitted slot is cleared, not kept.
 			[HeatingActions.LeftOut] = room.LeftOut,
+			[HeatingActions.CommandedByTheApp] = room.CommandedByTheApp,
 			[HeatingActions.CycleLength] = room.CycleLength?.TotalSeconds,
 			[HeatingActions.AwayTemperature] = room.AwayTemperature
 		};

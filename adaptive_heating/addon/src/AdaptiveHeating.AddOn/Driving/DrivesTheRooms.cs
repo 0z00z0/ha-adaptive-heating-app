@@ -488,7 +488,13 @@ internal sealed class DrivesTheRooms
 	{
 		// A boundary releases every held preset, so this pass runs the house's mode before the write echoes back.
 		if (boundary || thermostat?.Preset is not { } preset || preset == RoomPresets.None)
+		{
+			// A card cleared manually under a house Boost runs Normal from that moment, until the house mode moves on.
+			if (!boundary && house.ActiveKind is ModeKind.Boost && thermostat?.PresetSetAt is { } cleared && modeSince is { } began && cleared > began)
+				return (ModeKind.Normal, cleared, false);
+
 			return (house.ActiveKind, modeSince, false);
+		}
 
 		if (RoomPresets.KindOf(preset) is not { } kind)
 		{

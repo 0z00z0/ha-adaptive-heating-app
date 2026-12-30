@@ -67,6 +67,9 @@ internal static class HeatingActions
 	public const string OutdoorSensor = "outdoor_sensor";
 	public const string LeftOut = "left_out";
 
+	/// <summary>Whether the app commands the room; a heater outlet switched on manually starts a boost only then.</summary>
+	public const string CommandedByTheApp = "commanded_by_the_app";
+
 	/// <summary>What a single-entity slot is sent to clear it. A field left out keeps what the room holds.</summary>
 	public const string NoEntity = "";
 

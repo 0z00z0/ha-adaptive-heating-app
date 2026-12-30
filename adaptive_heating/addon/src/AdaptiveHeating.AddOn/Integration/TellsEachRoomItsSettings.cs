@@ -22,6 +22,9 @@ internal sealed record RoomRegulation(
 	/// <summary>What the room page left out of this room, always sent so the call names every room slot.</summary>
 	public IReadOnlyList<string> LeftOut { get; init; } = [];
 
+	/// <summary>The room's switch and the master switch are on, which is what lets an outlet switched on manually start a boost.</summary>
+	public bool CommandedByTheApp { get; init; }
+
 	/// <summary>The house's relay cycle; <c>null</c> leaves the room's own as it is.</summary>
 	public TimeSpan? CycleLength { get; init; }
 
@@ -131,6 +134,7 @@ internal sealed class TellsEachRoomItsSettings
 			room.WindowSensor ?? "",
 			room.PowerSensor ?? "",
 			string.Join(',', room.LeftOut),
+			room.CommandedByTheApp,
 			room.Neighbour ?? "",
 			room.OutdoorSensor ?? "",
 			Number(room.AwayTemperature),

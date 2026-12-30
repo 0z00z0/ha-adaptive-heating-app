@@ -188,6 +188,32 @@ public sealed class ARoomRunsThePresetOnItsCardTests
 	}
 
 	[Fact]
+	public async Task A_card_cleared_manually_under_a_house_Boost_runs_Normal_from_that_moment_and_no_other_card_does()
+	{
+		await using AnOpenConnection open = await AnOpenConnection.StartAsync(house: [TheRoomsFollowTheHouseModeTests.SelectorOn("Normal", ModeChosen)]);
+		DrivesTheRooms driver = Cabin(open, new InMemorySettingsStore(TwoRooms(home: 20))).Driver;
+		HouseState boost = new(ModeKind.Boost, false);
+		DateTimeOffset began = Start.AddMinutes(-30);
+		DateTimeOffset cleared = Start.AddMinutes(-10);
+		TimeSpan lasts = TimeSpan.FromHours(1);
+
+		// Cleared after the house Boost began: Normal from that moment.
+		Assert.Equal((ModeKind.Normal, (DateTimeOffset?)cleared, false), driver.ModeOf(TheCard(null, cleared), boost, began, false, Start, lasts));
+		Assert.Equal((ModeKind.Normal, (DateTimeOffset?)cleared, false), driver.ModeOf(TheCard("none", cleared), boost, began, false, Start, lasts));
+
+		// Never stamped, or stamped before the house Boost began: the card follows the house Boost.
+		Assert.Equal((ModeKind.Boost, (DateTimeOffset?)began, false), driver.ModeOf(TheCard(null, null), boost, began, false, Start, lasts));
+		Assert.Equal((ModeKind.Boost, (DateTimeOffset?)began, false), driver.ModeOf(TheCard(null, began.AddMinutes(-5)), boost, began, false, Start, lasts));
+
+		// A boundary, or a house mode that moved on, releases the room to the house.
+		Assert.Equal((ModeKind.Boost, (DateTimeOffset?)began, false), driver.ModeOf(TheCard(null, cleared), boost, began, true, Start, lasts));
+		Assert.Equal((ModeKind.Away, (DateTimeOffset?)Start, false), driver.ModeOf(TheCard(null, cleared), new HouseState(ModeKind.Away, false), Start, false, Start, lasts));
+	}
+
+	private static ThermostatNow TheCard(string? preset, DateTimeOffset? presetSetAt) =>
+		new(ACabin.RoomId, Kitchen, 19, 20, false, false, null, null, false, null, null, false, null) { Preset = preset, PresetSetAt = presetSetAt };
+
+	[Fact]
 	public async Task A_room_whose_thermostat_takes_no_preset_is_never_written_one()
 
 	{

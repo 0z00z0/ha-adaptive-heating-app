@@ -166,6 +166,7 @@ internal static class RoomsFromTheAreas
 				CycleLength = TimeSpan.FromMinutes(document.Global.CycleMinutes),
 				// One malformed entry would make the integration refuse the whole call.
 				LeftOut = [.. (area.ExcludeEntities ?? []).Where(AreaRules.IsEntityIdShaped)],
+				CommandedByTheApp = document.Global.Enabled && area.IsEnabled,
 				Slow = new SlowRegulation(
 					slow,
 					slow ? slice?.Slow.InForce : null,
